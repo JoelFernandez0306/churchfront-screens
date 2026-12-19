@@ -140,6 +140,7 @@ struct MediaRef: Codable, Hashable, Identifiable {
     var loop: Bool = true
     var muted: Bool = false
     var adjust: MediaAdjust? = nil       // fit, color, trim, speed; nil is as it is
+    var screens: MediaScreens? = nil     // the screens it shows on (MediaScreens.swift); nil follows the look
     var name: String { kind == .color ? path : (kind == .camera ? CameraFeed.name(of: self) : (kind == .ndi ? NDIFeed.shortName(NDIFeed.name(of: self)) : (kind == .window ? WindowFeed.name(of: self) : (path as NSString).lastPathComponent))) }
     var url: URL { URL(fileURLWithPath: path) }
 

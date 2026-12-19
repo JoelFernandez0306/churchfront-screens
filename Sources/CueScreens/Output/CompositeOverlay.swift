@@ -33,12 +33,8 @@ struct CompositeOverlay: View {
             Color.clear
             if let pic = StreamLayout.boxedPicture(look) {
                 PictureBoxView(media: pic.0, box: pic.1)
-            } else if includeMedia, look.layers.contains(.media) {
-                if let m = live.media {
-                    if m.kind != .video && m.kind != .camera && m.kind != .ndi { OverlayMediaView(media: m) }
-                } else if live.logo, let logo = store.show.logo {
-                    OverlayMediaView(media: logo)
-                }
+            } else if includeMedia, let m = MediaRouting.main(for: store.show.screens.first { $0.id == screenID }, look: look) {
+                if m.kind != .video && m.kind != .camera && m.kind != .ndi { OverlayMediaView(media: m) }
             }
             if look.layers.contains(.slide), let ps = live.currentSlide,
                let lt = StreamLayout.lowerThird(look, presentation: live.presentation(for: live.slide), slide: ps),

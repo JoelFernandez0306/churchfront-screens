@@ -531,6 +531,9 @@ struct MediaPane: View {
                 store.editShow { s in if let i = s.mediaCollections.firstIndex(where: { $0.id == id }) { s.mediaCollections[i].items.removeAll { $0 == m.id } } }
             }
         }
+        if m.kind == .video || m.kind == .image {
+            MediaScreensMenu(media: store.show.media.first { $0.id == m.id || $0.path == m.path } ?? m) { s in edit(bin(m)) { $0.screens = s } }
+        }
         Button("Use as logo") { store.editShow { $0.logo = m } }
         if m.kind != .audio {
             Menu("Play on a screen") {

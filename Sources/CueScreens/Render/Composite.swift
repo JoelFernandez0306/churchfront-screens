@@ -11,7 +11,14 @@ struct ScreenComposite: View {
         let screen = store.show.screens.first { $0.id == screenID }
         Group {
             if screen?.role == .stage {
-                StageComposite(layoutID: store.stageLayoutID(for: screen))
+                ZStack {
+                    StageComposite(layoutID: store.stageLayoutID(for: screen))
+                    // A video picked for this stage screen plays over its layout (the kids follow the moves).
+                    if let m = MediaRouting.onStage(screen) {
+                        Color.black
+                        CanvasCover { MediaLayerView(media: m, usesLivePlayer: true) }
+                    }
+                }
             } else {
                 audience
             }
@@ -26,8 +33,9 @@ struct ScreenComposite: View {
         let fade = Animation.easeInOut(duration: (screen?.slideTransition ?? store.show.slideTransition).seconds)
         let canvas = store.mediaCanvas(forScreen: screen?.id)
         let boxed = canvas == nil ? StreamLayout.boxedPicture(look) : nil
-        let anyMedia: MediaRef? = !look.layers.contains(.media) ? nil
-            : canvas.map { live.media(onCanvas: $0) } ?? (live.media ?? (live.logo ? store.show.logo : nil))
+        // Media picked for certain screens shows only there, whatever the look (MediaScreens).
+        let anyMedia: MediaRef? = canvas.map { look.layers.contains(.media) ? live.media(onCanvas: $0) : nil }
+            ?? MediaRouting.main(for: screen, look: look)
         // A picture in the stream's picture box leaves the media layer clear (the camera shows through a key).
         let shownMedia: MediaRef? = boxed != nil ? nil : anyMedia
         let ownCanvasMedia = canvas.map { live.canvasMedia[$0.id] != nil } ?? false

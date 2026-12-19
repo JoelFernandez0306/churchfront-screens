@@ -323,14 +323,16 @@ struct SlideGrid: View {
                         Button("Delete slide", role: .destructive) { if ui.allows(.editSlides) { confirmDelete = ps } }
                         if let m = ps.slide.media {
                             Divider()
+                            if m.kind == .video || m.kind == .image {
+                                MediaScreensMenu(media: m) { s in if ui.allows(.editSlides) { store.editSlide(ps.slide.id, in: p.id) { $0.media?.screens = s } } }
+                            }
                             Button("Remove \(m.name)") { if ui.allows(.editSlides) { store.editSlide(ps.slide.id, in: p.id) { $0.media = nil } } }
                         }
                         if let a = ps.slide.audio {
                             Button("Remove \(a.name)") { if ui.allows(.editSlides) { store.editSlide(ps.slide.id, in: p.id) { $0.audio = nil } } }
                         }
-                        if !ps.slide.actions.isEmpty {
-                            Button("Remove all actions") { if ui.allows(.editSlides) { store.editSlide(ps.slide.id, in: p.id) { $0.actions = [] } } }
-                        }
+                        Divider()
+                        SlideActionsMenu(slide: ps.slide) { body in if ui.allows(.editSlides) { store.editSlide(ps.slide.id, in: p.id, body) } }
                     }
             }
             // No New slide tile in the grid; Edit mode has a + beside Edit in the header instead.
