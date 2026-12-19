@@ -41,6 +41,7 @@ enum BugfixSelfTest {
             editModeChanges(check)
             await securityGuards(check)
             await compatibility(check)
+            churchPlan(check)
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
             if let d = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) {
@@ -998,6 +999,48 @@ enum BugfixSelfTest {
 
         store.delete(song.id)
         store.editShow { s in s.control = keep; s.macros = keepMacros; s.macroCollections = keepCollections; s.playlists = keepPlaylists }
+    }
+
+
+    // The church website's plan becomes a playlist: library songs by CCLI number or title, a missing song built
+    // from the website's ChordPro chart, each song in the week's key. Made-up words only.
+    private static func churchPlan(_ check: (String, Bool) -> Void) {
+        let store = Store.shared
+        let keepPlaylists = store.show.playlists
+        check("church.siteHttps", ChurchPlatform.normalizedSite("church.example/team") == "https://church.example")
+        check("church.siteRefusesHttp", ChurchPlatform.normalizedSite("http://church.example") == nil)
+
+        var owned = Presentation(name: "Church Test Owned", kind: .song,
+                                 groups: [SlideGroup(name: "Verse 1", color: .white, slides: [slide("Lanterns on the hill\nWe walk on")])])
+        owned.ccli.songNumber = "7654321"
+        store.update(owned)
+        let plan: [String: Any] = [
+            "id": "p1", "name": "Church Test Service", "startsAt": "2026-12-20T14:00:00.000+00:00",
+            "items": [
+                ["kind": "song", "title": "Renamed On The Website",
+                 "song": ["title": "Renamed On The Website", "ccliNumber": "7654321", "key": "A", "chartKey": "G",
+                          "chordChart": "Verse 1\n[G]Lanterns on the [C]hill\n[D]We walk on"]],
+                ["kind": "song", "title": "Church Test New",
+                 "song": ["title": "Church Test New", "ccliNumber": "", "key": "D", "chartKey": "C",
+                          "chordChart": "{start_of_verse}\n[C]Rivers made of [F]glass\n[G]Shining as we pass\n{end_of_verse}"]],
+                ["kind": "sermon", "title": "Message"],
+            ],
+        ]
+        let r = ChurchPlatform.apply(plan)
+        let pl = store.show.playlists.first { $0.name == r.playlist }
+        let ownedNow = store.presentations.first { $0.id == owned.id }
+        let built = store.presentations.first { $0.name == "Church Test New" }
+        check("church.playlistMade", pl?.items.count == 3)
+        check("church.matchedByCCLI", ownedNow?.playKey == "A" && pl?.items.first.map { $0.kind == .presentation(owned.id) } == true)
+        check("church.chordsAdded", ownedNow?.groups.contains { $0.slides.contains { $0.chords != nil } } == true)
+        check("church.builtFromChart", built?.playKey == "D" && built?.key == "C" && built?.groups.isEmpty == false)
+        check("church.otherItemHeader", pl?.items.last.map { $0.kind == .header("Message") } == true)
+        ChurchPlatform.apply(plan)
+        check("church.replacesPlaylist", store.show.playlists.filter { $0.name == r.playlist }.count == 1)
+
+        store.delete(owned.id)
+        if let built { store.delete(built.id) }
+        store.editShow { $0.playlists = keepPlaylists }
     }
 
 }

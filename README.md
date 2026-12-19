@@ -77,6 +77,8 @@ All of these are off until the operator turns them on in Setup.
   none: other computers reach it only when Setup > Network allows them.
 - **Follow ProPresenter:** reads ProPresenter's live slide through its published API (read only) and shows the same
   slide here, for a stream or stage output beside ProPresenter.
+- **Church website:** a church running its own planning site (the church-platform project) can pull each
+  Sunday's plan, keys and ChordPro charts with a read-only key. See Settings, General, Church website.
 - **Network control:** RossTalk, TCP, UDP, OSC and HTTP commands, and a web remote for phones.
 
 ## Project layout

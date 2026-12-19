@@ -5,6 +5,13 @@ All notable changes to Churchfront Screens are recorded here. The format follows
 
 ## Unreleased
 
+### Added
+- Church website: the church's own service planning site as a plan source (Settings, General, Church website, and
+  a Church website section in the Import sheet). A plan becomes a playlist: songs match the library by CCLI number,
+  then title, or are built from the site's ChordPro chart; each song gets the week's key and, when it has no chords
+  yet, the site's chords. Read only, https only, with the site's address and key in the keychain. The assistant
+  gets a read-only `church_plan` tool; the connection itself stays the operator's.
+
 ## 0.2.0 - 2026-12-01
 
 ### Added

@@ -869,6 +869,7 @@ struct GeneralSettings: View {
             }
             Text("Backups and missing media: Library and Backups.").font(.caption).foregroundStyle(.secondary)
             PlanningCenterSettings()
+            ChurchPlatformSettings()
             PraiseChartsSettings()
             Section("About") {
                 Text(Notices.text).font(Signal.sans(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
