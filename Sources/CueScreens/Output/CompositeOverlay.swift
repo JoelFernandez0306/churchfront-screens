@@ -31,14 +31,17 @@ struct CompositeOverlay: View {
         let look = store.liveLook(for: screenID)
         return ZStack(alignment: .topLeading) {
             Color.clear
-            if includeMedia, look.layers.contains(.media) {
+            if let pic = StreamLayout.boxedPicture(look) {
+                PictureBoxView(media: pic.0, box: pic.1)
+            } else if includeMedia, look.layers.contains(.media) {
                 if let m = live.media {
                     if m.kind != .video && m.kind != .camera && m.kind != .ndi { OverlayMediaView(media: m) }
                 } else if live.logo, let logo = store.show.logo {
                     OverlayMediaView(media: logo)
                 }
             }
-            if look.layers.contains(.slide), let ps = live.currentSlide, let lt = store.show.lowerThirds.first(where: { $0.id == look.lowerThirdID }),
+            if look.layers.contains(.slide), let ps = live.currentSlide,
+               let lt = StreamLayout.lowerThird(look, presentation: live.presentation(for: live.slide), slide: ps),
                !ps.slide.flattened.elements.isEmpty {
                 LowerThirdView(design: lt, words: ps.slide.flattened.plainText)
             } else if look.layers.contains(.slide), let ps = live.currentSlide, let p = live.presentation(for: live.slide),
@@ -89,6 +92,8 @@ struct OverlaySnapshot: Equatable {
     var defaultTheme: Theme
     /// Theme backgrounds show only when the media layer is empty.
     var themeBackground = true
+    /// A sermon picture in the screen's picture box, drawn under the words; the media layer is left clear.
+    var picture: PictureBoxShown? = nil
 
     /// A test pattern on this screen: drawn over everything.
     var pattern: TestPatterns.Kind? = nil
@@ -99,7 +104,7 @@ struct OverlaySnapshot: Equatable {
         FillFeeds.sources([slide, announcement].compactMap { $0 }.flatMap(\.slide.elements) + props.flatMap(\.elements))
     }
 
-    var isEmpty: Bool { slide == nil && announcement == nil && props.isEmpty && message == nil && pattern == nil }
+    var isEmpty: Bool { slide == nil && announcement == nil && props.isEmpty && message == nil && pattern == nil && picture == nil }
 
     /// Words that change on their own once a second: a clock or timer token.
     @MainActor var ticks: Bool {
@@ -149,18 +154,19 @@ struct OverlaySnapshot: Equatable {
         let canvas = store.mediaCanvas(forScreen: screenID)
         let shownMedia = canvas.map { live.media(onCanvas: $0) } ?? (live.media ?? (live.logo ? store.show.logo : nil))
         s.themeBackground = !(look.layers.contains(.media) && shownMedia != nil)
+        if canvas == nil, let pic = StreamLayout.boxedPicture(look) { s.picture = PictureBoxShown(media: pic.0, box: pic.1) }
         if look.layers.contains(.slide), let ps = live.currentSlide, let p = live.presentation(for: live.slide),
-           let lt = store.show.lowerThirds.first(where: { $0.id == look.lowerThirdID }), !ps.slide.flattened.elements.isEmpty {
+           let lt = StreamLayout.lowerThird(look, presentation: p, slide: ps), !ps.slide.flattened.elements.isEmpty {
             s.slide = ShownSlide(slide: ps.slide.flattened, theme: store.theme(for: p), start: live.slideShownAt, lowerThird: lt)
         } else if look.layers.contains(.slide), let ps = live.currentSlide, let p = live.presentation(for: live.slide),
-           look.lowerThirdID == nil, look.themeID == nil || !ps.slide.flattened.elements.isEmpty {
+           StreamLayout.lowerThird(look, presentation: p, slide: ps) == nil, look.themeID == nil || !ps.slide.flattened.elements.isEmpty {
             let theme: Theme
             if look.themeID != nil, let own = store.theme(p.streamThemeID) { theme = own }
             else { theme = store.theme(look.themeID).map { store.withBuild($0, of: p) } ?? store.theme(for: p) }
             s.slide = ShownSlide(slide: look.themeID != nil ? ps.slide.flattened : ps.slide, theme: theme, start: live.slideShownAt, clicks: live.slideClicks)
         }
         if look.layers.contains(.slide), look.themeID == nil, let cue = live.leftSlide, let ps = live.playSlide(cue), let p = live.presentation(for: cue) {
-            let lt = store.show.lowerThirds.first { $0.id == look.lowerThirdID }
+            let lt = StreamLayout.lowerThird(look, presentation: p, slide: ps)
             let gone = ShownSlide(slide: lt != nil ? ps.slide.flattened : ps.slide, theme: store.theme(for: p), start: live.leftSlideShownAt, lowerThird: lt)
             if gone.outLength > 0, Date().timeIntervalSince(live.slideLeftAt) < gone.outLength, gone.slide.id != s.slide?.slide.id {
                 s.leaving = gone; s.leftAt = live.slideLeftAt
@@ -185,6 +191,7 @@ struct SnapshotOverlay: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
+            if let pic = snapshot.picture { PictureBoxView(media: pic.media, box: pic.box) }
             if let s = snapshot.leaving {
                 Group {
                     if let lt = s.lowerThird { LowerThirdView(design: lt, words: s.slide.plainText) }

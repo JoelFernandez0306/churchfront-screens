@@ -624,7 +624,9 @@ private final class OverlayRenderer {
             case .window: mediaPicture = c.keying ? nil : .canvas(.window, canvas, part)
             case .audio: mediaKey = nil
             }
-        } else if !isStage, screenCanvas == nil, look.layers.contains(.media), let m = live.media ?? (live.logo ? store.show.logo : nil) {
+        } else if !isStage, screenCanvas == nil, look.layers.contains(.media), StreamLayout.boxedPicture(look) == nil,
+                  let m = live.media ?? (live.logo ? store.show.logo : nil) {
+            // A sermon picture in this screen's picture box is drawn with the upper layers instead (OverlaySnapshot).
             mediaKey = AnyHashable(m.id)
             switch m.kind {
             case .video:

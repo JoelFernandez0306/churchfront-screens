@@ -131,8 +131,9 @@ enum AssistantTools {
             tool("import_library", "Bring songs and sermons in from ProPresenter or lyric files. With no path, imports the ProPresenter workspace that is open on this Mac: its whole library and its playlists. A ProPresenter workspace folder does the same. Presentations and playlists already here by name are skipped. ProPresenter's own files are only read, never changed.",
                  ["path": ["type": "string", "description": "A .pro, .txt, .cho or .xml file, a folder, or a ProPresenter workspace folder; omit for the open ProPresenter workspace"]]),
             tool("collect_media", "Copy the images, videos and sounds the library uses (from ProPresenter's folders or anywhere else) into this library's own Media folder, point every slide at the copies, and add them to the media bin. The originals are left where they are.", [:]),
-            tool("read_document", "Read the words in a document on this Mac: Pages, Word, RTF, PDF, text, or a Google Docs shortcut or link. Use it for sermon notes and scripts the operator points you to by path.",
-                 ["path": ["type": "string", "description": "Full path to the file, or a docs.google.com link"]], ["path"]),
+            tool("read_document", "Read the words in a document on this Mac: Pages, Word, RTF, PDF, text, or a Google Docs shortcut or link. Use it for sermon notes and scripts the operator points you to by path. With marks, colored text and highlights come back wrapped as ⟦red⟧...⟦/red⟧ or ⟦highlight yellow⟧...⟦/highlight⟧, then listed in order: use it when the pastor says which words become slides (\"anything in red or highlighted\").",
+                 ["path": ["type": "string", "description": "Full path to the file, or a docs.google.com link"],
+                  "marks": ["type": "boolean", "description": "Also show which words are in colored text or highlighted"]], ["path"]),
             tool("attach_chord_chart", "Add a chord chart to a song: a ChordPro .txt (MultiTracks, SongSelect) or a ProPresenter .pro that has chords (MultiTracks charts keep them there). Adds it to a song already in the library, so the stage display shows chords above the words. The chart is lined up with the song's slides line by line.",
                  ["presentation": str, "path": ["type": "string", "description": "Full path to the chart file; omit to find the song's chart in ProPresenter's libraries or the Chord Charts folder"]], ["presentation"]),
             tool("set_song_key", "Set the key a song is played in. The stage display transposes its chord chart to it; a song without a chart yet keeps the key for when one is added. Empty key returns to the chart's key.",
@@ -402,7 +403,7 @@ enum AssistantTools {
                 return Outcome(text: text, summary: r.message)
             case "read_document":
                 let raw = (input["path"] as? String ?? "").trimmingCharacters(in: .whitespaces)
-                let text = try await DocumentText.read(raw)
+                let text = input["marks"] as? Bool == true ? try await MarkedText.read(raw) : try await DocumentText.read(raw)
                 return Outcome(text: text, summary: "Read \((raw as NSString).lastPathComponent)")
             case "collect_media":
                 let r = MediaCollect.run()

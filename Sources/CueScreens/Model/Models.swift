@@ -671,6 +671,8 @@ struct ScreenLook: Codable, Hashable {
     var stageLayoutID: UUID? = nil       // a stage screen's layout in this look; nil keeps the screen's own
     var lowerThirdID: UUID? = nil        // this screen shows the words as this lower third (wins over themeID)
     var songsWordsOnly: Bool = false     // while a song is live, leave out the media layer (a key shows lyrics; other items full screen)
+    var scriptureLowerThirdID: UUID? = nil   // scripture shows in this lower third instead (StreamLayout.isScripture)
+    var pictureBox: PictureBox? = nil    // a sermon slide's picture shows in this box instead of full screen (StreamLayout)
 }
 
 struct Look: Codable, Hashable, Identifiable {

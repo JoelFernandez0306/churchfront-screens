@@ -644,6 +644,26 @@ struct LookEditor: View {
             }
             .help("Show the words on this screen as a lower third instead of slides")
             .accessibilityLabel("\(screen.name) lower third")
+            Picker("Scripture", selection: sl.scriptureLowerThirdID) {
+                Text("Same as the words").tag(UUID?.none)
+                Divider()
+                ForEach(store.show.lowerThirds) { Text($0.name).tag(Optional($0.id)) }
+            }
+            .help("Show scripture on this screen in its own lower third, such as a taller scripture panel")
+            .accessibilityLabel("\(screen.name) scripture lower third")
+            Picker("Sermon pictures", selection: Binding(get: { sl.wrappedValue.pictureBox?.place }, set: { v in
+                sl.wrappedValue.pictureBox = v.map { place in
+                    var b = sl.wrappedValue.pictureBox ?? PictureBox(place: place)
+                    if b.place != place { b = PictureBox(place: place) }
+                    return b
+                }
+            })) {
+                Text("Full screen").tag(PictureBox.Place?.none)
+                Divider()
+                ForEach(PictureBox.Place.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+            }
+            .help("A picture on a sermon slide shows in a framed box beside the speaker on this screen, so the stream still sees who is speaking. Videos stay full screen.")
+            .accessibilityLabel("\(screen.name) sermon pictures")
         }
         .dropDestination(for: String.self) { items, _ in
             guard let id = items.compactMap(ThemeDrag.id).first else { return false }

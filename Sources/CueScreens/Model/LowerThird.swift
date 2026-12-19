@@ -19,8 +19,14 @@ struct LowerThird: Codable, Hashable, Identifiable {
     }
     /// Which words go on the second line.
     enum Split: String, Codable, CaseIterable {
-        case firstLine, none
-        var title: String { switch self { case .firstLine: "First line big, the rest below"; case .none: "Every line the same" } }
+        case firstLine, lastLine, none
+        var title: String {
+            switch self {
+            case .firstLine: "First line big, the rest below"
+            case .lastLine: "Last line small, below (a scripture's reference)"
+            case .none: "Every line the same"
+            }
+        }
     }
 
     var id = UUID()
@@ -46,6 +52,8 @@ struct LowerThird: Codable, Hashable, Identifiable {
     var line1: TextStyle = LowerThird.defaultLine1
     var line2: TextStyle = LowerThird.defaultLine2
     var lineGap: Double = 6
+    /// How many lines the first line's words may wrap to before they shrink to fit.
+    var maxLines: Int = 3
     // Motion
     var motion: Motion = .slide
     var duration: Double = 0.55
@@ -87,6 +95,7 @@ struct LowerThird: Codable, Hashable, Identifiable {
         line1 = (try? c.decode(TextStyle.self, forKey: .line1)) ?? d.line1
         line2 = (try? c.decode(TextStyle.self, forKey: .line2)) ?? d.line2
         lineGap = (try? c.decode(Double.self, forKey: .lineGap)) ?? d.lineGap
+        maxLines = (try? c.decode(Int.self, forKey: .maxLines)) ?? d.maxLines
         motion = (try? c.decode(Motion.self, forKey: .motion)) ?? d.motion
         duration = (try? c.decode(Double.self, forKey: .duration)) ?? d.duration
         textBuild = c.contains(.textBuild) ? (try? c.decode(TextAnimation.self, forKey: .textBuild)) : d.textBuild
@@ -96,7 +105,8 @@ struct LowerThird: Codable, Hashable, Identifiable {
     /// The words split into the two lines.
     func lines(_ words: String) -> (String, String) {
         let all = words.split(separator: "\n", omittingEmptySubsequences: true).map { $0.trimmingCharacters(in: .whitespaces) }
-        guard split == .firstLine, all.count > 1 else { return (all.joined(separator: "\n"), "") }
+        guard split != .none, all.count > 1 else { return (all.joined(separator: "\n"), "") }
+        if split == .lastLine { return (all.dropLast().joined(separator: " "), all[all.count - 1]) }
         return (all[0], all.dropFirst().joined(separator: "\n"))
     }
 
@@ -116,6 +126,14 @@ struct LowerThird: Codable, Hashable, Identifiable {
         name.width = 900; name.height = 170; name.motion = .wipe; name.accentSide = .bottom; name.accentSize = 6
         name.barGradient = RGBA(r: 30 / 255, g: 52 / 255, b: 80 / 255, a: 0.9)
         bar.textBuild = TextAnimation(unit: .word, effect: .rise, duration: 0.45, stagger: 0.04)
-        return [bar, caption, name]
+        // Scripture: a taller panel that wraps the verse over several lines and shrinks only when it must,
+        // with the reference small on its own line.
+        var scripture = LowerThird(name: "Scripture panel")
+        scripture.width = 1500; scripture.height = 300; scripture.growsWithText = false; scripture.split = .lastLine
+        scripture.maxLines = 5; scripture.motion = .rise; scripture.corner = 14; scripture.padding = 44
+        scripture.line1.size = 46; scripture.line1.weight = 600
+        scripture.line2.size = 30; scripture.line2.weight = 700
+        scripture.textBuild = TextAnimation(unit: .line, effect: .fade, duration: 0.35, stagger: 0.1)
+        return [bar, caption, name, scripture]
     }
 }

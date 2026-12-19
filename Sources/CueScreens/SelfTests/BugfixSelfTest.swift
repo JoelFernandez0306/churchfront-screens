@@ -42,6 +42,8 @@ enum BugfixSelfTest {
             await securityGuards(check)
             await compatibility(check)
             churchPlan(check)
+            streamLayout(check)
+            markedNotes(check)
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
             if let d = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) {
@@ -1041,6 +1043,56 @@ enum BugfixSelfTest {
         store.delete(owned.id)
         if let built { store.delete(built.id) }
         store.editShow { $0.playlists = keepPlaylists }
+    }
+
+
+    // The stream's layouts: scripture found by its reference, its own lower third chosen for it, the reference kept
+    // on its own line, and a sermon picture boxed clear of the lower third and inside the frame.
+    private static func streamLayout(_ check: (String, Bool) -> Void) {
+        check("stream.referenceFound", StreamLayout.hasReference("For the earth is full of light\nJohn 3:16")
+              && StreamLayout.hasReference("1 Corinthians 13:4-7 NIV\nLove waits a while")
+              && !StreamLayout.hasReference("Point one\nWe walk together"))
+        var scripture = LowerThird(name: "Scripture test")
+        scripture.split = .lastLine
+        check("stream.referenceLine", scripture.lines("A long verse\nthat wraps\nPsalm 23:1") == ("A long verse that wraps", "Psalm 23:1"))
+        let words = LowerThird(name: "Words test")
+        let store = Store.shared
+        let keep = store.show.lowerThirds
+        store.editShow { $0.lowerThirds += [words, scripture] }
+        var look = ScreenLook(); look.lowerThirdID = words.id; look.scriptureLowerThirdID = scripture.id
+        let point = PlaySlide(index: 0, groupIndex: 0, slideIndex: 0, group: SlideGroup(name: "Point 1", color: .white, slides: []), slide: .text("We walk together\nevery day"))
+        let verse = PlaySlide(index: 1, groupIndex: 1, slideIndex: 0, group: SlideGroup(name: "Point 2", color: .white, slides: []), slide: .text("Light in the dark\nJohn 1:5"))
+        let sermon = Presentation(name: "Stream test", kind: .message)
+        check("stream.scriptureLowerThird", StreamLayout.lowerThird(look, presentation: sermon, slide: verse)?.id == scripture.id
+              && StreamLayout.lowerThird(look, presentation: sermon, slide: point)?.id == words.id)
+        store.editShow { $0.lowerThirds = keep }
+
+        let box = PictureBox().frame(aspect: 16.0 / 9.0)
+        let side = PictureBox(place: .left).frame(aspect: 4.0 / 3.0)
+        let tall = PictureBox().frame(aspect: 0.6)
+        check("stream.boxInFrame", [box, side, tall].allSatisfy { CGRect(origin: .zero, size: canvasSize).contains($0) })
+        check("stream.boxAboveLowerThird", box.maxY <= canvasSize.height * 0.6 && tall.maxY <= canvasSize.height * 0.66 && box.minX > canvasSize.width / 2)
+        check("stream.sideOnItsSide", side.minX < canvasSize.width / 2 && side.maxX <= canvasSize.width / 2 + 200)
+    }
+
+
+    // Sermon notes: red text and highlights in a Word document come back marked, in order. Made-up words only.
+    private static func markedNotes(_ check: (String, Bool) -> Void) {
+        let xml = """
+        <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+        <w:p><w:r><w:t xml:space="preserve">Opening words for the room. </w:t></w:r><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>Lanterns on the hill</w:t></w:r></w:p>
+        <w:p><w:r><w:rPr><w:color w:val="000000"/></w:rPr><w:t>Plain black words</w:t></w:r></w:p>
+        <w:p><w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>Rivers made of glass</w:t></w:r></w:p>
+        </w:body></w:document>
+        """
+        let runs = (try? MarkedText.docx(Data(xml.utf8))) ?? []
+        let out = MarkedText.render(runs)
+        check("marks.redFound", out.contains("⟦red⟧Lanterns on the hill⟦/red⟧"))
+        check("marks.highlightFound", out.contains("⟦highlight yellow⟧Rivers made of glass⟦/highlight⟧"))
+        check("marks.blackIsPlain", out.contains("\nPlain black words\n") && !out.contains("⟧Plain black words"))
+        check("marks.listedInOrder", out.contains("1. [red] Lanterns on the hill") && out.contains("2. [highlight yellow] Rivers made of glass"))
+        check("marks.colorNames", MarkedText.hexName("C00000") == "red" && MarkedText.hexName("0070C0") == "blue"
+              && MarkedText.hexName("333333") == nil && MarkedText.hexName("auto") == nil)
     }
 
 }

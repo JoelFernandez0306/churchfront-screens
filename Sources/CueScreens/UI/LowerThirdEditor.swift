@@ -169,8 +169,8 @@ struct LowerThirdEditor: View {
                 }
                 .padding(.top, 6)
             }
-            if design.split == .firstLine {
-                DisclosureGroup("Second line") {
+            if design.split != .none {
+                DisclosureGroup(design.split == .lastLine ? "Last line" : "Second line") {
                     VStack(alignment: .leading, spacing: 10) {
                         ThemeTextInspector(style: $design.line2)
                         TextEffectsInspector(style: $design.line2)

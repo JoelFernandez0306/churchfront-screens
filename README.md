@@ -79,6 +79,8 @@ All of these are off until the operator turns them on in Setup.
   slide here, for a stream or stage output beside ProPresenter.
 - **Church website:** a church running its own planning site (the church-platform project) can pull each
   Sunday's plan, keys and ChordPro charts with a read-only key. See Settings, General, Church website.
+- **Stream layouts:** the stream can show scripture in its own panel and a sermon slide's picture in a framed box
+  beside the speaker, set per screen in a look so a room theme change never moves them.
 - **Network control:** RossTalk, TCP, UDP, OSC and HTTP commands, and a web remote for phones.
 
 ## Project layout

@@ -11,6 +11,15 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   then title, or are built from the site's ChordPro chart; each song gets the week's key and, when it has no chords
   yet, the site's chords. Read only, https only, with the site's address and key in the keychain. The assistant
   gets a read-only `church_plan` tool; the connection itself stays the operator's.
+- Stream layouts, set per screen in a look and kept apart from the room's themes: a scripture lower third (the new
+  Scripture panel starter: taller, wraps the verse over up to five lines, reference small on its own line), and a
+  sermon picture box, so a picture on a sermon slide shows in a framed box in an upper corner, or on one side, while the
+  speaker stays in view through the key. Videos stay full screen.
+- Lower thirds can keep the last line small below (a scripture's reference) and wrap the first line over more lines
+  before shrinking (maxLines).
+- Sermon notes with marks: read_document with marks returns colored text and highlights (Word, RTF, OpenDocument,
+  Google Docs, PDF highlights) so "make slides from anything in red or highlighted" works. The assistant also keeps
+  scripture slides short enough for the stream.
 
 ## 0.2.0 - 2026-12-01
 

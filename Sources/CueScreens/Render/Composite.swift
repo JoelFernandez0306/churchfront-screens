@@ -25,8 +25,11 @@ struct ScreenComposite: View {
         let screen = store.show.screens.first { $0.id == screenID }
         let fade = Animation.easeInOut(duration: (screen?.slideTransition ?? store.show.slideTransition).seconds)
         let canvas = store.mediaCanvas(forScreen: screen?.id)
-        let shownMedia: MediaRef? = !look.layers.contains(.media) ? nil
+        let boxed = canvas == nil ? StreamLayout.boxedPicture(look) : nil
+        let anyMedia: MediaRef? = !look.layers.contains(.media) ? nil
             : canvas.map { live.media(onCanvas: $0) } ?? (live.media ?? (live.logo ? store.show.logo : nil))
+        // A picture in the stream's picture box leaves the media layer clear (the camera shows through a key).
+        let shownMedia: MediaRef? = boxed != nil ? nil : anyMedia
         let ownCanvasMedia = canvas.map { live.canvasMedia[$0.id] != nil } ?? false
         let slideShown = slideItem(look)
         let announce = announcementItem(look)
@@ -47,6 +50,9 @@ struct ScreenComposite: View {
             }
             CanvasFit(background: .clear) {
             ZStack(alignment: .topLeading) {
+                if let pic = boxed {
+                    PictureBoxView(media: pic.0, box: pic.1).transition(.opacity)
+                }
                 // A theme's background is what shows when there's no media: it
                 // never covers the media a slide fires.
                 LayerTransition(key: slideShown?.key, item: slideShown, transition: s_transition(slideShown), opaque: false,
@@ -54,7 +60,7 @@ struct ScreenComposite: View {
                     if let lt = s.lowerThird {
                         LowerThirdView(design: lt, words: s.slide.plainText).environment(\.buildStart, s.start)
                     } else {
-                        SlideCanvas(slide: s.slide, theme: s.theme, drawThemeBackground: shownMedia == nil, live: true)
+                        SlideCanvas(slide: s.slide, theme: s.theme, drawThemeBackground: anyMedia == nil, live: true)
                             .environment(\.buildStart, s.start)
                             .environment(\.buildClicks, s.clicks)
                     }
@@ -100,8 +106,8 @@ struct ScreenComposite: View {
 
     private func slideItem(_ look: ScreenLook) -> ShownSlide? {
         guard look.layers.contains(.slide), let ps = live.currentSlide, let p = live.presentation(for: live.slide),
-              (look.themeID == nil && look.lowerThirdID == nil) || !ps.slide.flattened.elements.isEmpty else { return nil }   // no empty lower third bar
-        if let lt = store.show.lowerThirds.first(where: { $0.id == look.lowerThirdID }) {
+              (look.themeID == nil && StreamLayout.lowerThird(look, presentation: p, slide: ps) == nil) || !ps.slide.flattened.elements.isEmpty else { return nil }   // no empty lower third bar
+        if let lt = StreamLayout.lowerThird(look, presentation: p, slide: ps) {
             return ShownSlide(slide: ps.slide.flattened, theme: store.theme(for: p), start: live.slideShownAt, lowerThird: lt)
         }
         let t = theme(for: p, look: look)
