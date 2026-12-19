@@ -58,13 +58,51 @@ final class ChurchUpdates {
         return l.slide != nil || l.announcement != nil || l.media != nil || l.audio != nil || l.message != nil || !l.props.isEmpty
     }
 
-    /// Checks a minute after launch, then every six hours, and notes a new build in the activity log.
+    /// Checks a minute after launch, then every three hours, and notes a new build in the activity log.
+    /// Between 2 and 4 in the morning, when no service is running, a waiting build installs by itself,
+    /// but only if nothing is on the screens. Checked every 20 minutes so the window is never missed.
     func start() {
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(60))
+            var lastCheck = Date.distantPast
             while true {
-                await check(quiet: true)
-                try? await Task.sleep(for: .seconds(6 * 3600))
+                let now = Date()
+                if now.timeIntervalSince(lastCheck) >= 3 * 3600 || Self.isNightWindow(now) && now.timeIntervalSince(lastCheck) >= 3600 {
+                    await check(quiet: true)
+                    lastCheck = now
+                }
+                if Self.isNightWindow(Date()), updateAvailable, !Self.somethingLive, !working {
+                    Live.shared.log("Update: installing overnight while nothing is on the screens.")
+                    await install()
+                }
+                try? await Task.sleep(for: .seconds(20 * 60))
+            }
+        }
+    }
+
+    /// 2:00 to 3:59 in the Mac's own time: no church service runs then.
+    static func isNightWindow(_ date: Date, calendar: Calendar = .current) -> Bool {
+        (2..<4).contains(calendar.component(.hour, from: date))
+    }
+
+    /// The app menu's Check for Updates: checks now, then offers the install, or says it is up to date.
+    func checkFromMenu() {
+        Task { @MainActor in
+            await check()
+            let alert = NSAlert()
+            if updateAvailable, let r = latest {
+                alert.messageText = "Build \(r.build) is ready"
+                alert.informativeText = "Installing quits Churchfront Screens and opens it again in a few seconds. Do it between services. If you wait, it installs by itself between 2 and 4 AM when nothing is on the screens."
+                alert.addButton(withTitle: "Install now")
+                alert.addButton(withTitle: "Later")
+                if alert.runModal() == .alertFirstButtonReturn {
+                    await install()
+                    if !status.isEmpty, NSApp.isRunning { let a = NSAlert(); a.messageText = status; a.runModal() }
+                }
+            } else {
+                alert.messageText = latest == nil ? "Could not check for updates" : "Churchfront Screens is up to date"
+                alert.informativeText = latest == nil ? "The update page could not be reached. Check the internet connection and try again." : "This is the latest build (\(Self.currentBuild.isEmpty ? "development" : Self.currentBuild))."
+                alert.runModal()
             }
         }
     }
@@ -169,7 +207,7 @@ struct ChurchUpdatesSettings: View {
 
     var body: some View {
         Section("Updates") {
-            Text("New builds of the church's copy come from its GitHub page. The app checks by itself and installs only when you press Install, and only when nothing is on the screens. Install between services.")
+            Text("New builds of the church's copy come from its GitHub page. The app checks by itself. Press Install between services, or use Check for Updates in the app menu; otherwise a new build installs by itself between 2 and 4 AM. It never installs while anything is on the screens.")
                 .font(Signal.sans(12)).foregroundStyle(.secondary)
             HStack {
                 Text(ChurchUpdates.currentBuild.isEmpty ? "Development build" : "This build: \(ChurchUpdates.currentBuild)")

@@ -314,6 +314,9 @@ struct CueScreensCommands: Commands {
             Button("Save") { Store.shared.saveNow() }       // the library saves itself; this saves now
                 .keyboardShortcut("s")
         }
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { ChurchUpdates.shared.checkFromMenu() }
+        }
         CommandGroup(replacing: .help) {
             Button("Churchfront Screens Help") { openWindow(id: "help") }
                 .keyboardShortcut("?", modifiers: [.command])

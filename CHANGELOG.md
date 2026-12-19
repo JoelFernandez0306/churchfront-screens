@@ -23,7 +23,8 @@ All notable changes to Churchfront Screens are recorded here. The format follows
 - Church builds and updates: the fork's CI zips a release app on every run and publishes it as a GitHub release
   (tagged build-<date stamp>) from main. Settings, General, Updates checks that page, notes a new build in the
   activity log, and installs it only when the operator presses Install and nothing is on the screens: it downloads,
-  checks the app's identifier and signature, quits, swaps the app in place and opens it again.
+  checks the app's identifier and signature, quits, swaps the app in place and opens it again. The app menu has
+  Check for Updates, and a waiting build installs by itself between 2 and 4 AM when nothing is on the screens.
 - Outputs: right-click a screen's picture to edit how it looks in the live look (the Looks window scrolls to its
   card), open Screen Setup, add a new screen, or add a screen like it (a copy with the same settings in every look
   and its own output off, for side screens that show the same thing). The Outputs header has the same Add menu.

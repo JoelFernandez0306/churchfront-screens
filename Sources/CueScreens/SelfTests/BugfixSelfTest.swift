@@ -1098,6 +1098,11 @@ enum BugfixSelfTest {
         let keep = live.message
         live.message = Live.LiveMessage(id: UUID(), text: "Made-up message")
         check("updates.liveBlocks", ChurchUpdates.somethingLive)
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "America/New_York")!
+        let at = { (h: Int, m: Int) in cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: h, minute: m))! }
+        check("updates.nightWindow", ChurchUpdates.isNightWindow(at(2, 0), calendar: cal) && ChurchUpdates.isNightWindow(at(3, 59), calendar: cal)
+              && !ChurchUpdates.isNightWindow(at(4, 0), calendar: cal) && !ChurchUpdates.isNightWindow(at(1, 59), calendar: cal)
+              && !ChurchUpdates.isNightWindow(at(11, 0), calendar: cal))
         live.message = keep
     }
 

@@ -86,7 +86,8 @@ All of these are off until the operator turns them on in Setup.
 - **Church builds:** the church's copy of this fork is a free download from the fork's
   [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),
   built by CI from main. It is not notarized, so the first open needs System Settings, Privacy and Security, Open
-  Anyway. Later builds install from Settings, General, Updates, between services.
+  Anyway. Later builds install from the app menu's Check for Updates (or Settings, General, Updates), or by
+  themselves between 2 and 4 AM when nothing is on the screens.
 - **Network control:** RossTalk, TCP, UDP, OSC and HTTP commands, and a web remote for phones.
 
 ## Project layout
