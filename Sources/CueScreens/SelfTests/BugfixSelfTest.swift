@@ -44,6 +44,7 @@ enum BugfixSelfTest {
             churchPlan(check)
             streamLayout(check)
             markedNotes(check)
+            churchUpdates(check)
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
             if let d = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) {
@@ -1077,6 +1078,28 @@ enum BugfixSelfTest {
 
 
     // Sermon notes: red text and highlights in a Word document come back marked, in order. Made-up words only.
+    // The church's updater: reads a release from GitHub's JSON, compares date-stamp builds, and never installs
+    // while anything is live. Made-up release data only; nothing is downloaded.
+    private static func churchUpdates(_ check: (String, Bool) -> Void) {
+        check("updates.newer", ChurchUpdates.isNewer("20261220.090000", than: "20261219.201500"))
+        check("updates.notOlder", !ChurchUpdates.isNewer("20261219.201500", than: "20261219.201500")
+              && !ChurchUpdates.isNewer("20261101.000000", than: "20261219.201500"))
+        check("updates.devBuildIsOld", ChurchUpdates.isNewer("20261219.201500", than: ""))
+        check("updates.badBuild", !ChurchUpdates.isNewer("latest", than: "20261219.201500"))
+        let json = #"{"tag_name":"build-20261220.090000","html_url":"https://github.com/example/screens/releases/tag/build-20261220.090000","assets":[{"name":"notes.txt","browser_download_url":"https://example.com/notes.txt"},{"name":"Churchfront-Screens.zip","browser_download_url":"https://example.com/Churchfront-Screens.zip"}]}"#
+        let r = ChurchUpdates.release(from: Data(json.utf8))
+        check("updates.release", r?.build == "20261220.090000" && r?.zip.lastPathComponent == "Churchfront-Screens.zip")
+        let other = #"{"tag_name":"v0.2.0","html_url":"https://example.com/r","assets":[{"name":"a.zip","browser_download_url":"https://example.com/a.zip"}]}"#
+        check("updates.otherTagsIgnored", ChurchUpdates.release(from: Data(other.utf8)) == nil)
+        let plain = #"{"tag_name":"build-20261220.090000","html_url":"https://example.com/r","assets":[{"name":"a.zip","browser_download_url":"http://example.com/a.zip"}]}"#
+        check("updates.httpsOnly", ChurchUpdates.release(from: Data(plain.utf8)) == nil)
+        let live = Live.shared
+        let keep = live.message
+        live.message = Live.LiveMessage(id: UUID(), text: "Made-up message")
+        check("updates.liveBlocks", ChurchUpdates.somethingLive)
+        live.message = keep
+    }
+
     private static func markedNotes(_ check: (String, Bool) -> Void) {
         let xml = """
         <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>

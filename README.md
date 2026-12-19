@@ -81,6 +81,10 @@ All of these are off until the operator turns them on in Setup.
   Sunday's plan, keys and ChordPro charts with a read-only key. See Settings, General, Church website.
 - **Stream layouts:** the stream can show scripture in its own panel and a sermon slide's picture in a framed box
   beside the speaker, set per screen in a look so a room theme change never moves them.
+- **Church builds:** the church's copy of this fork is a free download from the fork's
+  [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),
+  built by CI from main. It is not notarized, so the first open needs System Settings, Privacy and Security, Open
+  Anyway. Later builds install from Settings, General, Updates, between services.
 - **Network control:** RossTalk, TCP, UDP, OSC and HTTP commands, and a web remote for phones.
 
 ## Project layout

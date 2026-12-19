@@ -72,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Watchdog.shared.start()
             if !ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("CUESCREENS_") && $0.hasSuffix("TEST") }) {
                 Backups.shared.start()               // slides and settings, daily
+                ChurchUpdates.shared.start()         // the church's builds, checked only; installed from Settings
                 let gone = MediaCheck.missing().count
                 if gone > 0 { Live.shared.log("Media: \(gone) file\(gone == 1 ? " is" : "s are") missing. Settings, Library and Backups.") }
             }
