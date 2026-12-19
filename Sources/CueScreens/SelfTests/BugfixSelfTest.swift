@@ -45,6 +45,7 @@ enum BugfixSelfTest {
             streamLayout(check)
             markedNotes(check)
             churchUpdates(check)
+            screenMenu(check)
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
             if let d = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) {
@@ -1098,6 +1099,31 @@ enum BugfixSelfTest {
         live.message = Live.LiveMessage(id: UUID(), text: "Made-up message")
         check("updates.liveBlocks", ChurchUpdates.somethingLive)
         live.message = keep
+    }
+
+    // Right-click on a screen: "Add a screen like this one" copies the screen and its settings in every look,
+    // with its own output off; the scripture side panel starter sits at the left.
+    private static func screenMenu(_ check: (String, Bool) -> Void) {
+        check("screens.copyName", ScreenMenu.copyName("Side", taken: ["Side"]) == "Side 2"
+              && ScreenMenu.copyName("Side 2", taken: ["Side", "Side 2", "Side 3"]) == "Side 4")
+        let store = Store.shared
+        let keep = store.show
+        let first = ScreenConfig(name: "Made-up side", role: .audience)
+        store.editShow { s in
+            s.screens.append(first)
+            if s.looks.isEmpty { s.looks.append(Look(name: "Made-up look")) }
+            var sl = ScreenLook(); sl.layers = [.slide]
+            s.looks[0].screens[first.id] = sl
+        }
+        let copyID = ScreenMenu.duplicate(first.id)
+        let copy = store.show.screens.first { $0.id == copyID }
+        let at = store.show.screens.firstIndex { $0.id == first.id }
+        check("screens.duplicate", copy?.name == "Made-up side 2" && copy?.output == OutputTarget.none
+              && at.map { store.show.screens.indices.contains($0 + 1) && store.show.screens[$0 + 1].id == copyID } == true)
+        check("screens.duplicateLooks", copyID.flatMap { store.show.looks[0].screens[$0]?.layers } == [.slide])
+        store.editShow { $0 = keep }
+        let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
+        check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }
 
     private static func markedNotes(_ check: (String, Bool) -> Void) {

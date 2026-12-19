@@ -134,6 +134,13 @@ struct LowerThird: Codable, Hashable, Identifiable {
         scripture.line1.size = 46; scripture.line1.weight = 600
         scripture.line2.size = 30; scripture.line2.weight = 700
         scripture.textBuild = TextAnimation(unit: .line, effect: .fade, duration: 0.35, stagger: 0.1)
-        return [bar, caption, name, scripture]
+        // Scripture at the left: a tall panel down the left side, so the verse reads beside the speaker
+        // (who stays in view on the right) and a long passage wraps instead of running off the bottom.
+        var side = scripture
+        side.name = "Scripture, left side"
+        side.width = 760; side.height = 640; side.margin = 72; side.bottom = 120
+        side.maxLines = 9; side.line1.size = 44; side.line1.vAlign = .middle
+        side.motion = .slide
+        return [bar, caption, name, scripture, side]
     }
 }

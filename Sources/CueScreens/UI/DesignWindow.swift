@@ -21,6 +21,8 @@ final class DesignWindow {
     var sample: PresentationKind = .song
     /// When Preview was pressed: the theme preview plays its build from then.
     var previewStart: Date? = nil
+    /// A screen a right-click on the outputs asked to edit: the look editor scrolls to its card and outlines it.
+    var focusScreen: UUID? = nil
     @ObservationIgnored var opener: OpenWindowAction?
 
     static func open(_ pick: Pick? = nil) {
@@ -568,7 +570,10 @@ struct LookEditor: View {
     var store = Store.shared
     var live = Live.shared
 
+    var design = DesignWindow.shared
+
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
@@ -587,6 +592,8 @@ struct LookEditor: View {
                         // Each card is its own accessibility group named for its screen, so VoiceOver and scripts reach
                         // the Stream card's menus, not copies of Front Screens'.
                         Group { if screen.role == .stage { stageCard(screen) } else { audienceCard(screen) } }
+                            .overlay(RoundedRectangle(cornerRadius: Signal.rSM).stroke(Signal.accent, lineWidth: 2)
+                                .opacity(design.focusScreen == screen.id ? 1 : 0))
                             .id(screen.id)
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel(screen.name)
@@ -594,6 +601,27 @@ struct LookEditor: View {
                 }
             }
             .padding(18)
+        }
+        .onAppear { scrollToFocus(proxy) }
+        .onChange(of: design.focusScreen) { scrollToFocus(proxy) }
+        }
+    }
+
+    /// Scrolls to the screen asked for, and lets its outline go after a few seconds.
+    private func scrollToFocus(_ proxy: ScrollViewProxy) {
+        guard let id = design.focusScreen else { return }
+        withAnimation { proxy.scrollTo(id, anchor: .center) }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            if design.focusScreen == id { withAnimation { design.focusScreen = nil } }
+        }
+    }
+
+    /// An Edit button beside a lower-third picker: opens that lower third's editor (position, size, colors).
+    @ViewBuilder private func editLowerThird(_ id: UUID?) -> some View {
+        if let id, store.show.lowerThirds.contains(where: { $0.id == id }) {
+            Button("Edit") { design.pick = .lowerThird(id) }
+                .help("Change where it sits (left, middle or right, how high), its size and its colors")
         }
     }
 
@@ -637,20 +665,26 @@ struct LookEditor: View {
             }
             .disabled(sl.wrappedValue.lowerThirdID != nil)
             .accessibilityLabel("\(screen.name) theme")
-            Picker("Lower third", selection: sl.lowerThirdID) {
-                Text("None (slides)").tag(UUID?.none)
-                Divider()
-                ForEach(store.show.lowerThirds) { Text($0.name).tag(Optional($0.id)) }
+            HStack {
+                Picker("Lower third", selection: sl.lowerThirdID) {
+                    Text("None (slides)").tag(UUID?.none)
+                    Divider()
+                    ForEach(store.show.lowerThirds) { Text($0.name).tag(Optional($0.id)) }
+                }
+                .help("Show the words on this screen as a lower third instead of slides")
+                .accessibilityLabel("\(screen.name) lower third")
+                editLowerThird(sl.wrappedValue.lowerThirdID)
             }
-            .help("Show the words on this screen as a lower third instead of slides")
-            .accessibilityLabel("\(screen.name) lower third")
-            Picker("Scripture", selection: sl.scriptureLowerThirdID) {
-                Text("Same as the words").tag(UUID?.none)
-                Divider()
-                ForEach(store.show.lowerThirds) { Text($0.name).tag(Optional($0.id)) }
+            HStack {
+                Picker("Scripture", selection: sl.scriptureLowerThirdID) {
+                    Text("Same as the words").tag(UUID?.none)
+                    Divider()
+                    ForEach(store.show.lowerThirds) { Text($0.name).tag(Optional($0.id)) }
+                }
+                .help("Show scripture on this screen in its own lower third, such as the scripture panel at the left")
+                .accessibilityLabel("\(screen.name) scripture lower third")
+                editLowerThird(sl.wrappedValue.scriptureLowerThirdID)
             }
-            .help("Show scripture on this screen in its own lower third, such as a taller scripture panel")
-            .accessibilityLabel("\(screen.name) scripture lower third")
             Picker("Sermon pictures", selection: Binding(get: { sl.wrappedValue.pictureBox?.place }, set: { v in
                 sl.wrappedValue.pictureBox = v.map { place in
                     var b = sl.wrappedValue.pictureBox ?? PictureBox(place: place)

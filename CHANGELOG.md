@@ -24,6 +24,13 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   (tagged build-<date stamp>) from main. Settings, General, Updates checks that page, notes a new build in the
   activity log, and installs it only when the operator presses Install and nothing is on the screens: it downloads,
   checks the app's identifier and signature, quits, swaps the app in place and opens it again.
+- Outputs: right-click a screen's picture to edit how it looks in the live look (the Looks window scrolls to its
+  card), open Screen Setup, add a new screen, or add a screen like it (a copy with the same settings in every look
+  and its own output off, for side screens that show the same thing). The Outputs header has the same Add menu.
+- The macros sit open under the screens in Show mode (they still fold from their header), and macro buttons keep
+  each word whole.
+- Scripture placement: a "Scripture, left side" starter (a tall panel down the left, beside the speaker), Edit
+  buttons beside a look's lower-third pickers, and taller lower thirds (height up to 1000).
 
 ## 0.2.0 - 2026-12-01
 
