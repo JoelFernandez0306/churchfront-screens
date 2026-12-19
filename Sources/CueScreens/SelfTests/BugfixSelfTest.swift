@@ -1127,6 +1127,19 @@ enum BugfixSelfTest {
               && at.map { store.show.screens.indices.contains($0 + 1) && store.show.screens[$0 + 1].id == copyID } == true)
         check("screens.duplicateLooks", copyID.flatMap { store.show.looks[0].screens[$0]?.layers } == [.slide])
         store.editShow { $0 = keep }
+        // Section macros: a header's macro belongs to every item under it, up to the next header.
+        var hdr = PlaylistItem(kind: .header("Made-up pre-service")); hdr.macroID = UUID()
+        let pl = Playlist(name: "Made-up", items: [PlaylistItem(kind: .placeholder("Before")), hdr,
+                                                   PlaylistItem(kind: .placeholder("Walk-in loop")),
+                                                   PlaylistItem(kind: .header("Made-up worship")), PlaylistItem(kind: .placeholder("Song"))])
+        check("sections.header", Live.sectionHeader(in: pl, at: 2)?.id == hdr.id && Live.sectionHeader(in: pl, at: 1)?.id == hdr.id
+              && Live.sectionHeader(in: pl, at: 0) == nil && Live.sectionHeader(in: pl, at: 4)?.id != hdr.id)
+        let round = (try? JSONEncoder().encode(hdr)).flatMap { try? JSONDecoder().decode(PlaylistItem.self, from: $0) }
+        // A header saved before section macros has no macroID key at all.
+        let oldData = (try? JSONEncoder().encode(PlaylistItem(kind: .header("Old")))) ?? Data()
+        let old = try? JSONDecoder().decode(PlaylistItem.self, from: oldData)
+        check("sections.saved", round?.macroID == hdr.macroID && !(String(data: oldData, encoding: .utf8) ?? "").contains("macroID")
+              && old != nil && old?.macroID == nil)
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }

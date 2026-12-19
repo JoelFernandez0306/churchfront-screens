@@ -332,6 +332,7 @@ final class Live {
         let o = p.ordered()
         guard o.indices.contains(cue.index) else { return }
         let ps = o[cue.index]
+        runSectionMacro(for: cue)
         mediaTransitionNow = ps.slide.mediaTransition ?? p.mediaTransition ?? store.show.mediaTransition
         logo = false
         if p.kind == .announcement {
@@ -370,6 +371,32 @@ final class Live {
         if let a = ps.slide.audio, !a.showsSame(as: AudioDeck.shared.playing) { playMedia(a) }
         if !ps.slide.actions.isEmpty { run(ps.slide.actions) }
         PlaybackSync.shared.slideWentLive(cue)
+    }
+
+    // MARK: Section macros
+
+    /// The section the last slide came from, so its header's macro runs once on the way in, not on every slide.
+    @ObservationIgnored private var liveSection: UUID? = nil
+
+    /// The header a playlist item sits under: the nearest header at or above it.
+    static func sectionHeader(in pl: Playlist, at index: Int) -> PlaylistItem? {
+        guard pl.items.indices.contains(index) else { return nil }
+        return pl.items[...index].last { $0.isHeader }
+    }
+
+    /// When a slide from a new section goes live, that section's header macro runs first (Walk-in for
+    /// Pre-service, Service for Worship), so the look and layers are set before the slide lands.
+    private func runSectionMacro(for cue: Cue) {
+        guard let plID = cue.playlistID, let i = cue.itemIndex, let pl = store.playlist(plID) else { return }
+        let header = Self.sectionHeader(in: pl, at: i)
+        guard header?.id != liveSection else { return }
+        liveSection = header?.id
+        if let m = header?.macroID, store.show.macros.contains(where: { $0.id == m }) {
+            var section = ""
+            if case .header(let n)? = header?.kind { section = n }
+            log("Section \(section): its macro ran")
+            perform(.macro(m))
+        }
     }
 
     private func focusCue() -> Cue? {

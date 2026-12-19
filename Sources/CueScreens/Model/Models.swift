@@ -592,6 +592,7 @@ struct PlaylistItem: Codable, Hashable, Identifiable {
     var arrangementID: UUID? = nil
     var color: RGBA? = nil
     var label: String? = nil             // Director's title when it differs from the slides' (versions of one song)
+    var macroID: UUID? = nil             // a header's section macro: runs when a slide from its section first goes live
 }
 
 struct Playlist: Codable, Hashable, Identifiable {

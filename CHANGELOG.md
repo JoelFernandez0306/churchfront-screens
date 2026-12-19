@@ -32,6 +32,9 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   each word whole.
 - Scripture placement: a "Scripture, left side" starter (a tall panel down the left, beside the speaker), Edit
   buttons beside a look's lower-third pickers, and taller lower thirds (height up to 1000).
+- Section macros: right-click a playlist header, Macro, to pick the macro its section runs (Walk-in for
+  Pre-service, Service for Worship). It runs once when the first slide from that section goes live, before the
+  slide, and the header shows its name.
 
 ## 0.2.0 - 2026-12-01
 
