@@ -23,7 +23,7 @@ struct Inspector: View {
 
     private var editBody: some View {
         VStack(spacing: 0) {
-            PanelHeader(title: "Outputs")   // the meter stands beside the previews now
+            PanelHeader(title: "Outputs", trailing: AnyView(AddScreenMenu()))   // the meter stands beside the previews now
             // The previews' height drags, so a wide inspector can show them big.
             if ui.shows(.outputPreviews) {
                 // The grid's width is fixed from the space outside the scroll view, with room
@@ -94,12 +94,12 @@ struct Inspector: View {
                                 ScreenOrder.move(id, before: s.id)
                                 return true
                             }
-                            .contextMenu { ScreenOrder.menu(s.id) }
-                            .help("\(s.name). Drag onto another screen to reorder them, or right-click to move it.")
+                            .contextMenu { ScreenMenu.items(s.id) }
+                            .help("\(s.name). Drag onto another screen to reorder them. Right-click to edit how it looks, or to add a screen like it.")
                     }
                 }
             } else if let s = shown {
-                preview(s)
+                preview(s).contextMenu { ScreenMenu.items(s.id) }
             }
             }
             // The pictures take the width left of a fixed meter column, which sits under the grid

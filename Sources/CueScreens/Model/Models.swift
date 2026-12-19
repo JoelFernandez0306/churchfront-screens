@@ -592,6 +592,7 @@ struct PlaylistItem: Codable, Hashable, Identifiable {
     var arrangementID: UUID? = nil
     var color: RGBA? = nil
     var label: String? = nil             // Director's title when it differs from the slides' (versions of one song)
+    var macroID: UUID? = nil             // a header's section macro: runs when a slide from its section first goes live
 }
 
 struct Playlist: Codable, Hashable, Identifiable {
@@ -671,6 +672,8 @@ struct ScreenLook: Codable, Hashable {
     var stageLayoutID: UUID? = nil       // a stage screen's layout in this look; nil keeps the screen's own
     var lowerThirdID: UUID? = nil        // this screen shows the words as this lower third (wins over themeID)
     var songsWordsOnly: Bool = false     // while a song is live, leave out the media layer (a key shows lyrics; other items full screen)
+    var scriptureLowerThirdID: UUID? = nil   // scripture shows in this lower third instead (StreamLayout.isScripture)
+    var pictureBox: PictureBox? = nil    // a sermon slide's picture shows in this box instead of full screen (StreamLayout)
 }
 
 struct Look: Codable, Hashable, Identifiable {

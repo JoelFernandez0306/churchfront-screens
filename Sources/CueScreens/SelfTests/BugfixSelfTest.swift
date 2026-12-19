@@ -41,6 +41,11 @@ enum BugfixSelfTest {
             editModeChanges(check)
             await securityGuards(check)
             await compatibility(check)
+            churchPlan(check)
+            streamLayout(check)
+            markedNotes(check)
+            churchUpdates(check)
+            screenMenu(check)
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
             if let d = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) {
@@ -998,6 +1003,163 @@ enum BugfixSelfTest {
 
         store.delete(song.id)
         store.editShow { s in s.control = keep; s.macros = keepMacros; s.macroCollections = keepCollections; s.playlists = keepPlaylists }
+    }
+
+
+    // The church website's plan becomes a playlist: library songs by CCLI number or title, a missing song built
+    // from the website's ChordPro chart, each song in the week's key. Made-up words only.
+    private static func churchPlan(_ check: (String, Bool) -> Void) {
+        let store = Store.shared
+        let keepPlaylists = store.show.playlists
+        check("church.siteHttps", ChurchPlatform.normalizedSite("church.example/team") == "https://church.example")
+        check("church.siteRefusesHttp", ChurchPlatform.normalizedSite("http://church.example") == nil)
+
+        var owned = Presentation(name: "Church Test Owned", kind: .song,
+                                 groups: [SlideGroup(name: "Verse 1", color: .white, slides: [slide("Lanterns on the hill\nWe walk on")])])
+        owned.ccli.songNumber = "7654321"
+        store.update(owned)
+        let plan: [String: Any] = [
+            "id": "p1", "name": "Church Test Service", "startsAt": "2026-12-20T14:00:00.000+00:00",
+            "items": [
+                ["kind": "song", "title": "Renamed On The Website",
+                 "song": ["title": "Renamed On The Website", "ccliNumber": "7654321", "key": "A", "chartKey": "G",
+                          "chordChart": "Verse 1\n[G]Lanterns on the [C]hill\n[D]We walk on"]],
+                ["kind": "song", "title": "Church Test New",
+                 "song": ["title": "Church Test New", "ccliNumber": "", "key": "D", "chartKey": "C",
+                          "chordChart": "{start_of_verse}\n[C]Rivers made of [F]glass\n[G]Shining as we pass\n{end_of_verse}"]],
+                ["kind": "sermon", "title": "Message"],
+            ],
+        ]
+        let r = ChurchPlatform.apply(plan)
+        let pl = store.show.playlists.first { $0.name == r.playlist }
+        let ownedNow = store.presentations.first { $0.id == owned.id }
+        let built = store.presentations.first { $0.name == "Church Test New" }
+        check("church.playlistMade", pl?.items.count == 3)
+        check("church.matchedByCCLI", ownedNow?.playKey == "A" && pl?.items.first.map { $0.kind == .presentation(owned.id) } == true)
+        check("church.chordsAdded", ownedNow?.groups.contains { $0.slides.contains { $0.chords != nil } } == true)
+        check("church.builtFromChart", built?.playKey == "D" && built?.key == "C" && built?.groups.isEmpty == false)
+        check("church.otherItemHeader", pl?.items.last.map { $0.kind == .header("Message") } == true)
+        ChurchPlatform.apply(plan)
+        check("church.replacesPlaylist", store.show.playlists.filter { $0.name == r.playlist }.count == 1)
+
+        store.delete(owned.id)
+        if let built { store.delete(built.id) }
+        store.editShow { $0.playlists = keepPlaylists }
+    }
+
+
+    // The stream's layouts: scripture found by its reference, its own lower third chosen for it, the reference kept
+    // on its own line, and a sermon picture boxed clear of the lower third and inside the frame.
+    private static func streamLayout(_ check: (String, Bool) -> Void) {
+        check("stream.referenceFound", StreamLayout.hasReference("For the earth is full of light\nJohn 3:16")
+              && StreamLayout.hasReference("1 Corinthians 13:4-7 NIV\nLove waits a while")
+              && !StreamLayout.hasReference("Point one\nWe walk together"))
+        var scripture = LowerThird(name: "Scripture test")
+        scripture.split = .lastLine
+        check("stream.referenceLine", scripture.lines("A long verse\nthat wraps\nPsalm 23:1") == ("A long verse that wraps", "Psalm 23:1"))
+        let words = LowerThird(name: "Words test")
+        let store = Store.shared
+        let keep = store.show.lowerThirds
+        store.editShow { $0.lowerThirds += [words, scripture] }
+        var look = ScreenLook(); look.lowerThirdID = words.id; look.scriptureLowerThirdID = scripture.id
+        let point = PlaySlide(index: 0, groupIndex: 0, slideIndex: 0, group: SlideGroup(name: "Point 1", color: .white, slides: []), slide: .text("We walk together\nevery day"))
+        let verse = PlaySlide(index: 1, groupIndex: 1, slideIndex: 0, group: SlideGroup(name: "Point 2", color: .white, slides: []), slide: .text("Light in the dark\nJohn 1:5"))
+        let sermon = Presentation(name: "Stream test", kind: .message)
+        check("stream.scriptureLowerThird", StreamLayout.lowerThird(look, presentation: sermon, slide: verse)?.id == scripture.id
+              && StreamLayout.lowerThird(look, presentation: sermon, slide: point)?.id == words.id)
+        store.editShow { $0.lowerThirds = keep }
+
+        let box = PictureBox().frame(aspect: 16.0 / 9.0)
+        let side = PictureBox(place: .left).frame(aspect: 4.0 / 3.0)
+        let tall = PictureBox().frame(aspect: 0.6)
+        check("stream.boxInFrame", [box, side, tall].allSatisfy { CGRect(origin: .zero, size: canvasSize).contains($0) })
+        check("stream.boxAboveLowerThird", box.maxY <= canvasSize.height * 0.6 && tall.maxY <= canvasSize.height * 0.66 && box.minX > canvasSize.width / 2)
+        check("stream.sideOnItsSide", side.minX < canvasSize.width / 2 && side.maxX <= canvasSize.width / 2 + 200)
+    }
+
+
+    // Sermon notes: red text and highlights in a Word document come back marked, in order. Made-up words only.
+    // The church's updater: reads a release from GitHub's JSON, compares date-stamp builds, and never installs
+    // while anything is live. Made-up release data only; nothing is downloaded.
+    private static func churchUpdates(_ check: (String, Bool) -> Void) {
+        check("updates.newer", ChurchUpdates.isNewer("20261220.090000", than: "20261219.201500"))
+        check("updates.notOlder", !ChurchUpdates.isNewer("20261219.201500", than: "20261219.201500")
+              && !ChurchUpdates.isNewer("20261101.000000", than: "20261219.201500"))
+        check("updates.devBuildIsOld", ChurchUpdates.isNewer("20261219.201500", than: ""))
+        check("updates.badBuild", !ChurchUpdates.isNewer("latest", than: "20261219.201500"))
+        let json = #"{"tag_name":"build-20261220.090000","html_url":"https://github.com/example/screens/releases/tag/build-20261220.090000","assets":[{"name":"notes.txt","browser_download_url":"https://example.com/notes.txt"},{"name":"Churchfront-Screens.zip","browser_download_url":"https://example.com/Churchfront-Screens.zip"}]}"#
+        let r = ChurchUpdates.release(from: Data(json.utf8))
+        check("updates.release", r?.build == "20261220.090000" && r?.zip.lastPathComponent == "Churchfront-Screens.zip")
+        let other = #"{"tag_name":"v0.2.0","html_url":"https://example.com/r","assets":[{"name":"a.zip","browser_download_url":"https://example.com/a.zip"}]}"#
+        check("updates.otherTagsIgnored", ChurchUpdates.release(from: Data(other.utf8)) == nil)
+        let plain = #"{"tag_name":"build-20261220.090000","html_url":"https://example.com/r","assets":[{"name":"a.zip","browser_download_url":"http://example.com/a.zip"}]}"#
+        check("updates.httpsOnly", ChurchUpdates.release(from: Data(plain.utf8)) == nil)
+        let live = Live.shared
+        let keep = live.message
+        live.message = Live.LiveMessage(id: UUID(), text: "Made-up message")
+        check("updates.liveBlocks", ChurchUpdates.somethingLive)
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "America/New_York")!
+        let at = { (h: Int, m: Int) in cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: h, minute: m))! }
+        check("updates.nightWindow", ChurchUpdates.isNightWindow(at(2, 0), calendar: cal) && ChurchUpdates.isNightWindow(at(3, 59), calendar: cal)
+              && !ChurchUpdates.isNightWindow(at(4, 0), calendar: cal) && !ChurchUpdates.isNightWindow(at(1, 59), calendar: cal)
+              && !ChurchUpdates.isNightWindow(at(11, 0), calendar: cal))
+        live.message = keep
+    }
+
+    // Right-click on a screen: "Add a screen like this one" copies the screen and its settings in every look,
+    // with its own output off; the scripture side panel starter sits at the left.
+    private static func screenMenu(_ check: (String, Bool) -> Void) {
+        check("screens.copyName", ScreenMenu.copyName("Side", taken: ["Side"]) == "Side 2"
+              && ScreenMenu.copyName("Side 2", taken: ["Side", "Side 2", "Side 3"]) == "Side 4")
+        let store = Store.shared
+        let keep = store.show
+        let first = ScreenConfig(name: "Made-up side", role: .audience)
+        store.editShow { s in
+            s.screens.append(first)
+            if s.looks.isEmpty { s.looks.append(Look(name: "Made-up look")) }
+            var sl = ScreenLook(); sl.layers = [.slide]
+            s.looks[0].screens[first.id] = sl
+        }
+        let copyID = ScreenMenu.duplicate(first.id)
+        let copy = store.show.screens.first { $0.id == copyID }
+        let at = store.show.screens.firstIndex { $0.id == first.id }
+        check("screens.duplicate", copy?.name == "Made-up side 2" && copy?.output == OutputTarget.none
+              && at.map { store.show.screens.indices.contains($0 + 1) && store.show.screens[$0 + 1].id == copyID } == true)
+        check("screens.duplicateLooks", copyID.flatMap { store.show.looks[0].screens[$0]?.layers } == [.slide])
+        store.editShow { $0 = keep }
+        // Section macros: a header's macro belongs to every item under it, up to the next header.
+        var hdr = PlaylistItem(kind: .header("Made-up pre-service")); hdr.macroID = UUID()
+        let pl = Playlist(name: "Made-up", items: [PlaylistItem(kind: .placeholder("Before")), hdr,
+                                                   PlaylistItem(kind: .placeholder("Walk-in loop")),
+                                                   PlaylistItem(kind: .header("Made-up worship")), PlaylistItem(kind: .placeholder("Song"))])
+        check("sections.header", Live.sectionHeader(in: pl, at: 2)?.id == hdr.id && Live.sectionHeader(in: pl, at: 1)?.id == hdr.id
+              && Live.sectionHeader(in: pl, at: 0) == nil && Live.sectionHeader(in: pl, at: 4)?.id != hdr.id)
+        let round = (try? JSONEncoder().encode(hdr)).flatMap { try? JSONDecoder().decode(PlaylistItem.self, from: $0) }
+        // A header saved before section macros has no macroID key at all.
+        let oldData = (try? JSONEncoder().encode(PlaylistItem(kind: .header("Old")))) ?? Data()
+        let old = try? JSONDecoder().decode(PlaylistItem.self, from: oldData)
+        check("sections.saved", round?.macroID == hdr.macroID && !(String(data: oldData, encoding: .utf8) ?? "").contains("macroID")
+              && old != nil && old?.macroID == nil)
+        let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
+        check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
+    }
+
+    private static func markedNotes(_ check: (String, Bool) -> Void) {
+        let xml = """
+        <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+        <w:p><w:r><w:t xml:space="preserve">Opening words for the room. </w:t></w:r><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>Lanterns on the hill</w:t></w:r></w:p>
+        <w:p><w:r><w:rPr><w:color w:val="000000"/></w:rPr><w:t>Plain black words</w:t></w:r></w:p>
+        <w:p><w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>Rivers made of glass</w:t></w:r></w:p>
+        </w:body></w:document>
+        """
+        let runs = (try? MarkedText.docx(Data(xml.utf8))) ?? []
+        let out = MarkedText.render(runs)
+        check("marks.redFound", out.contains("⟦red⟧Lanterns on the hill⟦/red⟧"))
+        check("marks.highlightFound", out.contains("⟦highlight yellow⟧Rivers made of glass⟦/highlight⟧"))
+        check("marks.blackIsPlain", out.contains("\nPlain black words\n") && !out.contains("⟧Plain black words"))
+        check("marks.listedInOrder", out.contains("1. [red] Lanterns on the hill") && out.contains("2. [highlight yellow] Rivers made of glass"))
+        check("marks.colorNames", MarkedText.hexName("C00000") == "red" && MarkedText.hexName("0070C0") == "blue"
+              && MarkedText.hexName("333333") == nil && MarkedText.hexName("auto") == nil)
     }
 
 }

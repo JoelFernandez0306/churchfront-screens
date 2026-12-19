@@ -121,9 +121,9 @@ struct LowerThirdEditor: View {
                 .pickerStyle(.segmented)
             slider("Width", $design.width, 300...1920)
             Toggle("Fit the bar to the words", isOn: $design.growsWithText).toggleStyle(.checkbox)
-            slider("Height", $design.height, 60...500)
+            slider("Height", $design.height, 60...1000)
             slider("From the side", $design.margin, 0...400)
-            slider("From the bottom", $design.bottom, 0...600)
+            slider("From the bottom", $design.bottom, 0...900)
             slider("Padding", $design.padding, 0...120)
         }
     }
@@ -169,8 +169,8 @@ struct LowerThirdEditor: View {
                 }
                 .padding(.top, 6)
             }
-            if design.split == .firstLine {
-                DisclosureGroup("Second line") {
+            if design.split != .none {
+                DisclosureGroup(design.split == .lastLine ? "Last line" : "Second line") {
                     VStack(alignment: .leading, spacing: 10) {
                         ThemeTextInspector(style: $design.line2)
                         TextEffectsInspector(style: $design.line2)

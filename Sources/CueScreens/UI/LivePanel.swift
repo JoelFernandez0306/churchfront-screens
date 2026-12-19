@@ -449,7 +449,8 @@ struct OperatorPanel: View {
                                 if listView {
                                     VStack(spacing: 2) { ForEach(g.macros) { MacroRow(macro: $0, number: numbers[$0.id]) } }
                                 } else {
-                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: width < 250 ? 1 : 2), spacing: 6) {
+                                    // As many columns as fit with room for a name on one line; a word never breaks across lines.
+                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 6)], spacing: 6) {
                                         ForEach(g.macros) { MacroButton(macro: $0, number: numbers[$0.id]) }
                                     }
                                 }
@@ -548,7 +549,7 @@ struct MacroButton: View {
             HStack(spacing: 8) {
                 Image(systemName: macro.icon ?? "bolt.fill").font(.system(size: 14))
                     .foregroundStyle(lit ? Signal.onAction : macro.color.color).frame(width: 20)
-                Text(macro.name).font(Signal.sans(13, .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                Text(macro.name).font(Signal.sans(13, .semibold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                     .foregroundStyle(lit ? Signal.onAction : Signal.ink)
                 Spacer(minLength: 0)
                 if let number { KeyBadge(n: number, lit: lit) }

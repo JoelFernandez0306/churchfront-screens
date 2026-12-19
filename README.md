@@ -77,6 +77,18 @@ All of these are off until the operator turns them on in Setup.
   none: other computers reach it only when Setup > Network allows them.
 - **Follow ProPresenter:** reads ProPresenter's live slide through its published API (read only) and shows the same
   slide here, for a stream or stage output beside ProPresenter.
+- **Church website:** a church running its own planning site (the church-platform project) can pull each
+  Sunday's plan, keys and ChordPro charts with a read-only key. See Settings, General, Church website.
+- **Stream layouts:** the stream can show scripture in its own panel and a sermon slide's picture in a framed box
+  beside the speaker, set per screen in a look so a room theme change never moves them.
+- **Outputs:** right-click any screen's picture to edit how it looks, or add a screen like it (for two side screens
+  that match while the middle one differs). Macros stay open under the screens in Show mode.
+- **Section macros:** right-click a playlist header to give its section a macro, which runs when that section starts.
+- **Church builds:** the church's copy of this fork is a free download from the fork's
+  [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),
+  built by CI from main. It is not notarized, so the first open needs System Settings, Privacy and Security, Open
+  Anyway. Later builds install from the app menu's Check for Updates (or Settings, General, Updates), or by
+  themselves between 2 and 4 AM when nothing is on the screens.
 - **Network control:** RossTalk, TCP, UDP, OSC and HTTP commands, and a web remote for phones.
 
 ## Project layout

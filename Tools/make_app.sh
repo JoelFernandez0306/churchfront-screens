@@ -29,8 +29,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/CueScreens"   # built as the CueScreens module (kept for compatibility); the executable keeps the CueScreens name
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-# A fresh build number each build, so macOS refreshes its cached icon and info.
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(date +%Y%m%d.%H%M%S)" "$APP/Contents/Info.plist"
+# A fresh build number each build, so macOS refreshes its cached icon and info. It is a date stamp, which the
+# church's updater compares (UI/ChurchUpdates.swift); BUILD_NUMBER=... sets it, so CI can tag the release with it.
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_NUMBER:-$(date +%Y%m%d.%H%M%S)}" "$APP/Contents/Info.plist"
 [[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 # The Claude connector rides inside the app for the Add to Claude button.
 [[ -f Connector/CueScreens.mcpb ]] || Tools/make_mcpb.sh

@@ -544,6 +544,18 @@ struct Sidebar: View {
                                             Label { Text("No color") } icon: { Image(nsImage: ColorSwatch.image(nil)) }
                                         }
                                     }
+                                    // The section's macro: runs when the first slide of this section goes live.
+                                    Menu("Macro") {
+                                        Button { editItem(item.id) { $0.macroID = nil } } label: {
+                                            if item.macroID == nil { Label("None", systemImage: "checkmark") } else { Text("None") }
+                                        }
+                                        Divider()
+                                        ForEach(store.show.macros) { m in
+                                            Button { editItem(item.id) { $0.macroID = m.id } } label: {
+                                                if item.macroID == m.id { Label(m.name, systemImage: "checkmark") } else { Text(m.name) }
+                                            }
+                                        }
+                                    }
                                     Divider()
                                 }
                                 if case .presentation(let pid) = item.kind, let p = store.presentation(pid) { typeMenu(p) }
@@ -602,7 +614,8 @@ struct Sidebar: View {
         switch item.kind {
         case .header(let name):
             // A colored band; right-click to change the color.
-            HeaderBand(name: Binding(get: { name }, set: { v in editItem(item.id) { $0.kind = .header(v) } }), color: item.color)
+            HeaderBand(name: Binding(get: { name }, set: { v in editItem(item.id) { $0.kind = .header(v) } }), color: item.color,
+                       macro: item.macroID.flatMap { id in store.show.macros.first { $0.id == id }?.name })
         case .placeholder(let name):
             PlaceholderRow(name: Binding(get: { name }, set: { v in editItem(item.id) { $0.kind = .placeholder(v) } })) { ids in
                 // A presentation dropped on a placeholder takes its place.
@@ -833,6 +846,8 @@ enum ColorSwatch {
 struct HeaderBand: View {
     @Binding var name: String
     var color: RGBA?
+    /// The section macro's name, shown small at the right of the header.
+    var macro: String? = nil
     @State private var editing = false
     @State private var draft = ""
     @FocusState private var focused: Bool
@@ -854,9 +869,16 @@ struct HeaderBand: View {
         .padding(.leading, 14).padding(.vertical, 3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .leading) { Circle().fill(color?.color ?? Signal.inkSubtle).frame(width: 6, height: 6) }   // a dot, not a band
+        .overlay(alignment: .trailing) {
+            if let macro, !editing {
+                Label(macro, systemImage: "bolt.fill").font(Signal.sans(10, .semibold)).foregroundStyle(Signal.accent)
+                    .lineLimit(1).labelStyle(.titleAndIcon).padding(.trailing, 4)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { draft = name; editing = true }
-        .help("Double-click to rename. Right-click for the header color.")
+        .help(macro.map { "Runs \($0) when this section starts. Double-click to rename. Right-click for the color and macro." }
+              ?? "Double-click to rename. Right-click for the header color and its macro.")
     }
 
     private func finish() {

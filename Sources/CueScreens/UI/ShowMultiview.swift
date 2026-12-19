@@ -3,15 +3,17 @@ import AppKit
 
 /// Show mode's right side. During a service the operator cues from the playlist and watches what
 /// goes out, so the whole column is a multiview: every screen stacked full width in the screen order,
-/// each at its own shape, with a red edge while it is on air. Macros fold into a drawer at the bottom
-/// (number keys fire them either way), and the output meter runs across under the screens.
+/// each at its own shape, with a red edge while it is on air. The macros sit open under the screens as part
+/// of the outputs (they fold away from their header; number keys fire them either way), and the output meter
+/// runs across under the screens. Right-click a screen to edit how it looks, or to add another like it.
 struct ShowMultiview: View {
     var store = Store.shared
     var live = Live.shared
     var deck = AudioDeck.shared
     /// Screens left out of the multiview, by id.
     @AppStorage("multiviewHidden") private var hiddenRaw = ""
-    @AppStorage("multiviewMacrosOpen") private var macrosOpen = false
+    /// Open unless the operator folds them: hidden macros went unnoticed. A new key, so a drawer closed before starts open.
+    @AppStorage("outputsMacrosOpen") private var macrosOpen = true
     @AppStorage("mixerOpen") private var mixerOpen = false
     /// Classic scroll bars (a mouse plugged in) take width; overlay ones don't (as in the Outputs grid).
     @State private var scrollerStyle = NSScroller.preferredScrollerStyle
@@ -26,7 +28,7 @@ struct ShowMultiview: View {
     var body: some View {
         GeometryReader { geo in
             VStack(spacing: 0) {
-                PanelHeader(title: "Outputs", trailing: AnyView(screenPicker))
+                PanelHeader(title: "Outputs", trailing: AnyView(HStack(spacing: 10) { AddScreenMenu(); screenPicker }))
                 // The tiles' width is fixed from the space outside the scroll view, with room kept for a
                 // classic scroll bar. Letting the bar narrow the tiles made them shorter, which hid the bar,
                 // which made them taller again: a layout loop AppKit aborts on (every launch crashed
@@ -88,9 +90,9 @@ struct ShowMultiview: View {
             }
         }
         .contextMenu {
-            Button("Hide from the multiview") { toggle(s) }
+            ScreenMenu.items(s.id)
             Divider()
-            ScreenOrder.menu(s.id)
+            Button("Hide from the multiview") { toggle(s) }
         }
     }
 
@@ -187,6 +189,6 @@ struct ShowMultiview: View {
         }
         .buttonStyle(.plain)
         .background(Signal.surfaceHeader)
-        .help("Macros. Number keys 1 to 9 fire them with the drawer open or closed.")
+        .help(macrosOpen ? "Fold the macros away. Number keys 1 to 9 still fire them." : "Show the macros. Number keys 1 to 9 fire them either way.")
     }
 }

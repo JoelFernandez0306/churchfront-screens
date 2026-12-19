@@ -5,6 +5,37 @@ All notable changes to Churchfront Screens are recorded here. The format follows
 
 ## Unreleased
 
+### Added
+- Church website: the church's own service planning site as a plan source (Settings, General, Church website, and
+  a Church website section in the Import sheet). A plan becomes a playlist: songs match the library by CCLI number,
+  then title, or are built from the site's ChordPro chart; each song gets the week's key and, when it has no chords
+  yet, the site's chords. Read only, https only, with the site's address and key in the keychain. The assistant
+  gets a read-only `church_plan` tool; the connection itself stays the operator's.
+- Stream layouts, set per screen in a look and kept apart from the room's themes: a scripture lower third (the new
+  Scripture panel starter: taller, wraps the verse over up to five lines, reference small on its own line), and a
+  sermon picture box, so a picture on a sermon slide shows in a framed box in an upper corner, or on one side, while the
+  speaker stays in view through the key. Videos stay full screen.
+- Lower thirds can keep the last line small below (a scripture's reference) and wrap the first line over more lines
+  before shrinking (maxLines).
+- Sermon notes with marks: read_document with marks returns colored text and highlights (Word, RTF, OpenDocument,
+  Google Docs, PDF highlights) so "make slides from anything in red or highlighted" works. The assistant also keeps
+  scripture slides short enough for the stream.
+- Church builds and updates: the fork's CI zips a release app on every run and publishes it as a GitHub release
+  (tagged build-<date stamp>) from main. Settings, General, Updates checks that page, notes a new build in the
+  activity log, and installs it only when the operator presses Install and nothing is on the screens: it downloads,
+  checks the app's identifier and signature, quits, swaps the app in place and opens it again. The app menu has
+  Check for Updates, and a waiting build installs by itself between 2 and 4 AM when nothing is on the screens.
+- Outputs: right-click a screen's picture to edit how it looks in the live look (the Looks window scrolls to its
+  card), open Screen Setup, add a new screen, or add a screen like it (a copy with the same settings in every look
+  and its own output off, for side screens that show the same thing). The Outputs header has the same Add menu.
+- The macros sit open under the screens in Show mode (they still fold from their header), and macro buttons keep
+  each word whole.
+- Scripture placement: a "Scripture, left side" starter (a tall panel down the left, beside the speaker), Edit
+  buttons beside a look's lower-third pickers, and taller lower thirds (height up to 1000).
+- Section macros: right-click a playlist header, Macro, to pick the macro its section runs (Walk-in for
+  Pre-service, Service for Worship). It runs once when the first slide from that section goes live, before the
+  slide, and the header shows its name.
+
 ## 0.2.0 - 2026-12-01
 
 ### Added
