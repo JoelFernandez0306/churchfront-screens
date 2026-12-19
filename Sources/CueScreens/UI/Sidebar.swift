@@ -492,6 +492,25 @@ struct Sidebar: View {
     // MARK: Playlists
 
     @State private var openPlaylist: UUID?
+    /// The header or placeholder a right-click Rename asked to edit; the row starts editing and clears it.
+    @State private var renamingItem: UUID?
+
+    private func renaming(_ id: UUID) -> Binding<Bool> {
+        Binding(get: { renamingItem == id }, set: { if !$0, renamingItem == id { renamingItem = nil } })
+    }
+
+    /// Replaces a placeholder with a new presentation of that type, named after it, and opens it for typing.
+    private func fillPlaceholder(_ pl: Playlist, _ id: UUID, name: String, kind: PresentationKind) {
+        guard ui.allows(.editLibrary), ui.allows(.editPlaylist) else { return }
+        let title = name.trimmingCharacters(in: .whitespaces)
+        let p = NewItems.blank(kind, name: title.isEmpty || title == "Placeholder" ? "New \(kind.title)" : title)
+        store.update(p)
+        editItem(id) { $0.kind = .presentation(p.id) }
+        if let i = store.playlist(pl.id)?.items.firstIndex(where: { $0.id == id }) {
+            select(p.id, playlist: pl.id, item: i)
+            ui.editing = true
+        }
+    }
 
     private var playlists: some View {
         VStack(spacing: 0) {
@@ -559,6 +578,18 @@ struct Sidebar: View {
                                     Divider()
                                 }
                                 if case .presentation(let pid) = item.kind, let p = store.presentation(pid) { typeMenu(p) }
+                                if case .placeholder(let name) = item.kind {
+                                    // New slides take the placeholder's place, named after it, and open to type into.
+                                    Menu("Add slides") {
+                                        ForEach(PresentationKind.allCases, id: \.self) { k in
+                                            Button(k.title) { fillPlaceholder(pl, item.id, name: name, kind: k) }
+                                        }
+                                    }
+                                }
+                                if item.isHeader || item.isPlaceholder {
+                                    Button("Rename") { renamingItem = item.id }
+                                    Divider()
+                                }
                                 Button("Remove from playlist", role: .destructive) { let id = item.id; editPlaylist { $0.items.removeAll { $0.id == id } } }
                             }
                     }
@@ -615,9 +646,11 @@ struct Sidebar: View {
         case .header(let name):
             // A colored band; right-click to change the color.
             HeaderBand(name: Binding(get: { name }, set: { v in editItem(item.id) { $0.kind = .header(v) } }), color: item.color,
-                       macro: item.macroID.flatMap { id in store.show.macros.first { $0.id == id }?.name })
+                       macro: item.macroID.flatMap { id in store.show.macros.first { $0.id == id }?.name },
+                       renaming: renaming(item.id))
         case .placeholder(let name):
-            PlaceholderRow(name: Binding(get: { name }, set: { v in editItem(item.id) { $0.kind = .placeholder(v) } })) { ids in
+            PlaceholderRow(name: Binding(get: { name }, set: { v in editItem(item.id) { $0.kind = .placeholder(v) } }),
+                           renaming: renaming(item.id)) { ids in
                 // A presentation dropped on a placeholder takes its place.
                 guard let id = ids.first else { return false }
                 editItem(item.id) { $0.kind = .presentation(id) }
@@ -770,15 +803,20 @@ enum HeaderColors {
 /// Drop a presentation from the Library on it to fill it.
 struct PlaceholderRow: View {
     @Binding var name: String
+    /// Set by the right-click Rename: puts the cursor in the name, then clears.
+    @Binding var renaming: Bool
     var fill: ([UUID]) -> Bool
     @State private var targeted = false
+    @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "rectangle.dashed").font(.system(size: 11)).foregroundStyle(Signal.inkSubtle)
             TextField("Placeholder", text: $name).textFieldStyle(.plain)
                 .font(Signal.sans(13).italic()).foregroundStyle(Signal.inkMuted)
+                .focused($focused)
         }
+        .onChange(of: renaming) { _, r in if r { focused = true; renaming = false } }
         .padding(.horizontal, 8).frame(height: 26)
         .background(RoundedRectangle(cornerRadius: Signal.rSM).fill(targeted ? Signal.accentSoft : .clear))
         .overlay(RoundedRectangle(cornerRadius: Signal.rSM)
@@ -786,7 +824,7 @@ struct PlaceholderRow: View {
         .dropDestination(for: String.self) { strings, _ in
             fill(strings.compactMap(UUID.init(uuidString:)).filter { Store.shared.presentation($0) != nil })
         } isTargeted: { targeted = $0 }
-        .help("A slot to fill later. Drop a presentation here from the Library.")
+        .help("A slot to fill later. Drop a presentation here from the Library, or right-click to add new slides or rename it.")
     }
 }
 
@@ -848,6 +886,8 @@ struct HeaderBand: View {
     var color: RGBA?
     /// The section macro's name, shown small at the right of the header.
     var macro: String? = nil
+    /// Set by the right-click Rename: starts editing, then clears.
+    @Binding var renaming: Bool
     @State private var editing = false
     @State private var draft = ""
     @FocusState private var focused: Bool
@@ -877,8 +917,9 @@ struct HeaderBand: View {
         }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { draft = name; editing = true }
+        .onChange(of: renaming) { _, r in if r { draft = name; editing = true; renaming = false } }
         .help(macro.map { "Runs \($0) when this section starts. Double-click to rename. Right-click for the color and macro." }
-              ?? "Double-click to rename. Right-click for the header color and its macro.")
+              ?? "Double-click or right-click to rename. Right-click for the header color and its macro.")
     }
 
     private func finish() {
@@ -905,7 +946,16 @@ enum NewItems {
         case .scripture: ui.showBible = true; return
         default: break
         }
-        var p = Presentation(name: "New \(kind.title)", kind: kind)
+        let p = blank(kind, name: "New \(kind.title)")
+        store.update(p)
+        if p.id != ui.presentationID { ui.editing = false }
+        ui.presentationID = p.id; ui.itemIndex = nil
+        ui.editing = true
+    }
+
+    /// A new presentation of a type with the groups it usually has and empty slides to type into.
+    static func blank(_ kind: PresentationKind, name: String) -> Presentation {
+        var p = Presentation(name: name, kind: kind)
         switch kind {
         case .message:
             p.groups = [SlideGroup(name: "Title", color: SlideGroup.defaultColor(for: "Title"), slides: [.text("Message title")]),
@@ -914,13 +964,14 @@ enum NewItems {
             var s = Slide.text(""); s.autoAdvance = 8
             p.groups = [SlideGroup(name: "Announcements", color: SlideGroup.defaultColor(for: "Announcements"), slides: [s])]
             p.loops = true
+        case .song:
+            p.groups = [SlideGroup(name: "Verse 1", color: SlideGroup.defaultColor(for: "Verse 1"), slides: [.text("")])]
+        case .scripture:
+            p.groups = [SlideGroup(name: "Scripture", color: SlideGroup.defaultColor(for: "Scripture"), slides: [.text("")])]
         default:
             p.groups = [SlideGroup(name: "Group", color: SlideGroup.defaultColor(for: ""), slides: [.text("")])]
         }
-        store.update(p)
-        if p.id != ui.presentationID { ui.editing = false }
-        ui.presentationID = p.id; ui.itemIndex = nil
-        ui.editing = true
+        return p
     }
 
     static func playlist() {
