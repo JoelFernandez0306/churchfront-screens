@@ -338,12 +338,14 @@ struct ThemeEditor: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     TextField("Name", text: $theme.name).textFieldStyle(.plain).font(Signal.sans(20, .bold))
-                        .frame(minWidth: 180).layoutPriority(1)
+                        .frame(minWidth: 120).layoutPriority(1)
                     Spacer()
-                    Picker("Preview", selection: $design.sample) {
-                        ForEach(PresentationKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                    // Segmented when there is room; a menu when the pane is narrow. A fixed segmented row wider
+                    // than the pane pushed the whole column past both edges, cutting off the name and the chips.
+                    ViewThatFits(in: .horizontal) {
+                        previewPicker.pickerStyle(.segmented).fixedSize()
+                        previewPicker.pickerStyle(.menu).fixedSize()
                     }
-                    .pickerStyle(.segmented).fixedSize()
                     .help("What the preview shows")
                 }
                 ThemeCanvas(theme: $theme, sample: design.sample, previewStart: design.previewStart)
@@ -367,6 +369,12 @@ struct ThemeEditor: View {
             }
             .frame(width: 310)
             .background(Brand.panel)
+        }
+    }
+
+    private var previewPicker: some View {
+        Picker("Preview", selection: $design.sample) {
+            ForEach(PresentationKind.allCases, id: \.self) { Text($0.title).tag($0) }
         }
     }
 

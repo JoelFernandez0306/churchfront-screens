@@ -1140,6 +1140,11 @@ enum BugfixSelfTest {
         let old = try? JSONDecoder().decode(PlaylistItem.self, from: oldData)
         check("sections.saved", round?.macroID == hdr.macroID && !(String(data: oldData, encoding: .utf8) ?? "").contains("macroID")
               && old != nil && old?.macroID == nil)
+        // A placeholder's Add slides: every type starts with one group and an empty slide, named as asked.
+        check("placeholder.blank", PresentationKind.allCases.allSatisfy { k in
+            let b = NewItems.blank(k, name: "Made-up slot")
+            return b.name == "Made-up slot" && b.kind == k && b.groups.count >= 1 && !(b.groups.first?.slides.isEmpty ?? true)
+        })
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }

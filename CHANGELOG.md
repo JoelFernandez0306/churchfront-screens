@@ -35,6 +35,10 @@ All notable changes to Churchfront Screens are recorded here. The format follows
 - Section macros: right-click a playlist header, Macro, to pick the macro its section runs (Walk-in for
   Pre-service, Service for Worship). It runs once when the first slide from that section goes live, before the
   slide, and the header shows its name.
+- Playlist headers and placeholders have Rename on their right-click menu; a placeholder also has Add slides, which
+  puts a new presentation of the chosen type in its place, named after it, and opens it for typing.
+- The theme editor's Preview picker turns into a menu when the pane is narrow, so the name and the Default theme
+  for chips are no longer cut off at the left.
 
 ## 0.2.0 - 2026-12-01
 
