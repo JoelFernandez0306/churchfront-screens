@@ -149,9 +149,9 @@ struct Transition: Codable, Hashable {
 /// loud and what happens at the end. Nil on a `MediaRef` means as it is.
 struct MediaAdjust: Codable, Hashable {
     enum Scaling: String, Codable, CaseIterable, Identifiable {
-        case fill, fit, stretch
+        case fill, fit, stretch, custom
         var id: String { rawValue }
-        var title: String { switch self { case .fill: "Fill"; case .fit: "Fit"; case .stretch: "Stretch" } }
+        var title: String { switch self { case .fill: "Fill"; case .fit: "Fit"; case .stretch: "Stretch"; case .custom: "Custom" } }
     }
     enum End: String, Codable, CaseIterable, Identifiable {
         case loop, hold, clear
@@ -174,6 +174,8 @@ struct MediaAdjust: Codable, Hashable {
     var speed: Double = 1
     var volume: Double = 1
     var end: End? = nil                 // nil follows the media's own loop setting
+    var width: Double = 960             // `.custom`: the picture's own width and height in canvas points,
+    var height: Double = 540            // set apart (no ratio kept); centered, then zoomed and moved as usual
 
     init() {}
 
@@ -194,6 +196,8 @@ struct MediaAdjust: Codable, Hashable {
         speed = (try? c.decode(Double.self, forKey: .speed)) ?? 1
         volume = (try? c.decode(Double.self, forKey: .volume)) ?? 1
         end = try? c.decode(End.self, forKey: .end)
+        width = (try? c.decode(Double.self, forKey: .width)) ?? 960
+        height = (try? c.decode(Double.self, forKey: .height)) ?? 540
     }
 
     /// True when the picture itself is changed (not just timing or sound).

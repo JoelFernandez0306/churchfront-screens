@@ -42,6 +42,10 @@ All notable changes to Churchfront Screens are recorded here. The format follows
 - Show on: a video or picture's right-click menu (media bin and slides) picks the screens it shows on: as the look
   decides, all screens, or any screens by name, stage screens included. The sound still plays. A video picked for a
   stage screen plays there over the stage layout, so people on stage can follow it while the room sees the words.
+- Edit mode's slide list: the whole row picks the slide, a slide with only a picture or video is named after it
+  instead of "(empty)", and its right-click menu has Actions too.
+- Pictures and videos on a slide resize freely from any corner (Shift or the lock keeps their shape), the picture
+  stretching to the box. Edit media has a Custom size: width and height set apart, with a corner to drag.
 - A slide's right-click menu has Actions: remove any action, or add a macro, look, stage layout, overlay, timer,
   music or clear.
 
