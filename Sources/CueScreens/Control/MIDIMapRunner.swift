@@ -56,7 +56,9 @@ enum MIDIMapRunner {
             // Numbered as the playlist shows them, headers included.
             guard let pl = currentPlaylist, pl.items.indices.contains(n - 1) else { return miss("playlist item") }
             itemIndex = n - 1
+            // The note picks what the next trigger plays; it moves the operator's view only when they are not editing.
             let ui = UIState.shared
+            guard !ui.editing else { return }
             ui.playlistID = pl.id
             if case .presentation(let pid) = pl.items[n - 1].kind { ui.presentationID = pid }
             ui.itemIndex = n - 1
@@ -64,7 +66,8 @@ enum MIDIMapRunner {
         case .triggerSlide:
             if let pl = currentPlaylist, let i = itemIndex, pl.items.indices.contains(i), case .presentation(let pid) = pl.items[i].kind {
                 act(.triggerPlaylistItem(playlist: pl.id, item: i, slide: n - 1))
-            } else if let pid = UIState.shared.presentationID {
+            } else if let pid = UIState.shared.editing ? live.slide?.presentationID : UIState.shared.presentationID {
+                // In Edit mode what is open is being worked on, so a trigger stays on what is on the screens.
                 act(.triggerSlide(presentation: pid, index: n - 1))
             } else {
                 miss("playlist item chosen for slide")
