@@ -98,6 +98,8 @@ final class Store {
                 // Never overwrite a file we could not read: move it aside first.
                 let aside = root.appendingPathComponent("show.unreadable-\(Int(Date().timeIntervalSince1970)).json")
                 try? fm.moveItem(at: showFile, to: aside)
+                showMovedAside = aside
+                report("show.json could not be read (\(error.localizedDescription)); kept as \(aside.lastPathComponent)")
                 show = Defaults.show()
                 showDirty = true
             }
@@ -629,6 +631,8 @@ final class Store {
         }
     }
 
+    /// show.json was there but could not be decoded at launch, so it was kept aside under this name.
+    @ObservationIgnored private(set) var showMovedAside: URL?
     /// show.json was there but could not be read at launch: never saved over this session.
     @ObservationIgnored private(set) var showFileLocked = false
     /// Every save or load problem this session, newest last (also in the activity log).

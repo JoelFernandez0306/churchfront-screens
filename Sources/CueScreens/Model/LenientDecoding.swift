@@ -146,7 +146,9 @@ extension ScreenLook {
         self.init(layers: c.decodeLossy([Layer].self, forKey: "layers").map(Set.init) ?? Set(Layer.allCases),
                   themeID: c.lenient(UUID.self, "themeID"), stageLayoutID: c.lenient(UUID.self, "stageLayoutID"),
                   lowerThirdID: c.lenient(UUID.self, "lowerThirdID"),
-                  songsWordsOnly: c.lenient(Bool.self, "songsWordsOnly") ?? false)
+                  songsWordsOnly: c.lenient(Bool.self, "songsWordsOnly") ?? false,
+                  scriptureLowerThirdID: c.lenient(UUID.self, "scriptureLowerThirdID"),
+                  pictureBox: c.lenient(PictureBox.self, "pictureBox"))
     }
 }
 
