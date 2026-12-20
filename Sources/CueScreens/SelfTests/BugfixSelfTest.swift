@@ -1210,6 +1210,11 @@ enum BugfixSelfTest {
               && !FollowTarget.mayOpenForOperator(open: songC, editing: false, live: songA, previous: songA)
               && FollowTarget.mayOpenForOperator(open: songA, editing: false, live: songA, previous: nil)
               && FollowTarget.mayOpenForOperator(open: nil, editing: false, live: nil, previous: nil))
+        // The top bar's clear buttons each say what they clear when hovered, with their key.
+        let clearHints = ClearBar.hints
+        check("toolbar.clearHints", clearHints.count == 7 && clearHints.contains("Clear overlays (F4)")
+              && clearHints.contains("Clear slide (F2)") && clearHints.contains("Clear video and pictures (F3)")
+              && clearHints.contains("Stop audio") && clearHints.allSatisfy { !$0.isEmpty })
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }

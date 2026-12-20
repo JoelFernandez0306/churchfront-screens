@@ -14,7 +14,7 @@ struct MainView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Toolbar()
+            Toolbar().zIndex(1)     // so a hover hint draws over what is below
             Hairline()
             // What runs by itself, in reach everywhere but Engineer (which is only the I/O).
             if ui.mode != .engineer && !ui.customizingShow { ClockStrip() }
@@ -124,7 +124,7 @@ struct Toolbar: View {
                 Text(StageItemView.clock("h:mm:ss").string(from: live.now)).font(Brand.mono(13, .semibold))
                     .foregroundStyle(Brand.dim).frame(width: 74, alignment: .trailing)
                 SettingsLink { Image(systemName: "slider.horizontal.3").foregroundStyle(Brand.dim) }
-                    .buttonStyle(.plain).help("Settings").padding(.trailing, 14)
+                    .buttonStyle(.plain).hoverHint("Settings", edge: .trailing).padding(.trailing, 14)
             }
             .fixedSize()
         }
@@ -147,7 +147,7 @@ struct Toolbar: View {
             }
         }
         .menuStyle(.button).buttonStyle(.plain).fixedSize()
-        .help("Choose the look: what every screen shows right now")
+        .hoverHint("Choose the look: what every screen shows right now")
     }
 
     /// Show or hide the service rail and the media and audio browser from the top bar.
@@ -173,7 +173,7 @@ struct Toolbar: View {
                 .background(RoundedRectangle(cornerRadius: Signal.rSM).fill(on ? Signal.accentSoft : .clear))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).help(help).accessibilityLabel(help)
+        .buttonStyle(.plain).hoverHint(help).accessibilityLabel(help)
     }
 
     /// Shows or hides the Program and Next monitors above the slides.
@@ -185,7 +185,7 @@ struct Toolbar: View {
                 .frame(width: 24, height: 24).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(ui.monitorsOff ? "Show the Program and Next monitors (Command Option P)" : "Hide the Program and Next monitors (Command Option P)")
+        .hoverHint(ui.monitorsOff ? "Show the Program and Next monitors (Command Option P)" : "Hide the Program and Next monitors (Command Option P)")
         .accessibilityLabel(ui.monitorsOff ? "Show monitors" : "Hide monitors")
     }
 
@@ -200,7 +200,7 @@ struct Toolbar: View {
             .foregroundStyle(Signal.inkMuted)
         }
         .buttonStyle(.plain)
-        .help(!hasPresentationScreen ? "Choose your presentation screen"
+        .hoverHint(!hasPresentationScreen ? "Choose your presentation screen"
               : !DisplayCheck.missing.isEmpty ? "Not connected: \(DisplayCheck.missing.map(\.name).joined(separator: ", ")). Click for Screen setup."
               : !DisplayCheck.swappable.isEmpty ? "Two identical displays: check they haven't swapped. Click for Screen setup."
               : "Screen setup")
@@ -215,7 +215,7 @@ struct Toolbar: View {
             transportButton("backward.end.fill", "Previous slide") { live.perform(.previous) }
             PrimaryButton(title: "Next", icon: "play.fill", height: Signal.controlSM) { live.perform(.next) }
                 // Says that announcement loops are stepped over, which surprised a tester.
-                .help("Next slide (space). From the end of an item, the next song, message or reading: announcement loops are skipped, so fire them by clicking.")
+                .hoverHint("Next slide (space). From the end of an item, the next song, message or reading: announcement loops are skipped, so fire them by clicking.")
                 .accessibilityLabel("Next slide")
             transportButton("forward.end.fill", "Next playlist item") { live.perform(.nextItem) }
             Hairline(vertical: true).frame(height: 16).padding(.horizontal, 8)
@@ -228,7 +228,7 @@ struct Toolbar: View {
             Image(systemName: icon).font(.system(size: 10)).foregroundStyle(Signal.inkMuted)
                 .frame(width: 28, height: 28).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).help(help)
+        .buttonStyle(.plain).hoverHint(help)
     }
 
     private var outputs: some View {
@@ -236,7 +236,7 @@ struct Toolbar: View {
             live.showScreens = v
             OutputWindows.shared.sync()
         }))
-        .help("Show or hide every output (Command 1)")
+        .hoverHint("Show or hide every output (Command 1)")
     }
 }
 
@@ -616,7 +616,7 @@ struct ClearBar: View {
         var title: String, icon: String, key: String?, action: Action, on: Bool
     }
 
-    private var items: [Item] {
+    fileprivate var items: [Item] {
         [
             Item(title: "Slide", icon: "text.alignleft", key: "F2", action: .clear(.slide), on: live.currentSlide != nil),
             Item(title: "Media", icon: "film", key: "F3", action: .clear(.media), on: live.media != nil),
@@ -645,7 +645,7 @@ struct ClearBar: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Clear every layer (F1). Drag onto a slide to clear everything there.")
+            .hoverHint("Clear everything (F1)")
                 .slideCommand(SlideCommand(title: "Clear all", actions: [.clearAll]))
             ViewThatFits(in: .horizontal) {
                 row(labels: true)
@@ -656,6 +656,21 @@ struct ClearBar: View {
     }
 
     private func glows(_ item: Item) -> Bool { item.action != .clearToLogo }
+
+    /// What a clear button does, in words, with its key: "Clear overlays (F4)".
+    static func hint(_ item: Item) -> String {
+        let what: String
+        switch item.title {
+        case "Media": what = "Clear video and pictures"
+        case "Audio": what = "Stop audio"
+        case "To logo": what = "Clear everything and show the logo"
+        default: what = "Clear \(item.title.lowercased())"
+        }
+        return what + (item.key.map { " (\($0))" } ?? "")
+    }
+
+    /// Every clear button's hint, in order along the bar, for the self-test.
+    static var hints: [String] { ClearBar().items.map(hint) }
 
     private func row(labels: Bool) -> some View {
         HStack(spacing: 2) {
@@ -686,8 +701,7 @@ struct ClearBar: View {
                     Text("No logo is set, so the screens were cleared to black. Choose a logo in Settings, General.")
                         .font(Signal.sans(12)).frame(width: 260).padding(12)
                 }
-                .help("Clear \(item.title == "To logo" ? "to the logo" : item.title.lowercased())" + (item.key.map { " (\($0))" } ?? "")
-                      + ". Drag onto a slide to clear it there.")
+                .hoverHint(Self.hint(item))
                 // Drag a clear onto a slide, as the Layers rows allowed in older versions.
                 .slideCommand(SlideCommand(title: item.title == "To logo" ? "Clear to logo" : "Clear \(item.title.lowercased())", actions: [item.action]))
             }
@@ -715,7 +729,7 @@ struct ShowModeButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(ui.showMode
+        .hoverHint(ui.showMode
               ? "Show mode: slides, messages, stage messages and clears; Churchfront Cues runs the rest. Click for Edit mode (Command-M)."
               : "Edit mode: everything. Click for Show mode, for services run from Churchfront Cues (Command-M).")
     }
@@ -734,7 +748,7 @@ struct CustomizeShowButton: View {
                 .frame(width: 26, height: 24).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Customize Show mode: choose what stays open, locked or hidden while presenting")
+        .hoverHint("Customize Show mode: choose what stays open, locked or hidden while presenting")
     }
 }
 

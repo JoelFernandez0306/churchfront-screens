@@ -88,6 +88,8 @@ All of these are off until the operator turns them on in Setup.
   there as an object; corners resize it freely, and Edit media has a Custom width and height.
 - **Edit while the tracks run:** the slides follow the song the track app is playing, so someone can edit the
   announcements, add the sermon or fix another song during rehearsal and the room keeps the right lyrics.
+- **Hover labels:** rest the pointer on any icon in the top bar (the clear buttons, previous and next, the panel
+  buttons) to see what it does and its key.
 - **Section macros:** right-click a playlist header to give its section a macro, which runs when that section starts.
 - **Church builds:** the church's copy of this fork is a free download from the fork's
   [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),
