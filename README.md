@@ -86,6 +86,8 @@ All of these are off until the operator turns them on in Setup.
 - **Show on:** right-click a video to show it on all screens or only some, such as just the stage TV.
 - **Slide editing:** drag a picture or video from Finder or the media bin onto a slide in Edit mode and it lands
   there as an object; corners resize it freely, and Edit media has a Custom width and height.
+- **Section macros:** right-click a playlist header to give its section a macro. It runs when you click an item in
+  that section (or the header itself), and when the section's first slide goes live.
 - **Edit a slide's picture:** right-click a slide (or the picture in Edit mode) and choose Edit picture to size
   it with Custom, without leaving Show mode.
 - **Slide videos:** the live slide has a play bar for its video (pause, time left, drag to a time), and

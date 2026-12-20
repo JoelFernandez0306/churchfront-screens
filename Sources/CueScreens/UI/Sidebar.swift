@@ -634,6 +634,11 @@ struct Sidebar: View {
 
     private func tapItem(_ pl: Playlist, _ i: Int, _ item: PlaylistItem) {
         if !item.isPlaceholder { ui.playlistScroll = item.id }   // placeholders aren't in the slide area
+        // Moving to another part of the service runs its section's macro (Walk-in, Service) right away, so the
+        // look is set before the first slide; clicking the header runs it again.
+        if pl.items.contains(where: { $0.macroID != nil }), ui.gate(.fireSlides) == .open {
+            live.enterSection(playlist: pl.id, item: i, again: item.isHeader)
+        }
         switch item.kind {
         case .presentation(let pid): select(pid, playlist: pl.id, item: i)
         case .media(let m): live.perform(.playMedia(m))

@@ -53,6 +53,8 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   instead of "(empty)", and its right-click menu has Actions too.
 - Pictures and videos on a slide resize freely from any corner (Shift or the lock keeps their shape), the picture
   stretching to the box. Edit media has a Custom size: width and height set apart, with a corner to drag.
+- Clicking a playlist item runs its section's macro right away (once per section), so the look changes as soon as
+  the operator moves to Pre-service or Worship, not at its first slide. Clicking the header runs it again.
 - Edit picture or Edit video on a slide's right-click menu in Show mode opens Edit media (with Custom size) for
   the picture dropped on the slide, or for any picture or video placed on it. In Edit mode, right-click a placed
   picture or video for the same, or right-click the slide's full-screen picture to edit it, make it a movable
