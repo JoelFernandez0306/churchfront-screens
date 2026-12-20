@@ -46,6 +46,12 @@ extension SlideCommand {
 
 @MainActor
 extension Store {
+    /// Puts dropped pictures, videos and sounds in the media bin, once each.
+    func addToMediaBin(_ media: [MediaRef]) {
+        let files = media.filter { m in [.image, .video, .audio].contains(m.kind) && !show.media.contains { $0.path == m.path } }
+        if !files.isEmpty { editShow { s in for m in files where !s.media.contains(where: { $0.path == m.path }) { s.media.append(m) } } }
+    }
+
     /// Applies dropped commands to one slide of a presentation, found by its id.
     @discardableResult
     func drop(_ items: [SlideCommand], onSlide slideID: UUID, in presentationID: UUID) -> Bool {
@@ -55,8 +61,7 @@ extension Store {
                 for item in items { item.apply(to: &p.groups[gi].slides[si]) }
                 update(p)
                 // A file dropped from Finder also lands in the media bin, ready for the next slide.
-                let files = items.compactMap(\.media).filter { m in [.image, .video, .audio].contains(m.kind) && !show.media.contains { $0.path == m.path } }
-                if !files.isEmpty { editShow { s in for m in files where !s.media.contains(where: { $0.path == m.path }) { s.media.append(m) } } }
+                addToMediaBin(items.compactMap(\.media))
                 Live.shared.log("Added \(items.map(\.title).joined(separator: ", ")) to slide \(si + 1) of \(p.name)")
                 return true
             }

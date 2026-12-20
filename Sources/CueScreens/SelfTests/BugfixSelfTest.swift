@@ -1169,6 +1169,29 @@ enum BugfixSelfTest {
         let mac = Action.clearAll
         sl.actions.append(mac)
         check("slide.actionNamed", !mac.named.isEmpty && sl.actions == [.clearAll])
+        // Custom media size: width and height apart, no ratio kept.
+        var adj = MediaAdjust(); adj.scaling = .custom; adj.width = 200; adj.height = 100
+        let square = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 50, height: 50))
+        let placed = MediaFilter.apply(square, adj, into: CGSize(width: 1920, height: 1080), pointScale: 1).extent
+        check("media.customSize", abs(placed.width - 200) < 1 && abs(placed.height - 100) < 1 && adj.changesPicture)
+        let adjBack = (try? JSONEncoder().encode(adj)).flatMap { try? JSONDecoder().decode(MediaAdjust.self, from: $0) }
+        check("media.customSaved", adjBack?.scaling == .custom && adjBack?.width == 200 && adjBack?.height == 100)
+        // The edit list names a slide by its picture when it has no words.
+        var picSlide = Slide.text("")
+        var picEl = SlideElement(); picEl.kind = .media; picEl.media = MediaRef(path: "/made-up/stage photo.png", kind: .image)
+        picSlide.elements = [picEl]
+        check("slide.rowTitle", EditorView.rowTitle(picSlide) == "Picture: stage photo.png" && EditorView.rowTitle(Slide.text("")) == "(empty)")
+        // A picture dropped on the edit canvas becomes an object centred where it landed, kept on the canvas.
+        var dropSlide = Slide.text("")
+        let dropped = SlideCanvasEditor.place([SlideCommand(title: "a.png", media: MediaRef(path: "/made-up/a.png", kind: .image)),
+                                               SlideCommand(title: "b.m4a", media: MediaRef(path: "/made-up/b.m4a", kind: .audio))],
+                                              at: CGPoint(x: 1000, y: 600), in: &dropSlide)
+        let dropEl = dropSlide.elements.first { $0.id == dropped.first }
+        check("canvas.dropMedia", dropped.count == 1 && dropEl?.kind == .media && dropEl.map { abs($0.box.x + $0.box.w / 2 - 1000) < 1 && abs($0.box.y + $0.box.h / 2 - 600) < 1 } == true
+              && dropSlide.audio?.path == "/made-up/b.m4a")
+        let edge = SlideCanvasEditor.place([SlideCommand(title: "c.png", media: MediaRef(path: "/made-up/c.png", kind: .image))], at: CGPoint(x: 1915, y: 5), in: &dropSlide)
+        let edgeEl = dropSlide.elements.first { $0.id == edge.first }
+        check("canvas.dropStaysOn", edgeEl.map { $0.box.x >= 0 && $0.box.y >= 0 && $0.box.x + $0.box.w <= canvasSize.width + 0.5 } == true)
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }

@@ -13,6 +13,7 @@ struct MediaEditorSheet: View {
     @State private var muted = false
     @State private var preview = PreviewPlayer()
     @State private var dragStart: CGPoint?
+    @State private var sizeStart: CGSize?
 
     private var frameSize: CGSize { placedSize ?? canvasSize }
     private var isVideo: Bool { media.kind == .video }
@@ -90,10 +91,47 @@ struct MediaEditorSheet: View {
                 draft.offsetX = (dragStart?.x ?? 0) + v.translation.width / scale
                 draft.offsetY = (dragStart?.y ?? 0) + v.translation.height / scale
             }.onEnded { _ in dragStart = nil })
+            .overlay(alignment: .topLeading) { if draft.scaling == .custom { customFrame(scale: scale) } }
         }
         .aspectRatio(aspect, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: Signal.rSM))
         .overlay(RoundedRectangle(cornerRadius: Signal.rSM).stroke(Signal.line))
+    }
+
+    /// Custom size: the picture's outline with a corner to drag. Width and height change apart (no ratio
+    /// kept); the picture stays centered on its position, so the corner grows it both ways.
+    private func customFrame(scale: CGFloat) -> some View {
+        let z = max(0.05, draft.zoom)
+        let w = draft.width * z * scale, h = draft.height * z * scale
+        let cx = (frameSize.width / 2 + draft.offsetX) * scale, cy = (frameSize.height / 2 + draft.offsetY) * scale
+        return ZStack(alignment: .topLeading) {
+            Rectangle().strokeBorder(Signal.accent, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .frame(width: max(1, w), height: max(1, h))
+                .offset(x: cx - w / 2, y: cy - h / 2)
+                .allowsHitTesting(false)
+            Circle().fill(Signal.accent).frame(width: 14, height: 14)
+                .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                .offset(x: cx + w / 2 - 7, y: cy + h / 2 - 7)
+                .highPriorityGesture(DragGesture().onChanged { v in
+                    if sizeStart == nil { sizeStart = CGSize(width: draft.width, height: draft.height) }
+                    let s0 = sizeStart ?? CGSize(width: draft.width, height: draft.height)
+                    draft.width = max(20, (s0.width + 2 * v.translation.width / (scale * z)).rounded())
+                    draft.height = max(20, (s0.height + 2 * v.translation.height / (scale * z)).rounded())
+                }.onEnded { _ in sizeStart = nil })
+                .help("Drag to set the width and height")
+        }
+    }
+
+    /// The picture's own shape fitted to the frame, where Custom starts.
+    private func fittedSize() -> CGSize {
+        var natural = CGSize(width: 16, height: 9)
+        if media.kind == .image, let img = NSImage(contentsOfFile: media.path), img.size.width > 0, img.size.height > 0 {
+            natural = img.size
+        } else if isVideo, let s = preview.naturalSize, s.width > 0, s.height > 0 {
+            natural = s
+        }
+        let k = min(frameSize.width / natural.width, frameSize.height / natural.height)
+        return CGSize(width: (natural.width * k).rounded(), height: (natural.height * k).rounded())
     }
 
     private var transport: some View {
@@ -123,10 +161,19 @@ struct MediaEditorSheet: View {
     private var pictureControls: some View {
         VStack(alignment: .leading, spacing: 8) {
             Caps("Picture")
-            Picker("", selection: $draft.scaling) {
+            Picker("", selection: Binding(get: { draft.scaling }, set: { v in
+                // Custom starts from the picture's own shape fitted to the screen, then changes freely.
+                if v == .custom && draft.scaling != .custom { let s = fittedSize(); draft.width = s.width; draft.height = s.height }
+                draft.scaling = v
+            })) {
                 ForEach(MediaAdjust.Scaling.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden()
+            if draft.scaling == .custom {
+                row("Width", $draft.width, 20...frameSize.width * 2, "%.0f")
+                row("Height", $draft.height, 20...frameSize.height * 2, "%.0f")
+                Text("Drag the corner on the picture to set its width and height apart.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
+            }
             row("Zoom", $draft.zoom, 0.5...4, "%.2f×")
             row("Left / right", $draft.offsetX, -frameSize.width...frameSize.width, "%.0f")
             row("Up / down", $draft.offsetY, -frameSize.height...frameSize.height, "%.0f")
@@ -191,6 +238,8 @@ final class PreviewPlayer {
     private(set) var time: Double = 0
     private(set) var duration: Double = 0
     private(set) var playing = false
+    /// The video's own frame size, turned upright, for where Custom starts.
+    private(set) var naturalSize: CGSize? = nil
     @ObservationIgnored private var observer: Any?
     @ObservationIgnored private var asset: AVURLAsset?
 
@@ -203,6 +252,11 @@ final class PreviewPlayer {
         player.isMuted = true
         Task { @MainActor in
             if let d = try? await asset.load(.duration) { self.duration = d.seconds.isFinite ? d.seconds : 0 }
+            if let t = try? await asset.loadTracks(withMediaType: .video).first,
+               let (size, tf) = try? await t.load(.naturalSize, .preferredTransform) {
+                let r = CGRect(origin: .zero, size: size).applying(tf)
+                self.naturalSize = CGSize(width: abs(r.width), height: abs(r.height))
+            }
         }
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] t in
             MainActor.assumeIsolated {

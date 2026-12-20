@@ -21,6 +21,9 @@ enum MediaFilter {
         case .fill: sx = max(sx, sy); sy = sx
         case .fit: sx = min(sx, sy); sy = sx
         case .stretch: break
+        case .custom:
+            sx = CGFloat(max(1, a.width)) * pointScale / e.width
+            sy = CGFloat(max(1, a.height)) * pointScale / e.height
         }
         let z = CGFloat(max(0.05, a.zoom))
         sx *= z * (a.flipH ? -1 : 1)

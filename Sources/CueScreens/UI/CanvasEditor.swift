@@ -262,6 +262,14 @@ struct SlideCanvasEditor: View {
                 }
             }
             .frame(width: w, height: h)
+            // A picture or video dropped from Finder or the media bin becomes an object where it lands.
+            .dropDestination(for: SlideCommand.self) { items, at in
+                let ids = Self.place(items, at: CGPoint(x: at.x / s, y: at.y / s), in: &slide)
+                guard !ids.isEmpty || items.contains(where: { $0.media?.kind == .audio || !$0.actions.isEmpty }) else { return false }
+                if !ids.isEmpty { selection = Set(ids) }
+                Store.shared.addToMediaBin(items.compactMap(\.media))
+                return true
+            }
             .coordinateSpace(name: "slideCanvas")
             .clipped()
             .frame(width: geo.size.width, height: geo.size.height)
@@ -274,6 +282,32 @@ struct SlideCanvasEditor: View {
         .onChange(of: slide.id) { _, _ in editingText = nil }
         .onChange(of: selection) { _, sel in if let id = editingText, !sel.contains(id) { editingText = nil } }
         .background { let _ = (keys.handler = handleKey); Color.clear }
+    }
+
+    /// Adds dropped items to a slide: each picture or video becomes a media object centred on the drop
+    /// point (kept on the canvas), a sound becomes the slide's audio, and actions are added once.
+    /// Returns the new objects' ids.
+    @MainActor static func place(_ items: [SlideCommand], at point: CGPoint, in slide: inout Slide) -> [UUID] {
+        var ids: [UUID] = []
+        for item in items {
+            if let m = item.media, m.kind == .image || m.kind == .video {
+                var c = m
+                c.id = UUID()
+                var e = PlacedMedia.element(for: c)
+                // Several files at once fan out a little so none hides another.
+                let shift = Double(ids.count) * 40
+                e.box.x = min(max(0, Double(point.x) - e.box.w / 2 + shift), canvasSize.width - e.box.w)
+                e.box.y = min(max(0, Double(point.y) - e.box.h / 2 + shift), canvasSize.height - e.box.h)
+                slide.elements.append(e)
+                ids.append(e.id)
+            } else if let m = item.media, m.kind == .audio {
+                var c = m
+                c.id = UUID()
+                slide.audio = c
+            }
+            for a in item.actions where !slide.actions.contains(a) { slide.actions.append(a) }
+        }
+        return ids
     }
 
     // MARK: Gestures
@@ -330,8 +364,14 @@ struct SlideCanvasEditor: View {
                 guard let i = slide.elements.firstIndex(where: { $0.id == id }) else { return }
                 if dragStart[id] == nil { dragStart[id] = box(slide.elements[i]) }
                 guard let o = dragStart[id] else { return }
-                var b = handle.resize(o, dx: v.translation.width / s, dy: v.translation.height / s,
-                                      keepShape: NSEvent.modifierFlags.contains(.shift) || slide.elements[i].kind == .media || slide.elements[i].keepsShape)
+                // Pictures and videos resize freely like any box (Shift or the lock keeps their shape); the picture
+                // then stretches to the box, so the width and height can be set apart.
+                let keep = NSEvent.modifierFlags.contains(.shift) || slide.elements[i].keepsShape
+                var b = handle.resize(o, dx: v.translation.width / s, dy: v.translation.height / s, keepShape: keep)
+                if !keep, slide.elements[i].kind == .media, var m = slide.elements[i].media, (m.adjust?.scaling ?? .fill) == .fill {
+                    var a = m.adjust ?? MediaAdjust(); a.scaling = .stretch; m.adjust = a
+                    slide.elements[i].media = m
+                }
                 guidesX = []; guidesY = []
                 if snapping && !NSEvent.modifierFlags.contains(.command) {
                     let snap = Snapper(others: slide.elements.filter { $0.id != id }.map(box))

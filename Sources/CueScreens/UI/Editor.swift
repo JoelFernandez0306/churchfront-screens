@@ -424,6 +424,17 @@ struct EditorView: View {
 
     // MARK: Groups
 
+    /// A slide's name in the list: its words, else what it shows (a picture or video), else "(empty)".
+    static func rowTitle(_ s: Slide) -> String {
+        if !s.plainText.isEmpty { return s.plainText.replacingOccurrences(of: "\n", with: " / ") }
+        let media = s.elements.compactMap(\.media).first(where: { $0.kind != .audio }) ?? s.media
+        if let m = media { return (m.kind == .video ? "Video: " : m.kind == .image ? "Picture: " : "") + m.name }
+        if s.elements.contains(where: { $0.imagePath != nil }) { return "Picture" }
+        if s.elements.contains(where: { $0.kind == .shape }) { return "Shapes" }
+        if let a = s.audio { return "Sound: " + a.name }
+        return "(empty)"
+    }
+
     private var groupList: some View {
         VStack(spacing: 0) {
             List {
@@ -432,16 +443,18 @@ struct EditorView: View {
                         ForEach(Array(g.slides.enumerated()), id: \.element.id) { i, s in
                             HStack {
                                 Text("\(i + 1)").font(Brand.font(11, .bold)).foregroundStyle(Brand.dim).frame(width: 18)
-                                Text(s.plainText.isEmpty ? "(empty)" : s.plainText.replacingOccurrences(of: "\n", with: " / "))
+                                Text(Self.rowTitle(s))
                                     .lineLimit(1).font(Brand.font(12))
                                     .foregroundStyle(s.enabled ? Brand.grey : Brand.dim)
+                                Spacer(minLength: 4)
                                 if hasBuild(s) {
-                                    Spacer(minLength: 4)
                                     Image(systemName: "sparkles").font(.system(size: 10)).foregroundStyle(Signal.accent)
                                         .help("This slide has a build")
                                 }
                             }
                             .padding(.vertical, 2)
+                            // The whole row picks the slide, not just its words.
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .listRowBackground(slideID == s.id ? Brand.refresh.opacity(0.18) : Color.clear)
                             .dropDestination(for: SlideCommand.self) { items, _ in
                                 groupID = g.id; slideID = s.id
@@ -452,6 +465,10 @@ struct EditorView: View {
                             .contextMenu {
                                 Button("Duplicate slide") { var c = s; c.id = UUID(); g.slides.insert(c, at: i + 1) }
                                 Button("Delete slide", role: .destructive) { g.slides.remove(at: i) }
+                                Divider()
+                                SlideActionsMenu(slide: s) { body in
+                                    if let j = g.slides.firstIndex(where: { $0.id == s.id }) { body(&g.slides[j]) }
+                                }
                             }
                         }
                         .onMove { g.slides.move(fromOffsets: $0, toOffset: $1) }
