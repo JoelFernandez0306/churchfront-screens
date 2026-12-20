@@ -96,6 +96,8 @@ All of these are off until the operator turns them on in Setup.
   announcements, add the sermon or fix another song during rehearsal and the room keeps the right lyrics.
 - **Hover labels:** rest the pointer on any icon in the top bar (the clear buttons, previous and next, the panel
   buttons) to see what it does and its key.
+- **Overlays for a middle screen:** drag pictures or videos onto the Overlays panel; a look that shows the Overlays
+  layer only on the middle screen puts them there while the side screens keep the lyrics.
 - **Section macros:** right-click a playlist header to give its section a macro, which runs when that section starts.
 - **Church builds:** the church's copy of this fork is a free download from the fork's
   [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),

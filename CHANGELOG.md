@@ -70,6 +70,9 @@ All notable changes to Churchfront Screens are recorded here. The format follows
 - The top bar's icons say what they do when the pointer rests on them (Clear overlays, Clear video and pictures,
   Stop audio, Next playlist item and the rest, with their keys). The Mac's own tooltips don't show in that bar, so
   the app draws its own label under the icon.
+- Overlays panel, for a middle screen that shows something of its own: drag a picture or video onto the panel to
+  make an overlay, right-click one to edit, duplicate or delete it, and the panel says which screens the current
+  look shows overlays on. The overlay on screen stays highlighted.
 - Edit mode's canvas takes drops: a picture or video from Finder or the media bin becomes an object centred where it
   is dropped (and goes in the media bin), a sound becomes the slide's audio.
 - A slide's right-click menu has Actions: remove any action, or add a macro, look, stage layout, overlay, timer,
