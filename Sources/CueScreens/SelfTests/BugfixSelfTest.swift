@@ -1202,6 +1202,16 @@ enum BugfixSelfTest {
               && !FollowTarget.mayOpenForOperator(open: songC, editing: false, live: songA, previous: songA)
               && FollowTarget.mayOpenForOperator(open: songA, editing: false, live: songA, previous: nil)
               && FollowTarget.mayOpenForOperator(open: nil, editing: false, live: nil, previous: nil))
+        // A picture or video dropped on the Overlays panel becomes a full-screen overlay; the panel names its screens.
+        let crossOverlay = OverlayTools.overlay(for: MediaRef(path: "/made-up/Cross 4.mov", kind: .video, loop: false))
+        check("overlays.fromMedia", crossOverlay?.name == "Cross 4" && crossOverlay?.elements.first?.box == .full
+              && crossOverlay?.elements.first?.media?.loop == true && crossOverlay?.elements.first?.media?.muted == true
+              && OverlayTools.overlay(for: MediaRef(path: "/made-up/a.m4a", kind: .audio)) == nil)
+        let middle = ScreenConfig(name: "Made-up middle", role: .audience), sideScreen = ScreenConfig(name: "Made-up left", role: .audience)
+        var middleLook = Look(name: "Made-up service")
+        middleLook.screens[middle.id] = ScreenLook(layers: [.media, .props])
+        middleLook.screens[sideScreen.id] = ScreenLook(layers: [.media, .slide])
+        check("overlays.shownOn", OverlayTools.screens(showingOverlaysIn: middleLook, screens: [sideScreen, middle]) == ["Made-up middle"])
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }

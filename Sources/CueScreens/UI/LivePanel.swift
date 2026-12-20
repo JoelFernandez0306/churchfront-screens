@@ -88,9 +88,15 @@ struct PropsTool: View {
     var store = Store.shared
     var live = Live.shared
     @State private var collection: UUID?
+    @State private var editing: UUID?
+    @State private var dropping = false
     var body: some View {
         let current = store.show.propCollections.first { $0.id == collection }
         CollectionBar(noun: "overlays", path: \.propCollections, selected: $collection).padding(.bottom, 6)
+        // Which screens show overlays in this look (a church's middle screen), so nobody wonders where one went.
+        let shownOn = OverlayTools.screens(showingOverlaysIn: store.currentLook, screens: store.show.screens)
+        Text(shownOn.isEmpty ? "The \(store.currentLook.name) look shows overlays on no screen." : "Shows on \(ListFormatter.localizedString(byJoining: shownOn)) in the \(store.currentLook.name) look.")
+            .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle).padding(.bottom, 6)
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
             ForEach(Array(CollectionBar.visible(store.show.props, in: current).enumerated()), id: \.element.id) { i, p in
                 let on = live.props.contains(p.id)
@@ -112,10 +118,40 @@ struct PropsTool: View {
                 }
                 .buttonStyle(.plain)
                 .help(on ? "Showing now. Click to take this overlay off the screens" : "Show this overlay on the screens")
-                .contextMenu { CollectionMembership(path: \.propCollections, itemID: p.id) }
+                .contextMenu {
+                    Button("Edit overlay…") { editing = p.id }
+                    Button("Duplicate") {
+                        var c = p; c.id = UUID(); c.name += " copy"
+                        store.editShow { s in
+                            let at = s.props.firstIndex { $0.id == p.id }.map { $0 + 1 } ?? s.props.count
+                            s.props.insert(c, at: at)
+                        }
+                    }
+                    Divider()
+                    CollectionMembership(path: \.propCollections, itemID: p.id)
+                    Divider()
+                    Button("Delete overlay", role: .destructive) {
+                        if live.props.contains(p.id) { live.perform(.toggleProp(p.id)) }
+                        store.editShow { $0.props.removeAll { $0.id == p.id } }
+                    }
+                }
                 .slideCommand(SlideCommand(title: p.name, actions: [.toggleProp(p.id)]))
             }
         }
+        // A picture or video dragged here from Finder or the media bin becomes a new overlay.
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 8).stroke(dropping ? Brand.refresh : .clear, lineWidth: 2))
+        .frame(minHeight: 60, alignment: .top)
+        .dropDestination(for: SlideCommand.self) { items, _ in
+            let made = items.compactMap(\.media).compactMap(OverlayTools.overlay(for:))
+            guard !made.isEmpty else { return false }
+            store.editShow { s in s.props.append(contentsOf: made) }
+            Store.shared.addToMediaBin(items.compactMap(\.media))
+            return true
+        } isTargeted: { dropping = $0 }
+        .sheet(item: Binding(get: { editing.map(IDBox.init) }, set: { editing = $0?.id })) { box in OverlayEditSheet(propID: box.id) }
+        Text(store.show.props.isEmpty ? "Drag a picture or video here to make an overlay." : "Drag a picture or video here to add another. Right-click one to edit it.")
+            .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle).padding(.top, 4)
         if !store.show.props.isEmpty { dragHint.padding(.top, 6) }
     }
 }
