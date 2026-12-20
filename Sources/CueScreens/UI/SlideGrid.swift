@@ -322,7 +322,7 @@ struct SlideGrid: View {
                         Button("New slide after…") { if ui.allows(.editSlides) { ui.newSlideAfter = NewSlideRequest(presentationID: p.id, after: ps.slide.id) } }
                         Divider()
                         Button(ps.slide.enabled ? "Disable slide" : "Enable slide") { if ui.allows(.editSlides) { toggleEnabled(p, ps) } }
-                        Button("Edit") { edit(p) }
+                        Button("Edit") { edit(p, slide: ps.slide.id) }
                         Button("Delete slide", role: .destructive) { if ui.allows(.editSlides) { confirmDelete = ps } }
                         if let m = ps.slide.media {
                             Divider()
@@ -363,10 +363,20 @@ struct SlideGrid: View {
         }
     }
 
-    private func edit(_ p: Presentation) {
+    /// Opens Edit mode on `p`; from a slide's right-click menu, on that slide rather than the one last edited.
+    private func edit(_ p: Presentation, slide: UUID? = nil) {
         guard ui.allows(.editSlides) else { return }
-        ui.presentationID = p.id
+        Self.openEditor(p.id, slide: slide, item: item, ui: ui)
+    }
+
+    static func openEditor(_ presentation: UUID, slide: UUID?, item: Int?, ui: UIState) {
+        ui.presentationID = presentation
         if let item { ui.itemIndex = item }
+        if let slide {
+            // The editor opens on the selected slide, else the one it last showed; set both so this one wins.
+            ui.selectedSlideID = slide
+            EditorMemory.slide[presentation] = slide
+        }
         ui.editing = true
     }
 

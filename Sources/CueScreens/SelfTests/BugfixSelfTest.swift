@@ -1182,6 +1182,15 @@ enum BugfixSelfTest {
         check("media.outlineSize", MediaEditorSheet.shownSize(.fit, natural: four3, frame: wide, custom: .zero) == CGSize(width: 1440, height: 1080)
               && MediaEditorSheet.shownSize(.fill, natural: four3, frame: wide, custom: .zero) == CGSize(width: 1920, height: 1440)
               && MediaEditorSheet.shownSize(.custom, natural: four3, frame: wide, custom: CGSize(width: 10, height: 20)) == CGSize(width: 10, height: 20))
+        // Right-click, Edit opens the editor on that slide, not the one last edited.
+        let editUI = UIState.shared
+        let wasEditing = editUI.editing, wasPres = editUI.presentationID, wasSel = editUI.selectedSlideID, wasItem = editUI.itemIndex
+        let editPres = UUID(), editSlide = UUID(), otherSlide = UUID()
+        EditorMemory.slide[editPres] = otherSlide
+        SlideGrid.openEditor(editPres, slide: editSlide, item: nil, ui: editUI)
+        check("slide.editOpensThatSlide", editUI.editing && editUI.selectedSlideID == editSlide && EditorMemory.slide[editPres] == editSlide)
+        EditorMemory.slide[editPres] = nil
+        editUI.editing = wasEditing; editUI.presentationID = wasPres; editUI.selectedSlideID = wasSel; editUI.itemIndex = wasItem
         let adjBack = (try? JSONEncoder().encode(adj)).flatMap { try? JSONDecoder().decode(MediaAdjust.self, from: $0) }
         check("media.customSaved", adjBack?.scaling == .custom && adjBack?.width == 200 && adjBack?.height == 100)
         // The edit list names a slide by its picture when it has no words.
