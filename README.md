@@ -94,6 +94,8 @@ All of these are off until the operator turns them on in Setup.
   clicking the next slide ends a video slide's video.
 - **Edit while the tracks run:** the slides follow the song the track app is playing, so someone can edit the
   announcements, add the sermon or fix another song during rehearsal and the room keeps the right lyrics.
+- **Hover labels:** rest the pointer on any icon in the top bar (the clear buttons, previous and next, the panel
+  buttons) to see what it does and its key.
 - **Overlays for a middle screen:** drag pictures or videos onto the Overlays panel; a look that shows the Overlays
   layer only on the middle screen puts them there while the side screens keep the lyrics.
 - **Section macros:** right-click a playlist header to give its section a macro, which runs when that section starts.

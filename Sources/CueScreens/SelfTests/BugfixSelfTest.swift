@@ -1240,6 +1240,11 @@ enum BugfixSelfTest {
               && !FollowTarget.mayOpenForOperator(open: songC, editing: false, live: songA, previous: songA)
               && FollowTarget.mayOpenForOperator(open: songA, editing: false, live: songA, previous: nil)
               && FollowTarget.mayOpenForOperator(open: nil, editing: false, live: nil, previous: nil))
+        // The top bar's clear buttons each say what they clear when hovered, with their key.
+        let clearHints = ClearBar.hints
+        check("toolbar.clearHints", clearHints.count == 7 && clearHints.contains("Clear overlays (F4)")
+              && clearHints.contains("Clear slide (F2)") && clearHints.contains("Clear video and pictures (F3)")
+              && clearHints.contains("Stop audio") && clearHints.allSatisfy { !$0.isEmpty })
         // A picture or video dropped on the Overlays panel becomes a full-screen overlay; the panel names its screens.
         let crossOverlay = OverlayTools.overlay(for: MediaRef(path: "/made-up/Cross 4.mov", kind: .video, loop: false))
         check("overlays.fromMedia", crossOverlay?.name == "Cross 4" && crossOverlay?.elements.first?.box == .full
