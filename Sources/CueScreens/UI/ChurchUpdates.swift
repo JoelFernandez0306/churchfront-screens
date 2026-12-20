@@ -8,6 +8,8 @@ import AppKit
 @Observable
 final class ChurchUpdates {
     static let shared = ChurchUpdates()
+    /// True from the moment an update starts quitting the app to swap it.
+    nonisolated(unsafe) static var installing = false
 
     /// The fork's latest release, through GitHub's public REST API (docs.github.com/rest/releases/releases).
     static var latestURL: URL {
@@ -197,6 +199,9 @@ final class ChurchUpdates {
         posix_spawnattr_destroy(&attr)
         guard rc == 0 else { status = "Could not start the installer."; return }
         Live.shared.log("Update: installing build \(latest?.build ?? "")")
+        // The update quits without the Quit question (an overnight install has nobody to answer it); the
+        // library is saved on the way out as on any quit.
+        Self.installing = true
         NSApp.terminate(nil)
     }
 }

@@ -1192,6 +1192,14 @@ enum BugfixSelfTest {
         let edge = SlideCanvasEditor.place([SlideCommand(title: "c.png", media: MediaRef(path: "/made-up/c.png", kind: .image))], at: CGPoint(x: 1915, y: 5), in: &dropSlide)
         let edgeEl = dropSlide.elements.first { $0.id == edge.first }
         check("canvas.dropStaysOn", edgeEl.map { $0.box.x >= 0 && $0.box.y >= 0 && $0.box.x + $0.box.w <= canvasSize.width + 0.5 } == true)
+        // A look's stream settings survive a save and a relaunch (they were dropped on reading show.json).
+        var streamLook = ScreenLook(); streamLook.scriptureLowerThirdID = UUID(); streamLook.pictureBox = PictureBox(place: .left)
+        let lookBack = (try? JSONEncoder().encode(streamLook)).flatMap { try? JSONDecoder().decode(ScreenLook.self, from: $0) }
+        check("looks.streamSaved", lookBack?.scriptureLowerThirdID == streamLook.scriptureLowerThirdID && lookBack?.pictureBox?.place == .left)
+        let libFolder = URL(fileURLWithPath: "/made-up/Library")
+        check("library.warnsWhenUnread", LibraryWarning.message(locked: true, movedAside: nil, folder: libFolder) != nil
+              && LibraryWarning.message(locked: false, movedAside: libFolder.appendingPathComponent("show.unreadable-1.json"), folder: libFolder) != nil
+              && LibraryWarning.message(locked: false, movedAside: nil, folder: libFolder) == nil)
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }
