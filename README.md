@@ -98,7 +98,8 @@ All of these are off until the operator turns them on in Setup.
   buttons) to see what it does and its key.
 - **Overlays for a middle screen:** drag pictures or videos onto the Overlays panel; a look that shows the Overlays
   layer only on the middle screen puts them there while the side screens keep the lyrics.
-- **Section macros:** right-click a playlist header to give its section a macro, which runs when that section starts.
+- **Sizing box:** Edit media always shows the picture's outline with a round corner; drag it to size a picture or
+  video freely.
 - **Church builds:** the church's copy of this fork is a free download from the fork's
   [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),
   built by CI from main. It is not notarized, so the first open needs System Settings, Privacy and Security, Open
