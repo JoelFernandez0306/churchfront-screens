@@ -118,6 +118,8 @@ struct SlideCanvasEditor: View {
     var snapping = true
     /// A grid every 120 points, the middle and the 5% safe area.
     var guides = false
+    /// Opens Edit media for a picture or video on the slide: an object's id, or nil for the slide's own background.
+    var onEditMedia: ((UUID?) -> Void)? = nil
 
     @State private var dragStart: [UUID: Box] = [:]
     /// The box was already the only one picked when this press began, so a plain click types into it.
@@ -167,6 +169,7 @@ struct SlideCanvasEditor: View {
                 // Clicking the empty canvas clears the selection, or drags a box to select.
                 Color.white.opacity(0.001)
                     .frame(width: w, height: h)
+                    .contextMenu { backgroundMenu }
                     .gesture(DragGesture(minimumDistance: 0)
                         .onChanged { v in
                             commitText(); releaseFields()
@@ -478,8 +481,34 @@ struct SlideCanvasEditor: View {
         textFocused = false
     }
 
+    /// Right-click on the slide itself: its full-screen picture or video (dropped on it in Show mode).
+    @ViewBuilder private var backgroundMenu: some View {
+        if let m = slide.media, m.kind == .image || m.kind == .video {
+            let what = m.kind == .video ? "video" : "picture"
+            if let onEditMedia { Button("Edit \(what)…") { onEditMedia(nil) } }
+            Button("Make the \(what) movable") { if let id = Self.detachBackground(&slide) { selection = [id] } }
+                .help("Turns it into an object on the slide, so it can be moved and sized by its corners")
+            Button("Remove the \(what)", role: .destructive) { slide.media = nil }
+        }
+    }
+
+    /// Moves the slide's full-screen picture or video onto the slide as an object filling the canvas, so it can be
+    /// moved and sized like any other. Returns the new object's id.
+    static func detachBackground(_ slide: inout Slide) -> UUID? {
+        guard var m = slide.media, m.kind == .image || m.kind == .video else { return nil }
+        m.id = UUID()
+        let e = SlideElement(kind: .media, box: .full, media: m)
+        slide.elements.insert(e, at: 0)       // behind the words, as it was
+        slide.media = nil
+        return e.id
+    }
+
     @ViewBuilder private func contextMenu(for id: UUID) -> some View {
         let ids = selection.contains(id) ? selection : [id]
+        if let onEditMedia, let m = slide.elements.first(where: { $0.id == id })?.media, m.kind == .image || m.kind == .video {
+            Button(m.kind == .video ? "Edit video…" : "Edit picture…") { selection = [id]; onEditMedia(id) }
+            Divider()
+        }
         Button("Copy") { ElementClipboard.copy(slide.elements.filter { ids.contains($0.id) }) }
         Button("Duplicate") {
             let copies = slide.elements.filter { ids.contains($0.id) }.map { e -> SlideElement in var c = e; c.id = UUID(); c.box.x += 30; c.box.y += 30; return c }
