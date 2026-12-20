@@ -430,7 +430,7 @@ struct EditorView: View {
         let media = s.elements.compactMap(\.media).first(where: { $0.kind != .audio }) ?? s.media
         if let m = media { return (m.kind == .video ? "Video: " : m.kind == .image ? "Picture: " : "") + m.name }
         if s.elements.contains(where: { $0.imagePath != nil }) { return "Picture" }
-        if !s.elements.isEmpty { return "Shapes" }
+        if s.elements.contains(where: { $0.kind == .shape }) { return "Shapes" }
         if let a = s.audio { return "Sound: " + a.name }
         return "(empty)"
     }
