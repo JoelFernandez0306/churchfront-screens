@@ -182,7 +182,7 @@ final class ChurchUpdates {
     /// guard if they stayed up (they outlive the app on purpose, so waiting for every process from the old copy
     /// waited for ever and the app never came back), moves the old app aside, puts the new one in its place, and
     /// opens it. If the move fails, the old app comes back and opens. Each step is written to the update log.
-    static let installScript = """
+    nonisolated static let installScript = """
         old="$1"; new="$2"; app="$3"; log="$4"
         exec >>"$log" 2>&1
         echo "$(date) installing $new over $old"
