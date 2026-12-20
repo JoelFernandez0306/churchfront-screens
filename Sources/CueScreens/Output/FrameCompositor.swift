@@ -590,7 +590,9 @@ private final class OverlayRenderer {
         let snapshot = isStage ? nil : OverlaySnapshot.take(screenID: c.screenID)
         let scale = r.width / canvasSize.width
         var overlay = CIImage.empty()
-        if isStage || snapshot?.isEmpty == false {
+        // A video picked for this stage screen takes it over: the media layer below, no stage layout above.
+        let stageMedia = MediaRouting.onStage(screen)
+        if (isStage && stageMedia == nil) || snapshot?.isEmpty == false {
             let content: AnyView = isStage
                 ? AnyView(CompositeOverlay(screenID: c.screenID, includeMedia: false).frame(width: canvasSize.width, height: canvasSize.height)
                             .environment(\.buildNow, Date()).environment(\.screenContext, c.screenID))
@@ -604,7 +606,8 @@ private final class OverlayRenderer {
         var mediaKey: AnyHashable? = nil
         var mediaPicture: FrameCompositor.Picture? = nil
         let screenCanvas = store.mediaCanvas(forScreen: screen?.id)
-        if !isStage, look.layers.contains(.media), let canvas = screenCanvas, let m = live.media(onCanvas: canvas) {
+        if !isStage, look.layers.contains(.media), let canvas = screenCanvas, let m = live.media(onCanvas: canvas),
+           m.id != live.media?.id || live.media?.screens == nil {
             // This screen's slice of its canvas.
             mediaKey = AnyHashable([m.id, canvas.id])
             let own = live.canvasMedia[canvas.id] != nil
@@ -624,8 +627,8 @@ private final class OverlayRenderer {
             case .window: mediaPicture = c.keying ? nil : .canvas(.window, canvas, part)
             case .audio: mediaKey = nil
             }
-        } else if !isStage, screenCanvas == nil, look.layers.contains(.media), StreamLayout.boxedPicture(look) == nil,
-                  let m = live.media ?? (live.logo ? store.show.logo : nil) {
+        } else if isStage ? stageMedia != nil : screenCanvas == nil && StreamLayout.boxedPicture(look) == nil,
+                  let m = isStage ? stageMedia : MediaRouting.main(for: screen, look: look) {
             // A sermon picture in this screen's picture box is drawn with the upper layers instead (OverlaySnapshot).
             mediaKey = AnyHashable(m.id)
             switch m.kind {
@@ -682,7 +685,7 @@ private final class OverlayRenderer {
         else if announceKey != lastAnnounceKey { upperTransition = ownWords ?? live.announceTransitionNow }
         lastSlideKey = slideKey
         lastAnnounceKey = announceKey
-        let upperKey: AnyHashable = isStage ? AnyHashable("stage")
+        let upperKey: AnyHashable = isStage ? AnyHashable(stageMedia == nil ? "stage" : "stage-media")
             : AnyHashable([slideKey, announceKey, AnyHashable(live.props), AnyHashable(live.message?.text), AnyHashable(store.show.lookID),
                            AnyHashable(TestPatterns.shared.active[c.screenID])])
 

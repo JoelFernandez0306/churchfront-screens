@@ -1145,6 +1145,30 @@ enum BugfixSelfTest {
             let b = NewItems.blank(k, name: "Made-up slot")
             return b.name == "Made-up slot" && b.kind == k && b.groups.count >= 1 && !(b.groups.first?.slides.isEmpty ?? true)
         })
+        // Media picked for screens: only those screens show it (a stage screen too), and it survives a reload.
+        let front = ScreenConfig(name: "Made-up front", role: .audience)
+        var stage = ScreenConfig(name: "Made-up stage TV", role: .stage); stage.enabled = true
+        let screens = [front, stage]
+        var clip = MediaRef(path: "#102030", kind: .color)
+        check("media.followsLook", clip.picked(for: front.id) == nil && MediaRouting.summary(clip, screens: screens) == "As the look decides")
+        clip.screens = MediaRouting.toggle(clip, screen: stage.id, all: screens)        // the front screen was on; now both
+        check("media.toggleToAll", clip.screens == .all)
+        clip.screens = MediaRouting.toggle(clip, screen: front.id, all: screens)        // only the stage TV
+        check("media.onlyStage", clip.picked(for: stage.id) == true && clip.picked(for: front.id) == false
+              && MediaRouting.summary(clip, screens: screens) == "Made-up stage TV")
+        let liveNow = Live.shared.media
+        Live.shared.media = clip
+        let look = ScreenLook()
+        check("media.routing", MediaRouting.main(for: front, look: look) == nil && MediaRouting.onStage(stage)?.id == clip.id
+              && MediaRouting.onStage(front) == nil)
+        Live.shared.media = liveNow
+        let saved = (try? JSONEncoder().encode(clip)).flatMap { try? JSONDecoder().decode(MediaRef.self, from: $0) }
+        check("media.saved", saved?.screens == clip.screens)
+        // A slide's actions: the right-click menu's adds and removes are plain edits of the list.
+        var sl = Slide.text("Made-up words")
+        let mac = Action.clearAll
+        sl.actions.append(mac)
+        check("slide.actionNamed", !mac.named.isEmpty && sl.actions == [.clearAll])
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }

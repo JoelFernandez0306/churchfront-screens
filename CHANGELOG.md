@@ -39,6 +39,11 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   puts a new presentation of the chosen type in its place, named after it, and opens it for typing.
 - The theme editor's Preview picker turns into a menu when the pane is narrow, so the name and the Default theme
   for chips are no longer cut off at the left.
+- Show on: a video or picture's right-click menu (media bin and slides) picks the screens it shows on: as the look
+  decides, all screens, or any screens by name, stage screens included. The sound still plays. A video picked for a
+  stage screen plays there over the stage layout, so people on stage can follow it while the room sees the words.
+- A slide's right-click menu has Actions: remove any action, or add a macro, look, stage layout, overlay, timer,
+  music or clear.
 
 ## 0.2.0 - 2026-12-01
 

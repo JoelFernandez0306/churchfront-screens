@@ -83,6 +83,7 @@ All of these are off until the operator turns them on in Setup.
   beside the speaker, set per screen in a look so a room theme change never moves them.
 - **Outputs:** right-click any screen's picture to edit how it looks, or add a screen like it (for two side screens
   that match while the middle one differs). Macros stay open under the screens in Show mode.
+- **Show on:** right-click a video to show it on all screens or only some, such as just the stage TV.
 - **Section macros:** right-click a playlist header to give its section a macro, which runs when that section starts.
 - **Church builds:** the church's copy of this fork is a free download from the fork's
   [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),

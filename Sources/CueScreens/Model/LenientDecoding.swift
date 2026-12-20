@@ -62,7 +62,7 @@ extension MediaRef {
         let path = try c.decode(String.self, forKey: "path")
         self.init(id: c.lenient(UUID.self, "id") ?? UUID(), path: path, kind: kind,
                   loop: c.lenient(Bool.self, "loop") ?? true, muted: c.lenient(Bool.self, "muted") ?? false,
-                  adjust: c.lenient(MediaAdjust.self, "adjust"))
+                  adjust: c.lenient(MediaAdjust.self, "adjust"), screens: c.lenient(MediaScreens.self, "screens"))
     }
 }
 
