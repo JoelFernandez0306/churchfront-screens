@@ -53,6 +53,10 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   instead of "(empty)", and its right-click menu has Actions too.
 - Pictures and videos on a slide resize freely from any corner (Shift or the lock keeps their shape), the picture
   stretching to the box. Edit media has a Custom size: width and height set apart, with a corner to drag.
+- Edit picture or Edit video on a slide's right-click menu in Show mode opens Edit media (with Custom size) for
+  the picture dropped on the slide, or for any picture or video placed on it. In Edit mode, right-click a placed
+  picture or video for the same, or right-click the slide's full-screen picture to edit it, make it a movable
+  object, or remove it.
 - The live slide shows a play bar when its video plays (a video slide or a video placed on the slide): play or
   pause, time gone and time left, and a bar to drag to another time, without going to the outputs.
 - Clicking another slide while a video slide's video plays ends the video and takes the new slide. A video behind
