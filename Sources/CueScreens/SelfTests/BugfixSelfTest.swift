@@ -1185,9 +1185,9 @@ enum BugfixSelfTest {
         var dropSlide = Slide.text("")
         let dropped = SlideCanvasEditor.place([SlideCommand(title: "a.png", media: MediaRef(path: "/made-up/a.png", kind: .image)),
                                                SlideCommand(title: "b.m4a", media: MediaRef(path: "/made-up/b.m4a", kind: .audio))],
-                                              at: CGPoint(x: 400, y: 300), in: &dropSlide)
+                                              at: CGPoint(x: 1000, y: 600), in: &dropSlide)
         let dropEl = dropSlide.elements.first { $0.id == dropped.first }
-        check("canvas.dropMedia", dropped.count == 1 && dropEl?.kind == .media && dropEl.map { abs($0.box.x + $0.box.w / 2 - 400) < 1 && abs($0.box.y + $0.box.h / 2 - 300) < 1 } == true
+        check("canvas.dropMedia", dropped.count == 1 && dropEl?.kind == .media && dropEl.map { abs($0.box.x + $0.box.w / 2 - 1000) < 1 && abs($0.box.y + $0.box.h / 2 - 600) < 1 } == true
               && dropSlide.audio?.path == "/made-up/b.m4a")
         let edge = SlideCanvasEditor.place([SlideCommand(title: "c.png", media: MediaRef(path: "/made-up/c.png", kind: .image))], at: CGPoint(x: 1915, y: 5), in: &dropSlide)
         let edgeEl = dropSlide.elements.first { $0.id == edge.first }
