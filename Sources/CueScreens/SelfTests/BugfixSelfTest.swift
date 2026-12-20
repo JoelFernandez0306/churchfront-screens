@@ -1208,6 +1208,14 @@ enum BugfixSelfTest {
             check("sections.onClick", once == 1 && runs() - before == 2)
             store.editShow { $0 = keepShow }
         }
+        // A look's stream settings survive a save and a relaunch (they were dropped on reading show.json).
+        var streamLook = ScreenLook(); streamLook.scriptureLowerThirdID = UUID(); streamLook.pictureBox = PictureBox(place: .left)
+        let lookBack = (try? JSONEncoder().encode(streamLook)).flatMap { try? JSONDecoder().decode(ScreenLook.self, from: $0) }
+        check("looks.streamSaved", lookBack?.scriptureLowerThirdID == streamLook.scriptureLowerThirdID && lookBack?.pictureBox?.place == .left)
+        let libFolder = URL(fileURLWithPath: "/made-up/Library")
+        check("library.warnsWhenUnread", LibraryWarning.message(locked: true, movedAside: nil, folder: libFolder) != nil
+              && LibraryWarning.message(locked: false, movedAside: libFolder.appendingPathComponent("show.unreadable-1.json"), folder: libFolder) != nil
+              && LibraryWarning.message(locked: false, movedAside: nil, folder: libFolder) == nil)
         // The followed song is the one being played, never what is open in Edit mode.
         let songA = UUID(), songB = UUID(), songC = UUID()
         check("follow.cuedWins", FollowTarget.song(cued: songA, open: songB, editing: false, live: songC, selected: nil) == songA)

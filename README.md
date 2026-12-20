@@ -95,7 +95,9 @@ All of these are off until the operator turns them on in Setup.
   [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),
   built by CI from main. It is not notarized, so the first open needs System Settings, Privacy and Security, Open
   Anyway. Later builds install from the app menu's Check for Updates (or Settings, General, Updates), or by
-  themselves between 2 and 4 AM when nothing is on the screens.
+  themselves between 2 and 4 AM when nothing is on the screens. Updates keep the library (Documents/Churchfront Screens) and all
+  settings; if macOS asks whether a new build may use the Documents folder, allow it, or the app warns that its
+  looks and themes did not load.
 - **Network control:** RossTalk, TCP, UDP, OSC and HTTP commands, and a web remote for phones.
 
 ## Project layout

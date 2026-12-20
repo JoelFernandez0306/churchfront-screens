@@ -73,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if !ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("CUESCREENS_") && $0.hasSuffix("TEST") }) {
                 Backups.shared.start()               // slides and settings, daily
                 ChurchUpdates.shared.start()         // the church's builds, checked only; installed from Settings
+                LibraryWarning.showIfNeeded()        // settings that could not be read are said out loud
                 let gone = MediaCheck.missing().count
                 if gone > 0 { Live.shared.log("Media: \(gone) file\(gone == 1 ? " is" : "s are") missing. Settings, Library and Backups.") }
             }
@@ -110,6 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return .terminateNow
         }
         if ScreensEngineLink.relaunching { return .terminateNow }     // Relaunch: the screens hold
+        if ChurchUpdates.installing { return .terminateNow }          // an update: the library saves in willTerminate
         return MainActor.assumeIsolated {
             let live = Live.shared
             var showing: [String] = []
