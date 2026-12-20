@@ -1192,24 +1192,11 @@ enum BugfixSelfTest {
         let edge = SlideCanvasEditor.place([SlideCommand(title: "c.png", media: MediaRef(path: "/made-up/c.png", kind: .image))], at: CGPoint(x: 1915, y: 5), in: &dropSlide)
         let edgeEl = dropSlide.elements.first { $0.id == edge.first }
         check("canvas.dropStaysOn", edgeEl.map { $0.box.x >= 0 && $0.box.y >= 0 && $0.box.x + $0.box.w <= canvasSize.width + 0.5 } == true)
-<<<<<<< Updated upstream
-=======
         // A video slide's video ends on the next slide; a background or a media-bin video stays.
         let clip = MediaRef(path: "/made-up/walk-in.mov", kind: .video)
         check("slideVideo.endsOnNext", Live.endsOnNextSlide(clip, startedBy: clip.id)
               && !Live.endsOnNextSlide(clip, startedBy: nil) && !Live.endsOnNextSlide(clip, startedBy: UUID())
               && !Live.endsOnNextSlide(nil, startedBy: clip.id))
-        // The followed song is the one being played, never what is open in Edit mode.
-        let songA = UUID(), songB = UUID(), songC = UUID()
-        check("follow.cuedWins", FollowTarget.song(cued: songA, open: songB, editing: false, live: songC, selected: nil) == songA)
-        check("follow.editingKeepsLive", FollowTarget.song(cued: nil, open: songB, editing: true, live: songA, selected: songC) == songA
-              && FollowTarget.song(cued: nil, open: songB, editing: true, live: nil, selected: songC) == nil)
-        check("follow.showModeCues", FollowTarget.song(cued: nil, open: songB, editing: false, live: songA, selected: nil) == songB)
-        check("follow.noYankWhileEditing", !FollowTarget.mayOpenForOperator(open: songB, editing: true, live: songA, previous: songA)
-              && !FollowTarget.mayOpenForOperator(open: songC, editing: false, live: songA, previous: songA)
-              && FollowTarget.mayOpenForOperator(open: songA, editing: false, live: songA, previous: nil)
-              && FollowTarget.mayOpenForOperator(open: nil, editing: false, live: nil, previous: nil))
->>>>>>> Stashed changes
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }

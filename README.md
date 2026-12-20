@@ -86,6 +86,8 @@ All of these are off until the operator turns them on in Setup.
 - **Show on:** right-click a video to show it on all screens or only some, such as just the stage TV.
 - **Slide editing:** drag a picture or video from Finder or the media bin onto a slide in Edit mode and it lands
   there as an object; corners resize it freely, and Edit media has a Custom width and height.
+- **Slide videos:** the live slide has a play bar for its video (pause, time left, drag to a time), and
+  clicking the next slide ends a video slide's video.
 - **Section macros:** right-click a playlist header to give its section a macro, which runs when that section starts.
 - **Church builds:** the church's copy of this fork is a free download from the fork's
   [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),
