@@ -88,6 +88,9 @@ All of these are off until the operator turns them on in Setup.
   there as an object; corners resize it freely, and Edit media has a Custom width and height.
 - **Section macros:** right-click a playlist header to give its section a macro. It runs when you click an item in
   that section (or the header itself), and when the section's first slide goes live.
+- **Edit while the tracks run:** the slides follow the song the track app is playing, so someone can edit the
+  announcements, add the sermon or fix another song during rehearsal and the room keeps the right lyrics.
+- **Section macros:** right-click a playlist header to give its section a macro, which runs when that section starts.
 - **Church builds:** the church's copy of this fork is a free download from the fork's
   [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),
   built by CI from main. It is not notarized, so the first open needs System Settings, Privacy and Security, Open
