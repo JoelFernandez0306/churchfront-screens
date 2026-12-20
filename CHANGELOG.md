@@ -46,6 +46,8 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   instead of "(empty)", and its right-click menu has Actions too.
 - Pictures and videos on a slide resize freely from any corner (Shift or the lock keeps their shape), the picture
   stretching to the box. Edit media has a Custom size: width and height set apart, with a corner to drag.
+- Edit mode's canvas takes drops: a picture or video from Finder or the media bin becomes an object centred where it
+  is dropped (and goes in the media bin), a sound becomes the slide's audio.
 - A slide's right-click menu has Actions: remove any action, or add a macro, look, stage layout, overlay, timer,
   music or clear.
 
