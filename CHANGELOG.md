@@ -53,6 +53,10 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   instead of "(empty)", and its right-click menu has Actions too.
 - Pictures and videos on a slide resize freely from any corner (Shift or the lock keeps their shape), the picture
   stretching to the box. Edit media has a Custom size: width and height set apart, with a corner to drag.
+- Lyrics stay on the song being played while the operator works elsewhere. A connected track app (Booth Tracks
+  names its song in every message) always leads its own song's slides, whatever is open. In Edit mode, MIDI section
+  markers, guide-track calls and MIDI map triggers act on the song on the screens, not the one being edited, and a
+  newly cued song no longer swaps out the slides someone is editing or the announcements they have open.
 - Edit mode's canvas takes drops: a picture or video from Finder or the media bin becomes an object centred where it
   is dropped (and goes in the media bin), a sound becomes the slide's audio.
 - A slide's right-click menu has Actions: remove any action, or add a macro, look, stage layout, overlay, timer,

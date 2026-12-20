@@ -1200,6 +1200,16 @@ enum BugfixSelfTest {
         check("library.warnsWhenUnread", LibraryWarning.message(locked: true, movedAside: nil, folder: libFolder) != nil
               && LibraryWarning.message(locked: false, movedAside: libFolder.appendingPathComponent("show.unreadable-1.json"), folder: libFolder) != nil
               && LibraryWarning.message(locked: false, movedAside: nil, folder: libFolder) == nil)
+        // The followed song is the one being played, never what is open in Edit mode.
+        let songA = UUID(), songB = UUID(), songC = UUID()
+        check("follow.cuedWins", FollowTarget.song(cued: songA, open: songB, editing: false, live: songC, selected: nil) == songA)
+        check("follow.editingKeepsLive", FollowTarget.song(cued: nil, open: songB, editing: true, live: songA, selected: songC) == songA
+              && FollowTarget.song(cued: nil, open: songB, editing: true, live: nil, selected: songC) == nil)
+        check("follow.showModeCues", FollowTarget.song(cued: nil, open: songB, editing: false, live: songA, selected: nil) == songB)
+        check("follow.noYankWhileEditing", !FollowTarget.mayOpenForOperator(open: songB, editing: true, live: songA, previous: songA)
+              && !FollowTarget.mayOpenForOperator(open: songC, editing: false, live: songA, previous: songA)
+              && FollowTarget.mayOpenForOperator(open: songA, editing: false, live: songA, previous: nil)
+              && FollowTarget.mayOpenForOperator(open: nil, editing: false, live: nil, previous: nil))
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }

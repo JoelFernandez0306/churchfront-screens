@@ -38,6 +38,7 @@ final class PlaybackSync {
     var sectionStart: Double?
     var sectionEnd: Double?
     var presentationID: UUID?                // the song in our library, when found
+    private var previousFollowed: UUID?      // the song followed before this one, so its slide grid may be swapped
     var lastHeard: Date?
     var status = "Off"
     /// The last messages heard, newest last, for checking a playback app's side.
@@ -374,7 +375,9 @@ final class PlaybackSync {
         bpm = Self.number(obj["bpm"]) ?? (changed ? nil : bpm)
         if changed { section = nil; sectionStart = nil; sectionEnd = nil; lastAutoIndex = nil; position = 0; sections = []; length = nil; clearedFor = nil; pendingOpen = true; earlyUntil = nil }
         if let l = Self.number(obj["length"]) { length = l }
+        let previous = presentationID
         presentationID = named ?? match(title)
+        if presentationID != previous { previousFollowed = previous }
         if !quiet || changed {
             Live.shared.log(presentationID == nil ? "Playback: \(title) isn't in the library" : "Playback: cued \(title)")
         }
@@ -388,6 +391,10 @@ final class PlaybackSync {
     private func openForOperator() {
         guard settings.followPlayback, let pid = presentationID, UIState.shared.presentationID != pid else { return }
         let ui = UIState.shared
+        // Someone editing, or looking at the announcements or the sermon, keeps what they have open; the slides
+        // still follow the song on the screens.
+        guard FollowTarget.mayOpenForOperator(open: ui.presentationID, editing: ui.editing,
+                                              live: Live.shared.slide?.presentationID, previous: previousFollowed) else { return }
         ui.presentationID = pid
         if let pl = Store.shared.currentPlaylist,
            let i = Live.shared.itemIndex(of: pid, in: pl.id, near: nil) { ui.playlistID = pl.id; ui.itemIndex = i }

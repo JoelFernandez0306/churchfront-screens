@@ -4,8 +4,9 @@ import Foundation
 /// MIDI section markers. Each becomes a Churchfront Sync `section` message for the song that is current, so
 /// the slides follow exactly as they do for a playback app that sends sections.
 ///
-/// The song is the service's: the song open for the operator, else the song whose slide is live, else the
-/// current service's selected item. A section call puts up its group's first slide, timed song or not, because
+/// The song is the service's (see `FollowTarget.song`): the song a connected playback app named, else the song
+/// open for the operator in Show mode, else the song whose slide is live. In Edit mode what is open is never
+/// followed, so editing another song or the announcements leaves the lyrics on the song being played. A section call puts up its group's first slide, timed song or not, because
 /// with only section calls there is no playhead to place the rest by. While a playback app (Director) is playing
 /// and sending its own playhead, these calls are left out: two clocks would fight over the screen.
 @MainActor
@@ -14,11 +15,15 @@ enum SectionCues {
     static func currentSong() -> Presentation? {
         let store = Store.shared
         func song(_ id: UUID?) -> Presentation? { id.flatMap { store.presentation($0) }.flatMap { $0.kind == .song ? $0 : nil } }
-        if let p = song(UIState.shared.presentationID) { return p }
-        if let p = song(Live.shared.slide?.presentationID) { return p }
-        if let pl = store.currentPlaylist, let i = UIState.shared.itemIndex, pl.items.indices.contains(i),
-           case .presentation(let id) = pl.items[i].kind, let p = song(id) { return p }
-        return nil
+        let ui = UIState.shared, sync = PlaybackSync.shared
+        var selected: UUID?
+        if let pl = store.currentPlaylist, let i = ui.itemIndex, pl.items.indices.contains(i),
+           case .presentation(let id) = pl.items[i].kind { selected = song(id)?.id }
+        let connected = !sync.peers.isEmpty || !sync.directors.isEmpty
+        let id = FollowTarget.song(cued: connected ? song(sync.presentationID)?.id : nil,
+                                   open: song(ui.presentationID)?.id, editing: ui.editing,
+                                   live: song(Live.shared.slide?.presentationID)?.id, selected: selected)
+        return song(id)
     }
 
     private static var warnedPlaying = false
