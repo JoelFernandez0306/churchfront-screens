@@ -1193,10 +1193,10 @@ enum BugfixSelfTest {
         let edgeEl = dropSlide.elements.first { $0.id == edge.first }
         check("canvas.dropStaysOn", edgeEl.map { $0.box.x >= 0 && $0.box.y >= 0 && $0.box.x + $0.box.w <= canvasSize.width + 0.5 } == true)
         // A video slide's video ends on the next slide; a background or a media-bin video stays.
-        let clip = MediaRef(path: "/made-up/walk-in.mov", kind: .video)
-        check("slideVideo.endsOnNext", Live.endsOnNextSlide(clip, startedBy: clip.id)
-              && !Live.endsOnNextSlide(clip, startedBy: nil) && !Live.endsOnNextSlide(clip, startedBy: UUID())
-              && !Live.endsOnNextSlide(nil, startedBy: clip.id))
+        let slideClip = MediaRef(path: "/made-up/walk-in.mov", kind: .video)
+        check("slideVideo.endsOnNext", Live.endsOnNextSlide(slideClip, startedBy: slideClip.id)
+              && !Live.endsOnNextSlide(slideClip, startedBy: nil) && !Live.endsOnNextSlide(slideClip, startedBy: UUID())
+              && !Live.endsOnNextSlide(nil, startedBy: slideClip.id))
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }
