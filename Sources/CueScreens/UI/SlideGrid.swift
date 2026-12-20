@@ -232,6 +232,8 @@ struct SlideGrid: View {
     var live = Live.shared
 
     @State private var confirmDelete: PlaySlide?
+    /// The slide whose picture or video is open in Edit media, from its right-click menu in Show mode.
+    @State private var editingMedia: SlideMediaTarget?
     @State private var renamingTitle: UUID?
 
     var body: some View {
@@ -274,6 +276,7 @@ struct SlideGrid: View {
                 } message: { ps in
                     Text("It comes out of \(ps.group.name) everywhere that group is used. There is no undo.")
                 }
+                .sheet(item: $editingMedia) { t in SlideMediaEditor(target: t) }
                 .onChange(of: live.slide) { _, cue in
                     // The live cell keeps itself in view; this only covers a cell not drawn yet.
                     // Only the slide still live, and by the cell's own id (playlist cells carry
@@ -324,9 +327,18 @@ struct SlideGrid: View {
                         if let m = ps.slide.media {
                             Divider()
                             if m.kind == .video || m.kind == .image {
+                                Button(m.kind == .video ? "Edit video…" : "Edit picture…") {
+                                    if ui.allows(.editSlides) { editingMedia = SlideMediaTarget(presentationID: p.id, slideID: ps.slide.id, elementID: nil) }
+                                }
                                 MediaScreensMenu(media: m) { s in if ui.allows(.editSlides) { store.editSlide(ps.slide.id, in: p.id) { $0.media?.screens = s } } }
                             }
                             Button("Remove \(m.name)") { if ui.allows(.editSlides) { store.editSlide(ps.slide.id, in: p.id) { $0.media = nil } } }
+                        }
+                        // Pictures and videos placed on the slide as objects open in Edit media too.
+                        ForEach(ps.slide.elements.filter { e in e.media.map { $0.kind == .image || $0.kind == .video } ?? false }) { e in
+                            Button("Edit \(e.media?.name ?? "media")…") {
+                                if ui.allows(.editSlides) { editingMedia = SlideMediaTarget(presentationID: p.id, slideID: ps.slide.id, elementID: e.id) }
+                            }
                         }
                         if let a = ps.slide.audio {
                             Button("Remove \(a.name)") { if ui.allows(.editSlides) { store.editSlide(ps.slide.id, in: p.id) { $0.audio = nil } } }
@@ -384,6 +396,7 @@ struct SlideGrid: View {
         } message: { ps in
             Text("It comes out of \(ps.group.name) everywhere that group is used. There is no undo.")
         }
+        .sheet(item: $editingMedia) { t in SlideMediaEditor(target: t) }
     }
 
     private func isNext(_ p: Presentation, _ ps: PlaySlide) -> Bool {
@@ -656,6 +669,7 @@ struct SlideThumb: View {
                     .stroke(isLive ? Signal.program : (isNext ? Signal.preview : (isSelected ? Signal.accentStrong : (hovering ? Signal.lineStrong : Signal.line))),
                             lineWidth: isLive || isSelected ? 2 : 1)
                     .padding(-2))
+            if isLive { SlideVideoBar(slide: ps.slide) }
             HStack(spacing: 6) {
                 Text("\(ps.index + 1)").font(Signal.mono(11, .medium)).foregroundStyle(isLive ? Signal.program : Signal.inkSubtle)
                 Circle().fill(ps.group.color.color).frame(width: 6, height: 6)
