@@ -1192,6 +1192,15 @@ enum BugfixSelfTest {
         let edge = SlideCanvasEditor.place([SlideCommand(title: "c.png", media: MediaRef(path: "/made-up/c.png", kind: .image))], at: CGPoint(x: 1915, y: 5), in: &dropSlide)
         let edgeEl = dropSlide.elements.first { $0.id == edge.first }
         check("canvas.dropStaysOn", edgeEl.map { $0.box.x >= 0 && $0.box.y >= 0 && $0.box.x + $0.box.w <= canvasSize.width + 0.5 } == true)
+        // A picture dropped on a slide in Show mode can be edited from the grid, or made movable in Edit mode.
+        var bgSlide = Slide.text("")
+        bgSlide.media = MediaRef(path: "/made-up/flyer.png", kind: .image)
+        var sized = bgSlide.media!; sized.adjust = MediaAdjust(); sized.adjust?.scaling = .custom; sized.adjust?.width = 800; sized.adjust?.height = 300
+        SlideMediaEditor.set(sized, in: &bgSlide, nil)
+        check("slideMedia.editBackground", SlideMediaEditor.media(in: bgSlide, nil)?.adjust?.scaling == .custom && bgSlide.media?.adjust?.width == 800)
+        let moved = SlideCanvasEditor.detachBackground(&bgSlide)
+        check("slideMedia.makeMovable", moved != nil && bgSlide.media == nil && bgSlide.elements.first?.id == moved
+              && bgSlide.elements.first?.box == .full && bgSlide.elements.first?.media?.adjust?.width == 800)
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }
