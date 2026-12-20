@@ -50,6 +50,14 @@ enum MediaFilter {
         return img.cropped(to: CGRect(origin: .zero, size: size))
     }
 
+    /// `apply`, laid over clear so every pixel of the frame is written. A video frame reuses its buffer, so a
+    /// picture that doesn't cover the frame (zoomed out, moved, Fit or a Custom size) would otherwise leave the
+    /// last frames' pixels around it as trails.
+    static func videoFrame(_ src: CIImage, _ a: MediaAdjust?, into size: CGSize, pointScale: CGFloat = 1) -> CIImage {
+        let frame = CGRect(origin: .zero, size: size)
+        return apply(src, a, into: size, pointScale: pointScale).composited(over: CIImage(color: .clear).cropped(to: frame))
+    }
+
     /// A video composition that applies `a` to every frame at `renderSize`,
     /// or nil when the picture is unchanged (the player then draws the file
     /// as is, which is cheaper).
@@ -57,7 +65,7 @@ enum MediaFilter {
         guard let a, a.changesPicture else { return nil }
         let scale = renderSize.width / canvasSize.width
         let comp = AVMutableVideoComposition(asset: asset) { request in
-            let out = apply(request.sourceImage, a, into: renderSize, pointScale: scale)
+            let out = videoFrame(request.sourceImage, a, into: renderSize, pointScale: scale)
             request.finish(with: out, context: nil)
         }
         comp.renderSize = renderSize

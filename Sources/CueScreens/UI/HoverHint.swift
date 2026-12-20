@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A label that appears under a control after the pointer rests on it, for the top bar's icon buttons.
-/// The top bar sits where the hidden title bar was, and the Mac's own tooltips (`.help`) don't show there, so
-/// the icons said nothing about what they do. `.help` stays on for VoiceOver.
+/// It shows sooner than the Mac's own tooltip, which waits; the two together put two labels on screen, so this
+/// takes the place of `.help` and gives VoiceOver the same words.
 struct HoverHint: ViewModifier {
     var text: String
     /// Which side the label lines up with: centered, or kept inside the window for a control at its edge.
@@ -54,6 +54,6 @@ struct HoverHint: ViewModifier {
 extension View {
     /// Says what a control does when the pointer rests on it, also where the Mac's tooltips don't appear.
     func hoverHint(_ text: String, edge: HorizontalAlignment = .center) -> some View {
-        modifier(HoverHint(text: text, edge: edge)).help(text)
+        modifier(HoverHint(text: text, edge: edge)).accessibilityHint(text)
     }
 }

@@ -73,6 +73,9 @@ All notable changes to Churchfront Screens are recorded here. The format follows
 - Overlays panel, for a middle screen that shows something of its own: drag a picture or video onto the panel to
   make an overlay, right-click one to edit, duplicate or delete it, and the panel says which screens the current
   look shows overlays on. The overlay on screen stays highlighted.
+- Editing a video on a slide: the preview no longer leaves trails of old frames around a picture that doesn't
+  fill the frame (the same fix reaches the screens), and the sizing box with its corner shows for every fit, so
+  dragging the corner switches to Custom. Top bar icons show one hover label instead of two.
 - Edit mode's canvas takes drops: a picture or video from Finder or the media bin becomes an object centred where it
   is dropped (and goes in the media bin), a sound becomes the slide's audio.
 - A slide's right-click menu has Actions: remove any action, or add a macro, look, stage layout, overlay, timer,
