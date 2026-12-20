@@ -57,6 +57,10 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   the picture dropped on the slide, or for any picture or video placed on it. In Edit mode, right-click a placed
   picture or video for the same, or right-click the slide's full-screen picture to edit it, make it a movable
   object, or remove it.
+- The live slide shows a play bar when its video plays (a video slide or a video placed on the slide): play or
+  pause, time gone and time left, and a bar to drag to another time, without going to the outputs.
+- Clicking another slide while a video slide's video plays ends the video and takes the new slide. A video behind
+  words (a background) and media played from the media bin stay as before.
 - Lyrics stay on the song being played while the operator works elsewhere. A connected track app (Booth Tracks
   names its song in every message) always leads its own song's slides, whatever is open. In Edit mode, MIDI section
   markers, guide-track calls and MIDI map triggers act on the song on the screens, not the one being edited, and a

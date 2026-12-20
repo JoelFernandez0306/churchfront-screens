@@ -669,6 +669,7 @@ struct SlideThumb: View {
                     .stroke(isLive ? Signal.program : (isNext ? Signal.preview : (isSelected ? Signal.accentStrong : (hovering ? Signal.lineStrong : Signal.line))),
                             lineWidth: isLive || isSelected ? 2 : 1)
                     .padding(-2))
+            if isLive { SlideVideoBar(slide: ps.slide) }
             HStack(spacing: 6) {
                 Text("\(ps.index + 1)").font(Signal.mono(11, .medium)).foregroundStyle(isLive ? Signal.program : Signal.inkSubtle)
                 Circle().fill(ps.group.color.color).frame(width: 6, height: 6)
