@@ -45,7 +45,7 @@ struct MediaEditorSheet: View {
                 .frame(width: 330)
             }
             HStack {
-                Text("Drag the picture to move it.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
+                Text("Drag the picture to move it. Drag the round corner to size it.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
                 Spacer()
                 Button("Cancel") { dismiss() }
                 Button("Done") {
@@ -91,18 +91,20 @@ struct MediaEditorSheet: View {
                 draft.offsetX = (dragStart?.x ?? 0) + v.translation.width / scale
                 draft.offsetY = (dragStart?.y ?? 0) + v.translation.height / scale
             }.onEnded { _ in dragStart = nil })
-            .overlay(alignment: .topLeading) { if draft.scaling == .custom { customFrame(scale: scale) } }
+            .overlay(alignment: .topLeading) { sizeFrame(scale: scale) }
         }
         .aspectRatio(aspect, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: Signal.rSM))
         .overlay(RoundedRectangle(cornerRadius: Signal.rSM).stroke(Signal.line))
     }
 
-    /// Custom size: the picture's outline with a corner to drag. Width and height change apart (no ratio
+    /// The picture's outline with a corner to drag, shown for every fit so there is always a box to size it by.
+    /// Dragging the corner switches to Custom from the size shown. Width and height change apart (no ratio
     /// kept); the picture stays centered on its position, so the corner grows it both ways.
-    private func customFrame(scale: CGFloat) -> some View {
+    private func sizeFrame(scale: CGFloat) -> some View {
         let z = max(0.05, draft.zoom)
-        let w = draft.width * z * scale, h = draft.height * z * scale
+        let shown = shownSize()
+        let w = shown.width * z * scale, h = shown.height * z * scale
         let cx = (frameSize.width / 2 + draft.offsetX) * scale, cy = (frameSize.height / 2 + draft.offsetY) * scale
         return ZStack(alignment: .topLeading) {
             Rectangle().strokeBorder(Signal.accent, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
@@ -113,7 +115,10 @@ struct MediaEditorSheet: View {
                 .overlay(Circle().stroke(.white, lineWidth: 1.5))
                 .offset(x: cx + w / 2 - 7, y: cy + h / 2 - 7)
                 .highPriorityGesture(DragGesture().onChanged { v in
-                    if sizeStart == nil { sizeStart = CGSize(width: draft.width, height: draft.height) }
+                    if sizeStart == nil {
+                        if draft.scaling != .custom { draft.width = shown.width; draft.height = shown.height; draft.scaling = .custom }
+                        sizeStart = CGSize(width: draft.width, height: draft.height)
+                    }
                     let s0 = sizeStart ?? CGSize(width: draft.width, height: draft.height)
                     draft.width = max(20, (s0.width + 2 * v.translation.width / (scale * z)).rounded())
                     draft.height = max(20, (s0.height + 2 * v.translation.height / (scale * z)).rounded())
@@ -124,14 +129,32 @@ struct MediaEditorSheet: View {
 
     /// The picture's own shape fitted to the frame, where Custom starts.
     private func fittedSize() -> CGSize {
-        var natural = CGSize(width: 16, height: 9)
+        Self.shownSize(.fit, natural: naturalSize(), frame: frameSize, custom: .zero)
+    }
+
+    /// The size the picture is drawn at before zoom, in frame points, for the outline.
+    private func shownSize() -> CGSize {
+        Self.shownSize(draft.scaling, natural: naturalSize(), frame: frameSize, custom: CGSize(width: draft.width, height: draft.height))
+    }
+
+    private func naturalSize() -> CGSize {
         if media.kind == .image, let img = NSImage(contentsOfFile: media.path), img.size.width > 0, img.size.height > 0 {
-            natural = img.size
+            return img.size
         } else if isVideo, let s = preview.naturalSize, s.width > 0, s.height > 0 {
-            natural = s
+            return s
         }
-        let k = min(frameSize.width / natural.width, frameSize.height / natural.height)
-        return CGSize(width: (natural.width * k).rounded(), height: (natural.height * k).rounded())
+        return CGSize(width: 16, height: 9)
+    }
+
+    /// How big each fit draws a picture of `natural` shape in `frame`, matching `MediaFilter.apply`.
+    nonisolated static func shownSize(_ scaling: MediaAdjust.Scaling, natural: CGSize, frame: CGSize, custom: CGSize) -> CGSize {
+        let kx = frame.width / max(1, natural.width), ky = frame.height / max(1, natural.height)
+        switch scaling {
+        case .fit: let k = min(kx, ky); return CGSize(width: (natural.width * k).rounded(), height: (natural.height * k).rounded())
+        case .fill: let k = max(kx, ky); return CGSize(width: (natural.width * k).rounded(), height: (natural.height * k).rounded())
+        case .stretch: return frame
+        case .custom: return custom
+        }
     }
 
     private var transport: some View {
@@ -172,7 +195,7 @@ struct MediaEditorSheet: View {
             if draft.scaling == .custom {
                 row("Width", $draft.width, 20...frameSize.width * 2, "%.0f")
                 row("Height", $draft.height, 20...frameSize.height * 2, "%.0f")
-                Text("Drag the corner on the picture to set its width and height apart.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
+                Text("Drag the round corner on the picture to set its width and height apart.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
             }
             row("Zoom", $draft.zoom, 0.5...4, "%.2f×")
             row("Left / right", $draft.offsetX, -frameSize.width...frameSize.width, "%.0f")

@@ -178,17 +178,33 @@ final class ChurchUpdates {
         return p.terminationStatus
     }
 
-    /// The script waits until every process from the old app (the app, its engine and guard) has quit,
-    /// moves the old app aside, puts the new one in its place, and opens it. If the move fails, the old app comes back.
-    private func swapAndRelaunch(old: URL, new: URL) {
-        let script = """
-        old="$1"; new="$2"
-        while pgrep -f "$old/Contents/MacOS/" >/dev/null; do sleep 0.5; done
+    /// The installer script: waits for the app itself to quit (at most a minute), stops the screens engine and its
+    /// guard if they stayed up (they outlive the app on purpose, so waiting for every process from the old copy
+    /// waited for ever and the app never came back), moves the old app aside, puts the new one in its place, and
+    /// opens it. If the move fails, the old app comes back and opens. Each step is written to the update log.
+    nonisolated static let installScript = """
+        old="$1"; new="$2"; app="$3"; log="$4"
+        exec >>"$log" 2>&1
+        echo "$(date) installing $new over $old"
+        i=0; while kill -0 "$app" 2>/dev/null && [ $i -lt 120 ]; do sleep 0.5; i=$((i+1)); done
+        pkill -f -- "$old/Contents/MacOS/.* --screens-guard"; sleep 0.3
+        pkill -f -- "$old/Contents/MacOS/.* --screens-engine"
+        i=0; while pgrep -f -- "$old/Contents/MacOS/.* --screens-(engine|guard)" >/dev/null && [ $i -lt 10 ]; do sleep 0.5; i=$((i+1)); done
+        pkill -9 -f -- "$old/Contents/MacOS/.* --screens-(engine|guard)"
         rm -rf "$old.previous"
-        if mv "$old" "$old.previous" && mv "$new" "$old"; then rm -rf "$old.previous"; else [ -d "$old.previous" ] && [ ! -d "$old" ] && mv "$old.previous" "$old"; fi
-        /usr/bin/open "$old"
+        if mv "$old" "$old.previous" && mv "$new" "$old"; then rm -rf "$old.previous"; echo "swapped"
+        else [ -d "$old.previous" ] && [ ! -d "$old" ] && mv "$old.previous" "$old"; echo "swap failed, kept the old app"; fi
+        sleep 1
+        /usr/bin/open "$old" || { sleep 2; /usr/bin/open "$old"; }
+        echo "$(date) opened, status $?"
         """
-        let argv = ["/bin/sh", "-c", script, "screens-update", old.path, new.path]
+
+    private func swapAndRelaunch(old: URL, new: URL) {
+        try? FileManager.default.createDirectory(at: Watchdog.folder, withIntermediateDirectories: true)
+        let log = Watchdog.folder.appendingPathComponent("Update.log").path
+        let script = Self.installScript
+        let argv = ["/bin/sh", "-c", script, "screens-update", old.path, new.path,
+                    String(ProcessInfo.processInfo.processIdentifier), log]
         var attr = posix_spawnattr_t(nil as OpaquePointer?)
         posix_spawnattr_init(&attr)
         posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETSID))   // outlives the app

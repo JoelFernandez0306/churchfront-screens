@@ -1087,6 +1087,10 @@ enum BugfixSelfTest {
               && !ChurchUpdates.isNewer("20261101.000000", than: "20261219.201500"))
         check("updates.devBuildIsOld", ChurchUpdates.isNewer("20261219.201500", than: ""))
         check("updates.badBuild", !ChurchUpdates.isNewer("latest", than: "20261219.201500"))
+        // The installer waits for the app only, with a limit, then stops the engine that outlives it, so it reopens.
+        let installer = ChurchUpdates.installScript
+        check("updates.reopens", installer.contains("kill -0 \"$app\"") && installer.contains("--screens-(engine|guard)")
+              && installer.contains("/usr/bin/open \"$old\"") && !installer.contains("while pgrep -f \"$old/Contents/MacOS/\" >/dev/null; do sleep 0.5; done"))
         let json = #"{"tag_name":"build-20261220.090000","html_url":"https://github.com/example/screens/releases/tag/build-20261220.090000","assets":[{"name":"notes.txt","browser_download_url":"https://example.com/notes.txt"},{"name":"Churchfront-Screens.zip","browser_download_url":"https://example.com/Churchfront-Screens.zip"}]}"#
         let r = ChurchUpdates.release(from: Data(json.utf8))
         check("updates.release", r?.build == "20261220.090000" && r?.zip.lastPathComponent == "Churchfront-Screens.zip")
@@ -1174,6 +1178,23 @@ enum BugfixSelfTest {
         let square = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 50, height: 50))
         let placed = MediaFilter.apply(square, adj, into: CGSize(width: 1920, height: 1080), pointScale: 1).extent
         check("media.customSize", abs(placed.width - 200) < 1 && abs(placed.height - 100) < 1 && adj.changesPicture)
+        // A video frame fills its whole frame even when the picture is smaller, so old frames can't show around it.
+        let videoOut = MediaFilter.videoFrame(square, adj, into: CGSize(width: 1920, height: 1080), pointScale: 1).extent
+        check("media.videoFrameCovers", abs(videoOut.width - 1920) < 1 && abs(videoOut.height - 1080) < 1 && videoOut.minX == 0 && videoOut.minY == 0)
+        // The editor's outline matches how each fit draws: a 4:3 picture on a 16:9 frame.
+        let four3 = CGSize(width: 400, height: 300), wide = CGSize(width: 1920, height: 1080)
+        check("media.outlineSize", MediaEditorSheet.shownSize(.fit, natural: four3, frame: wide, custom: .zero) == CGSize(width: 1440, height: 1080)
+              && MediaEditorSheet.shownSize(.fill, natural: four3, frame: wide, custom: .zero) == CGSize(width: 1920, height: 1440)
+              && MediaEditorSheet.shownSize(.custom, natural: four3, frame: wide, custom: CGSize(width: 10, height: 20)) == CGSize(width: 10, height: 20))
+        // Right-click, Edit opens the editor on that slide, not the one last edited.
+        let editUI = UIState.shared
+        let wasEditing = editUI.editing, wasPres = editUI.presentationID, wasSel = editUI.selectedSlideID, wasItem = editUI.itemIndex
+        let editPres = UUID(), editSlide = UUID(), otherSlide = UUID()
+        EditorMemory.slide[editPres] = otherSlide
+        SlideGrid.openEditor(editPres, slide: editSlide, item: nil, ui: editUI)
+        check("slide.editOpensThatSlide", editUI.editing && editUI.selectedSlideID == editSlide && EditorMemory.slide[editPres] == editSlide)
+        EditorMemory.slide[editPres] = nil
+        editUI.editing = wasEditing; editUI.presentationID = wasPres; editUI.selectedSlideID = wasSel; editUI.itemIndex = wasItem
         let adjBack = (try? JSONEncoder().encode(adj)).flatMap { try? JSONDecoder().decode(MediaAdjust.self, from: $0) }
         check("media.customSaved", adjBack?.scaling == .custom && adjBack?.width == 200 && adjBack?.height == 100)
         // The edit list names a slide by its picture when it has no words.
