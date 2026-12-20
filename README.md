@@ -86,6 +86,8 @@ All of these are off until the operator turns them on in Setup.
 - **Show on:** right-click a video to show it on all screens or only some, such as just the stage TV.
 - **Slide editing:** drag a picture or video from Finder or the media bin onto a slide in Edit mode and it lands
   there as an object; corners resize it freely, and Edit media has a Custom width and height.
+- **Slide videos:** the live slide has a play bar for its video (pause, time left, drag to a time), and
+  clicking the next slide ends a video slide's video.
 - **Edit while the tracks run:** the slides follow the song the track app is playing, so someone can edit the
   announcements, add the sermon or fix another song during rehearsal and the room keeps the right lyrics.
 - **Overlays for a middle screen:** drag pictures or videos onto the Overlays panel; a look that shows the Overlays
