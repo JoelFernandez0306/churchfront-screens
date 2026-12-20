@@ -1087,6 +1087,10 @@ enum BugfixSelfTest {
               && !ChurchUpdates.isNewer("20261101.000000", than: "20261219.201500"))
         check("updates.devBuildIsOld", ChurchUpdates.isNewer("20261219.201500", than: ""))
         check("updates.badBuild", !ChurchUpdates.isNewer("latest", than: "20261219.201500"))
+        // The installer waits for the app only, with a limit, then stops the engine that outlives it, so it reopens.
+        let installer = ChurchUpdates.installScript
+        check("updates.reopens", installer.contains("kill -0 \"$app\"") && installer.contains("--screens-(engine|guard)")
+              && installer.contains("/usr/bin/open \"$old\"") && !installer.contains("while pgrep -f \"$old/Contents/MacOS/\" >/dev/null; do sleep 0.5; done"))
         let json = #"{"tag_name":"build-20261220.090000","html_url":"https://github.com/example/screens/releases/tag/build-20261220.090000","assets":[{"name":"notes.txt","browser_download_url":"https://example.com/notes.txt"},{"name":"Churchfront-Screens.zip","browser_download_url":"https://example.com/Churchfront-Screens.zip"}]}"#
         let r = ChurchUpdates.release(from: Data(json.utf8))
         check("updates.release", r?.build == "20261220.090000" && r?.zip.lastPathComponent == "Churchfront-Screens.zip")

@@ -77,6 +77,10 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   fill the frame (the same fix reaches the screens), and the sizing box with its corner shows for every fit, so
   dragging the corner switches to Custom. Top bar icons show one hover label instead of two.
 - A slide's right-click Edit opens the editor on that slide, not the one last edited in that presentation.
+- Installing an update reopens the app. The installer waited for every process from the old copy, including the
+  screens engine, which stays up after the app quits, so it waited for ever. It now waits for the app (a minute at
+  most), stops the engine and its guard, swaps the app and opens it, and writes each step to
+  ~/Library/Logs/CueScreens/Update.log.
 - Edit mode's canvas takes drops: a picture or video from Finder or the media bin becomes an object centred where it
   is dropped (and goes in the media bin), a sound becomes the slide's audio.
 - A slide's right-click menu has Actions: remove any action, or add a macro, look, stage layout, overlay, timer,
