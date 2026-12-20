@@ -210,4 +210,7 @@ final class ElementPlayers {
 
     /// The feed of a placed video already playing, for the video outputs.
     func feed(_ m: MediaRef) -> VideoFeed? { entries[key(m)]?.feed }
+
+    /// The player of a placed video already playing, for the slide's play bar.
+    func existing(_ m: MediaRef) -> AVPlayer? { entries[key(m)]?.player }
 }
