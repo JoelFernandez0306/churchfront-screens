@@ -387,9 +387,18 @@ final class Live {
     /// When a slide from a new section goes live, that section's header macro runs first (Walk-in for
     /// Pre-service, Service for Worship), so the look and layers are set before the slide lands.
     private func runSectionMacro(for cue: Cue) {
-        guard let plID = cue.playlistID, let i = cue.itemIndex, let pl = store.playlist(plID) else { return }
+        guard let plID = cue.playlistID, let i = cue.itemIndex else { return }
+        enterSection(playlist: plID, item: i)
+    }
+
+    /// Enters the section a playlist item sits in: its header's macro runs once on the way in. Clicking an item
+    /// in the playlist does this too, so the look changes as soon as the operator moves to that part of the
+    /// service, not only when its first slide goes up. `again` runs it even when the section is already the
+    /// current one (a click on the header itself).
+    func enterSection(playlist plID: UUID, item i: Int, again: Bool = false) {
+        guard let pl = store.playlist(plID) else { return }
         let header = Self.sectionHeader(in: pl, at: i)
-        guard header?.id != liveSection else { return }
+        guard again || header?.id != liveSection else { return }
         liveSection = header?.id
         if let m = header?.macroID, store.show.macros.contains(where: { $0.id == m }) {
             var section = ""

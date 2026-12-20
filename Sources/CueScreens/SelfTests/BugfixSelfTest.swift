@@ -1192,6 +1192,22 @@ enum BugfixSelfTest {
         let edge = SlideCanvasEditor.place([SlideCommand(title: "c.png", media: MediaRef(path: "/made-up/c.png", kind: .image))], at: CGPoint(x: 1915, y: 5), in: &dropSlide)
         let edgeEl = dropSlide.elements.first { $0.id == edge.first }
         check("canvas.dropStaysOn", edgeEl.map { $0.box.x >= 0 && $0.box.y >= 0 && $0.box.x + $0.box.w <= canvasSize.width + 0.5 } == true)
+        // Clicking a playlist item runs its section's macro once; clicking the header runs it again.
+        do {
+            let keepShow = store.show, live = Live.shared
+            let macro = Macro(name: "Made-up walk-in")
+            var head = PlaylistItem(kind: .header("Made-up section")); head.macroID = macro.id
+            let sectionPl = Playlist(name: "Made-up sections", items: [head, PlaylistItem(kind: .placeholder("One")), PlaylistItem(kind: .placeholder("Two"))])
+            store.editShow { $0.macros.append(macro); $0.playlists.append(sectionPl) }
+            func runs() -> Int { live.activity.filter { $0.contains("Section Made-up section: its macro ran") }.count }
+            let before = runs()
+            live.enterSection(playlist: sectionPl.id, item: 1)
+            live.enterSection(playlist: sectionPl.id, item: 2)
+            let once = runs() - before
+            live.enterSection(playlist: sectionPl.id, item: 0, again: true)
+            check("sections.onClick", once == 1 && runs() - before == 2)
+            store.editShow { $0 = keepShow }
+        }
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }
