@@ -1208,6 +1208,11 @@ enum BugfixSelfTest {
             check("sections.onClick", once == 1 && runs() - before == 2)
             store.editShow { $0 = keepShow }
         }
+        // A video slide's video ends on the next slide; a background or a media-bin video stays.
+        let slideClip = MediaRef(path: "/made-up/walk-in.mov", kind: .video)
+        check("slideVideo.endsOnNext", Live.endsOnNextSlide(slideClip, startedBy: slideClip.id)
+              && !Live.endsOnNextSlide(slideClip, startedBy: nil) && !Live.endsOnNextSlide(slideClip, startedBy: UUID())
+              && !Live.endsOnNextSlide(nil, startedBy: slideClip.id))
         // A look's stream settings survive a save and a relaunch (they were dropped on reading show.json).
         var streamLook = ScreenLook(); streamLook.scriptureLowerThirdID = UUID(); streamLook.pictureBox = PictureBox(place: .left)
         let lookBack = (try? JSONEncoder().encode(streamLook)).flatMap { try? JSONDecoder().decode(ScreenLook.self, from: $0) }

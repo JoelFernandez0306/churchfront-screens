@@ -88,6 +88,8 @@ All of these are off until the operator turns them on in Setup.
   there as an object; corners resize it freely, and Edit media has a Custom width and height.
 - **Section macros:** right-click a playlist header to give its section a macro. It runs when you click an item in
   that section (or the header itself), and when the section's first slide goes live.
+- **Slide videos:** the live slide has a play bar for its video (pause, time left, drag to a time), and
+  clicking the next slide ends a video slide's video.
 - **Edit while the tracks run:** the slides follow the song the track app is playing, so someone can edit the
   announcements, add the sermon or fix another song during rehearsal and the room keeps the right lyrics.
 - **Section macros:** right-click a playlist header to give its section a macro, which runs when that section starts.

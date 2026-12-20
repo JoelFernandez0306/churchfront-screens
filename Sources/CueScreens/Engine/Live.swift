@@ -367,10 +367,28 @@ final class Live {
             if let pl = cue.playlistID { focusPlaylistID = pl; focusItemIndex = cue.itemIndex }
             scheduleAdvance(ps.slide, announcements: false)
         }
-        if let m = ps.slide.media { playMedia(m, transition: mediaTransitionNow) }
+        // A video slide (a video with no words over it) ends when the operator takes another slide, so clicking
+        // the next slide is all it takes. A video behind words is a background and stays, as before.
+        if p.kind != .announcement, ps.slide.media == nil, Self.endsOnNextSlide(media, startedBy: slideVideoID) {
+            stopMedia()
+        }
+        if let m = ps.slide.media {
+            playMedia(m, transition: mediaTransitionNow)
+            slideVideoID = m.kind == .video && ps.slide.plainText.isEmpty ? media?.id : nil
+        }
         if let a = ps.slide.audio, !a.showsSame(as: AudioDeck.shared.playing) { playMedia(a) }
         if !ps.slide.actions.isEmpty { run(ps.slide.actions) }
         PlaybackSync.shared.slideWentLive(cue)
+    }
+
+    /// The video a video slide (no words) started, so the next slide can end it.
+    @ObservationIgnored private var slideVideoID: UUID? = nil
+
+    /// Whether the media on the screens ends when another slide is taken: only the video a video slide started.
+    /// Backgrounds behind words and media played from the media bin stay.
+    nonisolated static func endsOnNextSlide(_ m: MediaRef?, startedBy videoSlide: UUID?) -> Bool {
+        guard let m, m.kind == .video, let videoSlide else { return false }
+        return m.id == videoSlide
     }
 
     // MARK: Section macros
