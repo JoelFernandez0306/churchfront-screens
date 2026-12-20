@@ -67,6 +67,9 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   names its song in every message) always leads its own song's slides, whatever is open. In Edit mode, MIDI section
   markers, guide-track calls and MIDI map triggers act on the song on the screens, not the one being edited, and a
   newly cued song no longer swaps out the slides someone is editing or the announcements they have open.
+- Overlays panel, for a middle screen that shows something of its own: drag a picture or video onto the panel to
+  make an overlay, right-click one to edit, duplicate or delete it, and the panel says which screens the current
+  look shows overlays on. The overlay on screen stays highlighted.
 - Edit mode's canvas takes drops: a picture or video from Finder or the media bin becomes an object centred where it
   is dropped (and goes in the media bin), a sound becomes the slide's audio.
 - A slide's right-click menu has Actions: remove any action, or add a macro, look, stage layout, overlay, timer,
