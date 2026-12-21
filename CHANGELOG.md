@@ -81,6 +81,9 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   screens engine, which stays up after the app quits, so it waited for ever. It now waits for the app (a minute at
   most), stops the engine and its guard, swaps the app and opens it, and writes each step to
   ~/Library/Logs/CueScreens/Update.log.
+- Edit media's sizing box has eight handles, as on the slide editor's canvas: a corner keeps the picture's shape
+  and grows from the opposite corner, a side moves only that edge, and a picture on the slide can't be pulled or
+  moved past its edges. It replaces the single round corner, which grew the picture from its centre.
 - Edit mode's canvas takes drops: a picture or video from Finder or the media bin becomes an object centred where it
   is dropped (and goes in the media bin), a sound becomes the slide's audio.
 - A slide's right-click menu has Actions: remove any action, or add a macro, look, stage layout, overlay, timer,
