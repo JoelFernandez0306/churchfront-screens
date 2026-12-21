@@ -1195,6 +1195,17 @@ enum BugfixSelfTest {
         check("slide.editOpensThatSlide", editUI.editing && editUI.selectedSlideID == editSlide && EditorMemory.slide[editPres] == editSlide)
         EditorMemory.slide[editPres] = nil
         editUI.editing = wasEditing; editUI.presentationID = wasPres; editUI.selectedSlideID = wasSel; editUI.itemIndex = wasItem
+        // Edit media's box: a corner keeps the shape and grows from the opposite corner, a side moves one edge,
+        // and a picture that starts on the slide can't be pulled past it.
+        let startBox = Box(x: 480, y: 270, w: 960, h: 540)
+        let cornerBox = MediaEditorSheet.resized(startBox, .bottomRight, dx: 96, dy: 0, frame: wide)
+        let sideBox = MediaEditorSheet.resized(startBox, .left, dx: -100, dy: 0, frame: wide)
+        let pastBox = MediaEditorSheet.resized(startBox, .bottomRight, dx: 5000, dy: 5000, frame: wide)
+        check("media.boxCorner", abs(cornerBox.x - 480) < 0.5 && abs(cornerBox.y - 270) < 0.5
+              && abs(cornerBox.w / cornerBox.h - 960.0 / 540.0) < 0.01 && cornerBox.w > 960)
+        check("media.boxSide", abs(sideBox.x - 380) < 0.5 && abs(sideBox.w - 1060) < 0.5 && abs(sideBox.h - 540) < 0.5)
+        check("media.boxStaysOnSlide", pastBox.x + pastBox.w <= 1920.5 && pastBox.y + pastBox.h <= 1080.5
+              && abs(pastBox.x - 480) < 0.5 && abs(pastBox.w / pastBox.h - 960.0 / 540.0) < 0.01)
         let adjBack = (try? JSONEncoder().encode(adj)).flatMap { try? JSONDecoder().decode(MediaAdjust.self, from: $0) }
         check("media.customSaved", adjBack?.scaling == .custom && adjBack?.width == 200 && adjBack?.height == 100)
         // The edit list names a slide by its picture when it has no words.

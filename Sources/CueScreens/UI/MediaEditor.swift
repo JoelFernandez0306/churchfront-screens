@@ -13,7 +13,7 @@ struct MediaEditorSheet: View {
     @State private var muted = false
     @State private var preview = PreviewPlayer()
     @State private var dragStart: CGPoint?
-    @State private var sizeStart: CGSize?
+    @State private var boxStart: Box?
 
     private var frameSize: CGSize { placedSize ?? canvasSize }
     private var isVideo: Bool { media.kind == .video }
@@ -45,7 +45,7 @@ struct MediaEditorSheet: View {
                 .frame(width: 330)
             }
             HStack {
-                Text("Drag the picture to move it. Drag the round corner to size it.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
+                Text("Drag the picture to move it. Drag a corner to size it, or a side to stretch it.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
                 Spacer()
                 Button("Cancel") { dismiss() }
                 Button("Done") {
@@ -90,6 +90,12 @@ struct MediaEditorSheet: View {
                 if dragStart == nil { dragStart = CGPoint(x: draft.offsetX, y: draft.offsetY) }
                 draft.offsetX = (dragStart?.x ?? 0) + v.translation.width / scale
                 draft.offsetY = (dragStart?.y ?? 0) + v.translation.height / scale
+                // A sized picture that fits on the slide stays on it while it moves.
+                if draft.scaling == .custom {
+                    let b = shownBox(), halfW = (frameSize.width - b.w) / 2, halfH = (frameSize.height - b.h) / 2
+                    if halfW >= 0 { draft.offsetX = min(halfW, max(-halfW, draft.offsetX)) }
+                    if halfH >= 0 { draft.offsetY = min(halfH, max(-halfH, draft.offsetY)) }
+                }
             }.onEnded { _ in dragStart = nil })
             .overlay(alignment: .topLeading) { sizeFrame(scale: scale) }
         }
@@ -98,33 +104,71 @@ struct MediaEditorSheet: View {
         .overlay(RoundedRectangle(cornerRadius: Signal.rSM).stroke(Signal.line))
     }
 
-    /// The picture's outline with a corner to drag, shown for every fit so there is always a box to size it by.
-    /// Dragging the corner switches to Custom from the size shown. Width and height change apart (no ratio
-    /// kept); the picture stays centered on its position, so the corner grows it both ways.
+    /// The picture's outline with eight handles, as on the slide editor's canvas, shown for every fit so there is
+    /// always a box to size it by. A corner keeps the picture's shape and grows from the opposite corner; a side
+    /// handle moves only that side. A picture that fits on the slide stays on it. Dragging a handle switches to
+    /// Custom from the size shown.
     private func sizeFrame(scale: CGFloat) -> some View {
-        let z = max(0.05, draft.zoom)
-        let shown = shownSize()
-        let w = shown.width * z * scale, h = shown.height * z * scale
-        let cx = (frameSize.width / 2 + draft.offsetX) * scale, cy = (frameSize.height / 2 + draft.offsetY) * scale
+        let b = shownBox()
         return ZStack(alignment: .topLeading) {
-            Rectangle().strokeBorder(Signal.accent, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                .frame(width: max(1, w), height: max(1, h))
-                .offset(x: cx - w / 2, y: cy - h / 2)
+            Rectangle().stroke(Signal.accent, lineWidth: 1.5)
+                .frame(width: max(1, b.w * scale), height: max(1, b.h * scale))
+                .offset(x: b.x * scale, y: b.y * scale)
                 .allowsHitTesting(false)
-            Circle().fill(Signal.accent).frame(width: 14, height: 14)
-                .overlay(Circle().stroke(.white, lineWidth: 1.5))
-                .offset(x: cx + w / 2 - 7, y: cy + h / 2 - 7)
-                .highPriorityGesture(DragGesture().onChanged { v in
-                    if sizeStart == nil {
-                        if draft.scaling != .custom { draft.width = shown.width; draft.height = shown.height; draft.scaling = .custom }
-                        sizeStart = CGSize(width: draft.width, height: draft.height)
-                    }
-                    let s0 = sizeStart ?? CGSize(width: draft.width, height: draft.height)
-                    draft.width = max(20, (s0.width + 2 * v.translation.width / (scale * z)).rounded())
-                    draft.height = max(20, (s0.height + 2 * v.translation.height / (scale * z)).rounded())
-                }.onEnded { _ in sizeStart = nil })
-                .help("Drag to set the width and height")
+            ForEach(SlideCanvasEditor.Handle.allCases, id: \.self) { hd in
+                let p = hd.point(in: b)
+                RoundedRectangle(cornerRadius: 2).fill(Color.white)
+                    .overlay(RoundedRectangle(cornerRadius: 2).stroke(Signal.accent, lineWidth: 1.5))
+                    .frame(width: 11, height: 11)
+                    .contentShape(Rectangle().inset(by: -4))
+                    .offset(x: p.x * scale - 5.5, y: p.y * scale - 5.5)
+                    .onHover { inside in (inside ? hd.cursor : NSCursor.arrow).set() }
+                    .highPriorityGesture(DragGesture(minimumDistance: 1).onChanged { v in
+                        if boxStart == nil {
+                            boxStart = b
+                            // From here on the box is the picture's own size: Custom, no zoom, same centre.
+                            draft.scaling = .custom; draft.zoom = 1; draft.width = b.w; draft.height = b.h
+                        }
+                        guard let o = boxStart else { return }
+                        let n = Self.resized(o, hd, dx: v.translation.width / scale, dy: v.translation.height / scale, frame: frameSize)
+                        draft.width = n.w.rounded(); draft.height = n.h.rounded()
+                        draft.offsetX = (n.x + n.w / 2 - frameSize.width / 2).rounded()
+                        draft.offsetY = (n.y + n.h / 2 - frameSize.height / 2).rounded()
+                    }.onEnded { _ in boxStart = nil })
+            }
         }
+    }
+
+    /// Where the picture is drawn, in frame points from the top left.
+    private func shownBox() -> Box {
+        let z = max(0.05, draft.zoom), shown = shownSize()
+        let w = shown.width * z, h = shown.height * z
+        return Box(x: frameSize.width / 2 + draft.offsetX - w / 2, y: frameSize.height / 2 + draft.offsetY - h / 2, w: w, h: h)
+    }
+
+    /// A handle dragged by (dx, dy): corners keep the shape and grow from the opposite corner, sides move one
+    /// edge. When the picture starts inside the frame it can't be pulled past it.
+    nonisolated static func resized(_ o: Box, _ handle: SlideCanvasEditor.Handle, dx: Double, dy: Double, frame: CGSize) -> Box {
+        let corner = (handle.movesLeft || handle.movesRight) && (handle.movesTop || handle.movesBottom)
+        var b = handle.resize(o, dx: dx, dy: dy, keepShape: corner)
+        let inside = o.x >= -0.5 && o.y >= -0.5 && o.x + o.w <= Double(frame.width) + 0.5 && o.y + o.h <= Double(frame.height) + 0.5
+        guard inside else { return b }
+        let fw = Double(frame.width), fh = Double(frame.height)
+        let maxW: Double = handle.movesLeft ? o.x + o.w : handle.movesRight ? fw - o.x : .infinity
+        let maxH: Double = handle.movesTop ? o.y + o.h : handle.movesBottom ? fh - o.y : .infinity
+        if corner {
+            let k = min(1, maxW / b.w, maxH / b.h)
+            if k < 1 {
+                let nw = b.w * k, nh = b.h * k
+                if handle.movesLeft { b.x = o.x + o.w - nw }
+                if handle.movesTop { b.y = o.y + o.h - nh }
+                b.w = nw; b.h = nh
+            }
+        } else {
+            if b.w > maxW { if handle.movesLeft { b.x = o.x + o.w - maxW }; b.w = maxW }
+            if b.h > maxH { if handle.movesTop { b.y = o.y + o.h - maxH }; b.h = maxH }
+        }
+        return b
     }
 
     /// The picture's own shape fitted to the frame, where Custom starts.
@@ -195,7 +239,7 @@ struct MediaEditorSheet: View {
             if draft.scaling == .custom {
                 row("Width", $draft.width, 20...frameSize.width * 2, "%.0f")
                 row("Height", $draft.height, 20...frameSize.height * 2, "%.0f")
-                Text("Drag the round corner on the picture to set its width and height apart.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
+                Text("Drag a corner to size the picture; drag a side to change only its width or height.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
             }
             row("Zoom", $draft.zoom, 0.5...4, "%.2f×")
             row("Left / right", $draft.offsetX, -frameSize.width...frameSize.width, "%.0f")
