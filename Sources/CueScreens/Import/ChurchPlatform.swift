@@ -71,7 +71,7 @@ enum ChurchPlatform {
         var req = URLRequest(url: url)
         req.timeoutInterval = 15
         req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        req.setValue("Churchfront Screens", forHTTPHeaderField: "User-Agent")
+        req.setValue("Innovation Screens", forHTTPHeaderField: "User-Agent")
         let (data, resp) = try await URLSession.shared.data(for: req)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         if code == 401 { throw Problem(message: "The church website didn't accept the key. Check it matches SCREENS_TOKEN on the website.") }

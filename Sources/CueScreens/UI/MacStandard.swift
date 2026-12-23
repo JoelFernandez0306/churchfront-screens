@@ -61,7 +61,7 @@ enum StandardEdit {
 
     static var operatorWindowIsKey: Bool {
         guard let w = NSApp.keyWindow else { return false }
-        return w.title == "Churchfront Screens" || w.identifier?.rawValue.hasPrefix("main") == true
+        return w.title == "Innovation Screens" || w.identifier?.rawValue.hasPrefix("main") == true
     }
 
     /// Undo goes to the text box being typed in when it has something to undo, then to the slide editor when it
@@ -95,7 +95,7 @@ enum StandardEdit {
     static func find() {
         let ui = UIState.shared
         guard ui.shows(UIState.SidebarMode.library.gate) else { NSSound.beep(); return }
-        NSApp.windows.first { $0.title == "Churchfront Screens" }?.makeKeyAndOrderFront(nil)
+        NSApp.windows.first { $0.title == "Innovation Screens" }?.makeKeyAndOrderFront(nil)
         ui.sidebar = .library
         ui.focusSearch += 1
     }

@@ -1,15 +1,19 @@
-# Churchfront Screens
+# Innovation Screens
 
-[![Build](https://github.com/Churchfront/churchfront-screens/actions/workflows/build.yml/badge.svg)](https://github.com/Churchfront/churchfront-screens/actions/workflows/build.yml)
+[![Build](https://github.com/JoelFernandez0306/churchfront-screens/actions/workflows/build.yml/badge.svg)](https://github.com/JoelFernandez0306/churchfront-screens/actions/workflows/build.yml)
 
 A native Mac presentation app for churches: lyrics, scripture, sermon slides, media and announcements across every
 screen in the room, the stage and the stream. It can be set up and run by talking to it through Claude.
 
-Made by [Churchfront](https://churchfront.com).
+Innovation Church's own version of [Churchfront Screens](https://github.com/Churchfront/churchfront-screens), made by
+[Churchfront](https://churchfront.com) and changed for this church under the Apache 2.0 license. It shares its icon
+style with the church's other apps (Innovation Video, Lyrics and Lighting).
 
 ## Download
 
-The signed, notarized app is free with a Churchfront account: [churchfront.com/churchfront-screens](https://churchfront.com/churchfront-screens/).
+The church's build is on this fork's [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest)
+(`Innovation-Screens.zip`); see Church builds below for the first open. A copy installed as Churchfront Screens updates
+itself and takes the new name on its next launch, and its library stays in Documents/Churchfront Screens.
 It runs on Macs with Apple silicon (M1 or later), macOS 14 or later. Building from source is below.
 
 ## What it does
@@ -37,7 +41,7 @@ It runs on Macs with Apple silicon (M1 or later), macOS 14 or later. Building fr
 
 ```sh
 swift build                      # debug build, self-tests included
-Tools/make_app.sh release        # makes "Release/Churchfront Screens.app"
+Tools/make_app.sh release        # makes "Release/Innovation Screens.app"
 ```
 
 Blackmagic DeckLink output needs Blackmagic's Desktop Video SDK headers, which are not included. See
@@ -79,7 +83,7 @@ All of these are off until the operator turns them on in Setup.
 - **MIDI note map:** notes on one channel select playlists and items, fire slides, clear layers and run macros, with
   the velocity as the number. The default numbers follow the layout in ProPresenter's published MIDI settings.
 - **Presentation API:** answers the documented requests of ProPresenter's published network API on a port of its own,
-  so playback and show apps built for that API can drive Churchfront Screens. It has no password, as that API has
+  so playback and show apps built for that API can drive Innovation Screens. It has no password, as that API has
   none: other computers reach it only when Setup > Network allows them.
 - **Follow ProPresenter:** reads ProPresenter's live slide through its published API (read only) and shows the same
   slide here, for a stream or stage output beside ProPresenter.
@@ -115,10 +119,10 @@ All of these are off until the operator turns them on in Setup.
   how they look. It reads the phone directly and only touches the screens picked, so OBS and the live stream stay with
   the video director. Needs the NDI runtime (see Requirements). Add more camera cues from the same menu.
 - **Church builds:** the church's copy of this fork is a free download from the fork's
-  [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),
+  [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Innovation-Screens.zip`),
   built by CI from main. It is not notarized, so the first open needs System Settings, Privacy and Security, Open
   Anyway. Later builds install from the app menu's Check for Updates (or Settings, General, Updates), or by
-  themselves between 2 and 4 AM when nothing is on the screens. Updates keep the library (Documents/Churchfront Screens) and all
+  themselves between 2 and 4 AM when nothing is on the screens. Updates keep the library (Documents/Innovation Screens, or Documents/Churchfront Screens on a Mac that already had it) and all
   settings; if macOS asks whether a new build may use the Documents folder, allow it, or the app warns that its
   looks and themes did not load.
 - **Network control:** RossTalk, TCP, UDP, OSC and HTTP commands, and a web remote for phones.
@@ -144,5 +148,5 @@ described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CH
 ## License
 
 Apache 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). ProPresenter is a registered trademark of Renewed Vision,
-LLC; Churchfront Screens is an independent project and is not affiliated with Renewed Vision. Other product names
+LLC; Innovation Screens is not affiliated with Churchfront or Renewed Vision. Other product names
 are trademarks of their owners and are used only to describe compatibility.
