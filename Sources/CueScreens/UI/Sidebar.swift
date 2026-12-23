@@ -329,6 +329,13 @@ struct Sidebar: View {
 
     @ViewBuilder private func libraryMenu(_ p: Presentation) -> some View {
         Button("Rename") { if ui.allows(.editLibrary) { renamingPresentation = p.id } }
+        if p.kind == .song {
+            Button("Edit chords") {
+                guard ui.allows(.editSlides) else { return }
+                select(p.id, playlist: nil, item: nil)
+                ui.openChords(p.id)
+            }
+        }
         Menu("Add to playlist") {
             ForEach(store.show.playlists) { pl in
                 Button(pl.name) {
@@ -578,7 +585,16 @@ struct Sidebar: View {
                                     }
                                     Divider()
                                 }
-                                if case .presentation(let pid) = item.kind, let p = store.presentation(pid) { typeMenu(p) }
+                                if case .presentation(let pid) = item.kind, let p = store.presentation(pid) {
+                                    if p.kind == .song {
+                                        Button("Edit chords") {
+                                            guard ui.allows(.editSlides) else { return }
+                                            select(pid, playlist: pl.id, item: i)
+                                            ui.openChords(pid)
+                                        }
+                                    }
+                                    typeMenu(p)
+                                }
                                 if case .placeholder(let name) = item.kind {
                                     // New slides take the placeholder's place, named after it, and open to type into.
                                     Menu("Add slides") {

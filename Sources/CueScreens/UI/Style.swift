@@ -168,7 +168,27 @@ final class UIState {
     }
     var playlistID: UUID? { didSet { Live.shared.focusPlaylistID = playlistID } }
     var itemIndex: Int? { didSet { Live.shared.focusItemIndex = itemIndex } }
-    var editing = false
+    var editing = false { didSet { if !editing { editingChords = false } } }
+    /// The full chord editor is open on the presentation. `editing` is on with it, so everything that leaves
+    /// a presentation alone while it is edited (keys, followers, the remote) does here too.
+    private(set) var editingChords = false
+    /// It was opened from the slide editor: Done goes back there.
+    private var chordsFromEditor = false
+
+    /// Opens the full chord editor on a song, at a slide when one is given.
+    func openChords(_ presentation: UUID, slide: UUID? = nil, item: Int? = nil) {
+        guard allows(.editSlides) else { return }
+        chordsFromEditor = editing && presentationID == presentation
+        presentationID = presentation
+        if let item { itemIndex = item }
+        if let slide { selectedSlideID = slide; EditorMemory.slide[presentation] = slide }
+        editing = true
+        editingChords = true
+    }
+
+    func closeChords() {
+        if chordsFromEditor { editingChords = false } else { editing = false }
+    }
     /// Customizing Show mode: every part shows with a badge to change it.
     var customizingShow = false { didSet { if !customizingShow { fitToShowMode() } } }
     /// Edit mode when Customize Show Mode began: Done goes back to it.

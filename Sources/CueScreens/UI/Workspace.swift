@@ -23,6 +23,9 @@ struct MainView: View {
                 EngineerWorkspace()
             } else if ui.mode == .broadcast {
                 BroadcastWorkspace()
+            } else if ui.editingChords, !ui.customizingShow, let id = ui.presentationID, store.presentation(id) != nil {
+                // The full chord editor: the song's slides where the service list was, its chords in the middle.
+                ChordScreen(presentationID: id).id(id)
             } else if ui.mode == .program && !ui.sidebar.showsSlides {
                 // Programmer's Looks and Canvases pages, beside the same sidebar.
                 HSplitView {

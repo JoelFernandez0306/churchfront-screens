@@ -15,6 +15,11 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   use the Documents folder), the app says so instead of quietly starting on the starting looks and themes.
 
 ### Added
+- A full-size chord editor. Right-click a song (its slides, or its name in Service or the Library) and choose Edit
+  chords: the song's slides move to the left and the whole song opens as one chord sheet in the middle. Click the
+  words to add a chord, drag chords to move them, pick a chord once and place it many times, copy a verse's chords
+  to the other verses, change key, and fix chords whose slide has new words. Done goes back. The small chord section in
+  the slide editor stays, with an Open full editor button.
 - Camera cues, starting with the Baptism Cue: a button under Churchfront Cues puts a phone's NDI camera (or any
   camera) on chosen screens, and pressing it again gives them back. The screens change only once a picture is
   arriving, the live words can show in a bar of their own over it, and slides, tracks and macros carry on underneath.
