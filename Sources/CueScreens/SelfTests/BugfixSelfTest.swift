@@ -1483,9 +1483,8 @@ enum BugfixSelfTest {
         let macro = Macro(name: "Title Bar Test")
         store.editShow { $0.macros.append(macro) }
         let defaults = UserDefaults.standard
-        let was = (defaults.string(forKey: "settingsPage"), defaults.string(forKey: "macroToEdit"))
-        defaults.set(SettingsView.Page.macros.rawValue, forKey: "settingsPage")
-        defaults.set(macro.id.uuidString, forKey: "macroToEdit")
+        let was = (defaults.string(forKey: "settingsPage"), UIState.shared.macroToEdit)
+        EditMacroMenu.pick(macro.id)    // what right-clicking the macro in Show mode does
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 680),
                          styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false
@@ -1505,7 +1504,7 @@ enum BugfixSelfTest {
             try? rep.representation(using: .png, properties: [:])?.write(to: pictures.appendingPathComponent("macro_editor.png"))
         }
         w.close()
-        defaults.set(was.0, forKey: "settingsPage"); defaults.set(was.1, forKey: "macroToEdit")
+        defaults.set(was.0, forKey: "settingsPage"); UIState.shared.macroToEdit = was.1
         store.editShow { $0.macros.removeAll { $0.id == macro.id } }
     }
 

@@ -569,6 +569,7 @@ struct MacroRow: View {
         .onHover { hovering = $0 }
         .hoverSteps(macro.name, by: macro.stepsBy) { macro.actions }   // a picture of what it does, after a short hover
         .slideCommand(SlideCommand(title: macro.name, actions: [.macro(macro.id)]))
+        .editMacroMenu(macro.id)
     }
 }
 
@@ -600,7 +601,30 @@ struct MacroButton: View {
         .onHover { hovering = $0 }
         .hoverSteps(macro.name, by: macro.stepsBy) { macro.actions }   // a picture of what it does, after a short hover
         .slideCommand(SlideCommand(title: macro.name, actions: [.macro(macro.id)]))
+        .editMacroMenu(macro.id)
     }
+}
+
+/// Right-click a macro in Show mode to change it: opens the macro editor in Settings on that macro.
+struct EditMacroMenu: ViewModifier {
+    var macroID: UUID
+    @Environment(\.openSettings) private var openSettings
+
+    /// Points Settings at the macro editor, with this macro picked.
+    @MainActor static func pick(_ id: UUID) {
+        UIState.shared.macroToEdit = id
+        UserDefaults.standard.set(SettingsView.Page.macros.rawValue, forKey: "settingsPage")
+    }
+
+    func body(content: Content) -> some View {
+        content.contextMenu {
+            Button("Edit macro…") { Self.pick(macroID); openSettings() }
+        }
+    }
+}
+
+extension View {
+    func editMacroMenu(_ id: UUID) -> some View { modifier(EditMacroMenu(macroID: id)) }
 }
 
 /// One macro as a tile: its color, its name, and in words what it does.

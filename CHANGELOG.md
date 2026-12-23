@@ -12,6 +12,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- The macro editor in Settings no longer starts under the window's title bar, which cut off the search field, the
+  macro's name, color and Run it now, and the top of the list of steps to add.
 - A lower third with no accent or no word build, and a picture box with no border, stay that way after a relaunch;
   they came back with the default ones.
 - A look's stream settings (the scripture lower third and the sermon picture box) are kept when the library is
@@ -21,6 +23,7 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   use the Documents folder), the app says so instead of quietly starting on the starting looks and themes.
 
 ### Added
+- Right-click a macro in Show mode and choose Edit macro to open it in the macro editor.
 - Import everything from ProPresenter (Import sheet, Switching from ProPresenter): all libraries, playlists and media
   in one step, with progress and a list of what to check. Songs with one name in two libraries both come in, the
   second named for its library, and playlists point at the right one. Playlists that share a name both come in.
