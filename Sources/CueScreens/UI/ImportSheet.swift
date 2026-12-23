@@ -133,13 +133,16 @@ struct ImportSheet: View {
                 .help("Reads the ProPresenter open on this Mac through its network API. Nothing in ProPresenter changes.")
             }
             .disabled(working)
+            ProPresenterLibrarySection()
             ChurchPlanImport()
             PraiseChartsSearch()
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(targeted ? Brand.refresh : Brand.line, style: StrokeStyle(lineWidth: 2, dash: [6]))
-                .overlay(Text(working ? "Importing" : "Or drop files and folders here").font(Brand.font(13)).foregroundStyle(Brand.dim))
-                .frame(height: 110)
-                .dropDestination(for: URL.self) { urls, _ in go(urls); return true } isTargeted: { targeted = $0 }
+            if ProPresenterLibrary.shared.report == nil {      // its report takes the room
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(targeted ? Brand.refresh : Brand.line, style: StrokeStyle(lineWidth: 2, dash: [6]))
+                    .overlay(Text(working ? "Importing" : "Or drop files and folders here").font(Brand.font(13)).foregroundStyle(Brand.dim))
+                    .frame(height: 110)
+                    .dropDestination(for: URL.self) { urls, _ in go(urls); return true } isTargeted: { targeted = $0 }
+            }
             if let r = result {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Importer.summary(r))

@@ -39,24 +39,32 @@ enum ImportError: LocalizedError {
 /// Proto3 leaves zero values out, so a missing number reads as 0 and a
 /// missing flag as false.
 enum ProPresenterImport {
-    static func presentation(from url: URL) throws -> Presentation {
+    static func presentation(from url: URL, workspace: URL? = nil, missing: MissingMedia? = nil) throws -> Presentation {
         let data: Data
         do { data = try Data(contentsOf: url) } catch { throw ImportError.unreadable(url.lastPathComponent) }
-        return try presentation(from: data, url: url)
+        return try presentation(from: data, url: url, workspace: workspace, missing: missing)
     }
 
-    /// Every `.pro` file under a folder, in path order, each with its own result.
+    /// Every presentation under a folder, in path order, each with its own result.
     static func library(at folder: URL) -> [(URL, Result<Presentation, Error>)] {
+        files(under: folder).map { u in (u, Result { try TextImport.any(url: u) }) }
+    }
+
+    /// Every `.pro` and `.pro6` file under a folder, in path order. A `.pro6` whose converted `.pro` sits
+    /// beside it is left out: they are the same song.
+    static func files(under folder: URL) -> [URL] {
         let fm = FileManager.default
         guard let e = fm.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey],
                                     options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
         var urls: [URL] = []
-        for case let u as URL in e where u.pathExtension.lowercased() == "pro" { urls.append(u) }
+        for case let u as URL in e where ["pro", "pro6"].contains(u.pathExtension.lowercased()) { urls.append(u) }
+        let converted = Set(urls.filter { $0.pathExtension.lowercased() == "pro" }.map { $0.deletingPathExtension().path })
+        urls.removeAll { $0.pathExtension.lowercased() == "pro6" && converted.contains($0.deletingPathExtension().path) }
         urls.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-        return urls.map { u in (u, Result { try presentation(from: u) }) }
+        return urls
     }
 
-    static func presentation(from data: Data, url: URL? = nil) throws -> Presentation {
+    static func presentation(from data: Data, url: URL? = nil, workspace: URL? = nil, missing: MissingMedia? = nil) throws -> Presentation {
         let fileName = cleanTitle(url?.deletingPathExtension().lastPathComponent ?? "Untitled")
         if data.starts(with: Array("<?xml".utf8)) || data.starts(with: Array("<RVPresentationDocument".utf8)) {
             throw ImportError.unsupported("A ProPresenter 6 file (\(url?.lastPathComponent ?? "XML"))")
@@ -84,7 +92,7 @@ enum ProPresenterImport {
         }
 
         // Cues, by uuid
-        let media = MediaResolver(presentationURL: url)
+        let media = MediaResolver(presentationURL: url, workspace: workspace, missing: missing)
         var cues: [(key: String, slide: Slide)] = []
         for (i, c) in m.messages(13).enumerated() {
             let key = c.message(1)?.string(1) ?? "cue-\(i)"
@@ -322,11 +330,13 @@ struct IDMap {
 /// tried against every folder ProPresenter measures from.
 struct MediaResolver {
     let roots: [URL]
+    let missing: MissingMedia?
 
-    init(presentationURL: URL?) {
+    init(presentationURL: URL?, workspace: URL? = nil, missing: MissingMedia? = nil) {
+        self.missing = missing
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
-        var r: [URL] = []
+        var r: [URL] = workspace.map { [$0] } ?? []
         // The folder that holds this library's "Libraries" folder (a synced or copied workspace).
         if let u = presentationURL {
             var dir = u.deletingLastPathComponent()
@@ -367,6 +377,12 @@ struct MediaResolver {
                 return ref
             }
         }
+        if let wanted = candidates.first(where: { !$0.isEmpty }) { missing?.paths.append(wanted) }
         return nil
     }
+}
+
+/// The media files a presentation asks for that aren't on this Mac, noted as it is read.
+final class MissingMedia {
+    var paths: [String] = []
 }
