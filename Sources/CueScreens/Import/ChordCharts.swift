@@ -1,9 +1,22 @@
-import Foundation
+import AppKit
+import UniformTypeIdentifiers
 
 /// Adding a chord chart to a song in the library.
 @MainActor
 enum ChordCharts {
     struct Outcome { var message: String }
+
+    /// Asks for a chart file, starting where the last one came from.
+    static func pick() -> URL? {
+        let panel = NSOpenPanel()
+        panel.message = "Choose a chord chart: a ChordPro .txt or .cho, or a ProPresenter song that has chords"
+        panel.allowedContentTypes = [.plainText, .text, .data]
+        panel.allowsOtherFileTypes = true
+        if let d = defaultFolder { panel.directoryURL = d }
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        UserDefaults.standard.set(url.deletingLastPathComponent().path, forKey: "chordChartsFolder")
+        return url
+    }
 
     static func attach(_ url: URL, to p: Presentation) throws -> Outcome {
         let chart = try ChordChart.read(url)

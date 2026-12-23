@@ -30,6 +30,7 @@ struct EditorView: View {
     /// The full editor (arrangement builder, object inspector, slide settings) instead of the simple one.
     @AppStorage("editorFull") private var full = false
     @State private var notesOpen = false
+    @State private var hooksID = UUID()
 
     /// Which media the editor sheet is changing.
     enum MediaTarget: Identifiable, Hashable {
@@ -82,11 +83,12 @@ struct EditorView: View {
         // Edit > Undo, Redo and Select All reach the editor while it is open.
         .onAppear {
             let hooks = EditorHooks.shared
+            hooks.take(hooksID)
             hooks.undo = undo
             hooks.redo = redo
             hooks.selectAll = { selection = Set(slideBinding?.wrappedValue.elements.map(\.id) ?? []) }
         }
-        .onDisappear { EditorHooks.shared.clear() }
+        .onDisappear { EditorHooks.shared.clear(hooksID) }
     }
 
     // MARK: Undo
@@ -595,7 +597,7 @@ struct EditorView: View {
                         noteBox("Notes · stage display", text: s.notes, mono: false)
                         noteBox("Chords" + (p.wrappedValue.key.map { " · key \($0)" } ?? ""),
                                 text: Binding(get: { s.wrappedValue.chords ?? "" },
-                                              set: { s.wrappedValue.chords = $0.isEmpty ? nil : $0 }), mono: true)
+                                              set: { s.wrappedValue.chords = $0.isEmpty ? nil : $0 }), mono: true, openChords: openChords)
                     }
                     .padding(pad)
                     .frame(maxHeight: .infinity)
@@ -614,9 +616,15 @@ struct EditorView: View {
         .buttonStyle(.plain).foregroundStyle(Signal.inkMuted).help(help)
     }
 
-    private func noteBox(_ title: String, text: Binding<String>, mono: Bool) -> some View {
+    private func openChords() { ui.openChords(presentationID, slide: slideID) }
+
+    private func noteBox(_ title: String, text: Binding<String>, mono: Bool, openChords: (() -> Void)? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Caps(title)
+            HStack {
+                Caps(title).lineLimit(1)
+                Spacer(minLength: 4)
+                if let openChords { OpenChordEditorButton(action: openChords) }
+            }
             TextEditor(text: text)
                 .font(mono ? .system(size: 12, design: .monospaced) : Signal.sans(12))
                 .scrollContentBackground(.hidden)
@@ -725,7 +733,7 @@ struct EditorView: View {
                     }
                     .formStyle(.grouped).scrollDisabled(true).frame(maxWidth: 720)
                     if p.wrappedValue.kind == .song || s.wrappedValue.chords != nil {
-                        ChordEditor(slide: s, presentation: p.wrappedValue)
+                        ChordEditor(slide: s, presentation: p.wrappedValue, openFull: openChords)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("WHEN THIS SLIDE GOES LIVE").font(Brand.font(11, .bold)).tracking(1).foregroundStyle(Brand.dim)
