@@ -300,6 +300,17 @@ final class Store {
         Store.changed?(.presentation(p.id))
     }
 
+    /// Adds many new presentations at once (a whole library coming in): sorted and saved once, not once each.
+    /// Not an undo step; the importer makes a backup first.
+    func add(_ new: [Presentation]) {
+        guard !new.isEmpty else { return }
+        presentations += new
+        presentations.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        for p in new { dirty.insert(p.id) }
+        scheduleSave()
+        for p in new { Store.changed?(.presentation(p.id)) }
+    }
+
     /// The screens engine never saves: the app owns the library. It takes the
     /// app's edits as they happen, without marking anything to save.
     nonisolated(unsafe) static var readOnly = false

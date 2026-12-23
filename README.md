@@ -70,6 +70,12 @@ All of these are off until the operator turns them on in Setup.
 
 - **Bringing songs over:** imports a church's own files: ProPresenter 7 and 6 presentations and libraries, Keynote,
   plain text, SongSelect lyrics, ChordPro and OpenLyrics. Planning Center Services plans can be imported too.
+- **Switching from ProPresenter:** the Import sheet's "Import everything" brings a whole ProPresenter 7 library over in
+  one step: every presentation in every library (lyrics, slides, notes, chords, arrangements, CCLI), every playlist,
+  and the pictures, videos and sounds, copied into this library. Timers, messages and each playlist's arrangements
+  come too when ProPresenter is open on this Mac with Network on. "Choose a folder" does the same from a copied
+  ProPresenter folder, such as one on a USB drive. ProPresenter's files are only read, a backup of this library is made
+  first, and running it again adds only what is new. Themes, looks, stage layouts, macros and props are not brought over.
 - **MIDI note map:** notes on one channel select playlists and items, fire slides, clear layers and run macros, with
   the velocity as the number. The default numbers follow the layout in ProPresenter's published MIDI settings.
 - **Presentation API:** answers the documented requests of ProPresenter's published network API on a port of its own,

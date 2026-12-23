@@ -414,10 +414,18 @@ enum AssistantTools {
                 guard FileManager.default.fileExists(atPath: path.path) else { throw ToolError(message: "Nothing at \(path.path).") }
                 // A whole workspace: its libraries, then its playlists.
                 let workspace = ProPresenterPlaylists.isWorkspace(path)
-                let r = await Importer.run([workspace ? path.appendingPathComponent("Libraries") : path])
-                let playlists = workspace ? await ProPresenterPlaylists.importPlaylists(workspace: path) : []
+                var r = Importer.Result()
+                var playlists: [String] = []
+                if workspace {
+                    let songs = await ProPresenterLibrary.importSongs(from: .init(workspace: path, libraries: path.appendingPathComponent("Libraries")))
+                    r.added = songs.added; r.skipped = songs.skipped; r.failed = songs.failed; r.notes = songs.notes
+                    playlists = await ProPresenterPlaylists.importPlaylists(workspace: path, known: songs.known).lines
+                } else {
+                    r = await Importer.run([path])
+                }
                 var out: [String: Any] = ["added": r.added, "skipped_already_in_library": r.skipped, "failed": r.failed]
                 if workspace { out["workspace"] = path.lastPathComponent; out["playlists"] = playlists }
+                if !r.notes.isEmpty { out["check"] = r.notes }
                 return Outcome(text: json(out),
                                summary: "Imported \(r.added.count), skipped \(r.skipped.count)" + (r.failed.isEmpty ? "" : ", \(r.failed.count) failed")
                                    + (playlists.isEmpty ? "" : "; \(playlists.count) playlist\(playlists.count == 1 ? "" : "s")"))

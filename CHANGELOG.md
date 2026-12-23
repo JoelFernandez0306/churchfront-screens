@@ -15,6 +15,12 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   use the Documents folder), the app says so instead of quietly starting on the starting looks and themes.
 
 ### Added
+- Import everything from ProPresenter (Import sheet, Switching from ProPresenter): all libraries, playlists and media
+  in one step, with progress and a list of what to check. Songs with one name in two libraries both come in, the
+  second named for its library, and playlists point at the right one. Playlists that share a name both come in.
+  Media is copied without holding up the app and never fills the disk. Timers, messages and playlist arrangements come
+  from ProPresenter's published network API when it is open. A folder copied from another computer works too.
+- Importing a folder also reads ProPresenter 6 files in it.
 - A full-size chord editor. Right-click a song (its slides, or its name in Service or the Library) and choose Edit
   chords: the song's slides move to the left and the whole song opens as one chord sheet in the middle. Click the
   words to add a chord, drag chords to move them, pick a chord once and place it many times, copy a verse's chords
