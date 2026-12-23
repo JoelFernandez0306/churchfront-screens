@@ -12,6 +12,7 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- Words with chords above them follow the stage item's text position; they always sat at the top left.
 - A lower third with no accent or no word build, and a picture box with no border, stay that way after a relaunch;
   they came back with the default ones.
 - A look's stream settings (the scripture lower third and the sermon picture box) are kept when the library is
@@ -29,6 +30,9 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   in every look. It can be locked or hidden in Customize Show mode.
 - ProPresenter's props come over as overlays, in Import everything or from the Overlays section, through its published
   network API. A prop named like a file in the media bin uses that file; any other comes over as a still picture.
+- Stage layouts: choose where an item's words sit inside its box (top, middle or bottom, and left, center or right),
+  and its font, weight and capitals, beside the canvas or by right-clicking the item. The right-click menu also has
+  size, color, duplicate, front, back and delete.
 - Import everything from ProPresenter (Import sheet, Switching from ProPresenter): all libraries, playlists and media
   in one step, with progress and a list of what to check. Songs with one name in two libraries both come in, the
   second named for its library, and playlists point at the right one. Playlists that share a name both come in.
