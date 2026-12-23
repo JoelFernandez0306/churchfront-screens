@@ -781,6 +781,20 @@ struct StageItem: Codable, Hashable, Identifiable {
     }
 }
 
+extension StageItem {
+    static let usualFont = "Figtree"
+    static let usualWeight = 700
+
+    /// Clocks, timers and messages sit centred; everything else reads from the top left (unless the item says).
+    private var centredKind: Bool { [.clock, .timer, .stageMessage, .videoCountdown, .screen].contains(kind) }
+
+    // What the item draws with: its own setting, or its kind's usual one.
+    var shownHAlign: HAlign { hAlign ?? (centredKind ? .center : .leading) }
+    var shownVAlign: VAlign { vAlign ?? (centredKind ? .middle : .top) }
+    var shownFont: String { font ?? Self.usualFont }
+    var shownWeight: Int { weight ?? Self.usualWeight }
+}
+
 struct StageLayout: Codable, Hashable, Identifiable {
     var id = UUID()
     var name: String

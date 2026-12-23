@@ -23,7 +23,8 @@ It runs on Macs with Apple silicon (M1 or later), macOS 14 or later. Building fr
 - **Screens and looks:** any number of screens, each showing its own layers (media, slide, announcements, overlays,
   messages). A look decides what each screen shows, so the stream can get lower thirds while the room gets full
   screen lyrics. Canvases spread one picture across several LED walls.
-- **Stage displays:** current and next slide, notes, clock and timers for the band and the pastor.
+- **Stage displays:** current and next slide, notes, clock and timers for the band and the pastor. Each
+  item can be dragged and sized, with its own font, and its words placed anywhere inside its box (right-click it).
 - **Outputs:** displays, Blackmagic DeckLink and UltraStudio devices (fill and key included), and NDI.
 - **Show, Edit, Stream and Setup modes:** a simple panel of macros for volunteers on Sunday, a full editor during the
   week, a stream encoder, and one patch bay for video, audio, MIDI and network.
