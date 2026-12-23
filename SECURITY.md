@@ -1,6 +1,6 @@
 # Security
 
-Churchfront Screens can be controlled over the network and by the Claude connector, so we take reports seriously.
+Innovation Screens can be controlled over the network and by the Claude connector, so we take reports seriously.
 
 ## Reporting a vulnerability
 

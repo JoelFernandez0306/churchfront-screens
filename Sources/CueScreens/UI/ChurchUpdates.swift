@@ -95,7 +95,7 @@ final class ChurchUpdates {
             let alert = NSAlert()
             if updateAvailable, let r = latest {
                 alert.messageText = "Build \(r.build) is ready"
-                alert.informativeText = "Installing quits Churchfront Screens and opens it again in a few seconds. Do it between services. If you wait, it installs by itself between 2 and 4 AM when nothing is on the screens."
+                alert.informativeText = "Installing quits Innovation Screens and opens it again in a few seconds. Do it between services. If you wait, it installs by itself between 2 and 4 AM when nothing is on the screens."
                 alert.addButton(withTitle: "Install now")
                 alert.addButton(withTitle: "Later")
                 if alert.runModal() == .alertFirstButtonReturn {
@@ -103,7 +103,7 @@ final class ChurchUpdates {
                     if !status.isEmpty, NSApp.isRunning { let a = NSAlert(); a.messageText = status; a.runModal() }
                 }
             } else {
-                alert.messageText = latest == nil ? "Could not check for updates" : "Churchfront Screens is up to date"
+                alert.messageText = latest == nil ? "Could not check for updates" : "Innovation Screens is up to date"
                 alert.informativeText = latest == nil ? "The update page could not be reached. Check the internet connection and try again." : "This is the latest build (\(Self.currentBuild.isEmpty ? "development" : Self.currentBuild))."
                 alert.runModal()
             }

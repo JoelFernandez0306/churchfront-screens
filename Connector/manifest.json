@@ -1,10 +1,10 @@
 {
   "manifest_version": "0.3",
   "name": "churchfront-screens",
-  "display_name": "Churchfront Screens",
+  "display_name": "Innovation Screens",
   "version": "0.2.0",
-  "description": "Build Sunday and run the screens in Churchfront Screens by talking to Claude: songs, sermon slides, the service order, looks and live control.",
-  "long_description": "Churchfront Screens must be installed on this Mac. Claude reaches it through a private connection on this computer only; the connector itself sends nothing to other computers. Deleting, starting a stream, and anything that would make a macro or slide send to another device or web address ask for confirmation in Churchfront Screens first. Churchfront Screens is an independent Churchfront project, not affiliated with or endorsed by Renewed Vision; ProPresenter is a trademark of Renewed Vision, LLC.",
+  "description": "Build Sunday and run the screens in Innovation Screens by talking to Claude: songs, sermon slides, the service order, looks and live control.",
+  "long_description": "Innovation Screens must be installed on this Mac. Claude reaches it through a private connection on this computer only; the connector itself sends nothing to other computers. Deleting, starting a stream, and anything that would make a macro or slide send to another device or web address ask for confirmation in Innovation Screens first. Innovation Screens is Innovation Church's version of Churchfront Screens, not affiliated with or endorsed by Churchfront or Renewed Vision; ProPresenter is a trademark of Renewed Vision, LLC.",
   "author": {
     "name": "Churchfront",
     "url": "https://churchfront.com"
@@ -22,7 +22,7 @@
   "tools": [
     {
       "name": "get_show",
-      "description": "Everything set up in Churchfront Screens and what is live"
+      "description": "Everything set up in Innovation Screens and what is live"
     },
     {
       "name": "get_presentation",

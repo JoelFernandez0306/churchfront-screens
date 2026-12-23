@@ -761,7 +761,20 @@ enum BugfixSelfTest {
         check("sec.guessResetOnSuccess", !PasswordGuard.isLockedOut("192.168.1.32"))
         PasswordGuard.reset()
         check("sec.remoteNoLocalStorage", !RemotePage.html.contains("localStorage.setItem"))
-        check("names.ndiPrefix", NDIOutputs.prefix == "Churchfront Screens ")
+        check("names.ndiPrefix", NDIOutputs.prefix == "Innovation Screens ")
+        // The rename from Churchfront Screens: an older library folder stays in use, and only an old-named app moves.
+        let names = FileManager.default.temporaryDirectory.appendingPathComponent("names-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: names, withIntermediateDirectories: true)
+        check("names.newLibraryFolder", LibraryLocation.appFolder(in: names).lastPathComponent == "Innovation Screens")
+        try? FileManager.default.createDirectory(at: names.appendingPathComponent("Churchfront Screens"), withIntermediateDirectories: true)
+        check("names.keepsLibraryFolder", LibraryLocation.appFolder(in: names).lastPathComponent == "Churchfront Screens")
+        let oldApp = names.appendingPathComponent(NewName.oldFile), newApp = names.appendingPathComponent(NewName.newFile)
+        check("names.renamesOldApp", NewName.target(for: oldApp, arguments: [])?.lastPathComponent == NewName.newFile)
+        check("names.leavesNewApp", NewName.target(for: newApp, arguments: []) == nil)
+        check("names.noRetry", NewName.target(for: oldApp, arguments: [NewName.keepFlag]) == nil)
+        try? FileManager.default.createDirectory(at: newApp, withIntermediateDirectories: true)
+        check("names.neverOverwrites", NewName.target(for: oldApp, arguments: []) == nil)
+        try? FileManager.default.removeItem(at: names)
         await releaseReviewGuards(check)
         store.editShow { $0.control = keep }
         NetAccess.update(store.show.control)
@@ -1095,9 +1108,9 @@ enum BugfixSelfTest {
         let installer = ChurchUpdates.installScript
         check("updates.reopens", installer.contains("kill -0 \"$app\"") && installer.contains("--screens-(engine|guard)")
               && installer.contains("/usr/bin/open \"$old\"") && !installer.contains("while pgrep -f \"$old/Contents/MacOS/\" >/dev/null; do sleep 0.5; done"))
-        let json = #"{"tag_name":"build-20261220.090000","html_url":"https://github.com/example/screens/releases/tag/build-20261220.090000","assets":[{"name":"notes.txt","browser_download_url":"https://example.com/notes.txt"},{"name":"Churchfront-Screens.zip","browser_download_url":"https://example.com/Churchfront-Screens.zip"}]}"#
+        let json = #"{"tag_name":"build-20261220.090000","html_url":"https://github.com/example/screens/releases/tag/build-20261220.090000","assets":[{"name":"notes.txt","browser_download_url":"https://example.com/notes.txt"},{"name":"Innovation-Screens.zip","browser_download_url":"https://example.com/Innovation-Screens.zip"}]}"#
         let r = ChurchUpdates.release(from: Data(json.utf8))
-        check("updates.release", r?.build == "20261220.090000" && r?.zip.lastPathComponent == "Churchfront-Screens.zip")
+        check("updates.release", r?.build == "20261220.090000" && r?.zip.lastPathComponent == "Innovation-Screens.zip")
         let other = #"{"tag_name":"v0.2.0","html_url":"https://example.com/r","assets":[{"name":"a.zip","browser_download_url":"https://example.com/a.zip"}]}"#
         check("updates.otherTagsIgnored", ChurchUpdates.release(from: Data(other.utf8)) == nil)
         let plain = #"{"tag_name":"build-20261220.090000","html_url":"https://example.com/r","assets":[{"name":"a.zip","browser_download_url":"http://example.com/a.zip"}]}"#

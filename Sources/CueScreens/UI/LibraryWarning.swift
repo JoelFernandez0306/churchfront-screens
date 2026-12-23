@@ -9,10 +9,10 @@ enum LibraryWarning {
     /// The message for this launch, or nil when the settings loaded.
     static func message(locked: Bool, movedAside: URL?, folder: URL) -> String? {
         if locked {
-            return "Churchfront Screens could not open its settings file in \(folder.path). It is running on the starting looks and themes, and changes made now will not be kept.\n\nIf macOS asked whether the app may use your Documents folder, allow it in System Settings, Privacy and Security, Files and Folders, then quit and open the app again."
+            return "Innovation Screens could not open its settings file in \(folder.path). It is running on the starting looks and themes, and changes made now will not be kept.\n\nIf macOS asked whether the app may use your Documents folder, allow it in System Settings, Privacy and Security, Files and Folders, then quit and open the app again."
         }
         if let movedAside {
-            return "Churchfront Screens could not read its settings file, so it started with the starting looks and themes. The old file is kept as \(movedAside.lastPathComponent) in \(folder.path). Settings, Library and Backups can restore last night's backup."
+            return "Innovation Screens could not read its settings file, so it started with the starting looks and themes. The old file is kept as \(movedAside.lastPathComponent) in \(folder.path). Settings, Library and Backups can restore last night's backup."
         }
         return nil
     }

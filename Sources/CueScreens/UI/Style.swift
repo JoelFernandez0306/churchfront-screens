@@ -636,44 +636,6 @@ struct CueScreensMark: Shape {
     }
 }
 
-/// The S in two tones: Refresh above, the CueStack mark's middle blue below.
-/// The toolbar mark: CueScreens's, a screen showing a stack of cues on its stand (the Cue family artwork).
-/// Drawn from the app icon's shapes (Tools/make_icons.swift), in the artwork's units, fitted to the frame.
-struct CueScreensLogo: View {
-    static let light = Signal.hex("#DAEDFA"), mid = Signal.hex("#5CA2D9"), dark = Signal.hex("#2F5F87")
-    var body: some View {
-        Canvas { ctx, size in
-            // The artwork spans x 108...557, y 112...520.
-            let s = min(size.width / 449, size.height / 408)
-            let ox = (size.width - 449 * s) / 2, oy = (size.height - 408 * s) / 2
-            func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: ox + (x - 108) * s, y: oy + (y - 112) * s) }
-            func bar(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ c: Color) {
-                let h = y1 - y0, r = h / 2
-                var p = Path()
-                p.move(to: P(x0 + r, y0)); p.addLine(to: P(x1, y0)); p.addLine(to: P(x1 - h * 0.2, y1)); p.addLine(to: P(x0 + r, y1))
-                p.addArc(center: P(x0 + r, y0 + r), radius: r * s, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: false)
-                ctx.fill(p, with: .color(c))
-            }
-            func frame(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ r: CGFloat) -> Path {
-                var p = Path()
-                p.move(to: P(x0 + r, y0)); p.addLine(to: P(x1, y0)); p.addLine(to: P(x1 - (y1 - y0) * 0.124, y1)); p.addLine(to: P(x0 + r, y1))
-                p.addArc(center: P(x0 + r, y1 - r), radius: r * s, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
-                p.addLine(to: P(x0, y0 + r))
-                p.addArc(center: P(x0 + r, y0 + r), radius: r * s, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
-                return p
-            }
-            var neck = Path()
-            neck.move(to: P(292, 405)); neck.addLine(to: P(360, 405)); neck.addLine(to: P(352, 458)); neck.addLine(to: P(284, 458))
-            ctx.fill(neck, with: .color(Self.dark))
-            bar(177, 452, 465, 520, Self.dark)
-            ctx.fill(frame(108, 112, 557, 413, 46), with: .color(Self.light))
-            ctx.fill(frame(130, 133, 531, 391, 28), with: .color(Signal.chrome))
-            bar(177, 184, 465, 247, Self.mid)
-            bar(165, 274, 385, 338, Self.dark)
-        }
-    }
-}
-
 /// Tabs as an icon over a short name, sharing the width evenly, for a narrow
 /// panel with many tools. Names give way to icons alone before they would be
 /// cut short; the help text names each tab either way.

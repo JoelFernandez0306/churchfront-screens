@@ -1,9 +1,15 @@
 # Changelog
 
-All notable changes to Churchfront Screens are recorded here. The format follows
+All notable changes to Innovation Screens (Innovation Church's version of Churchfront Screens) are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
+
+### Changed
+- The church's copy is now called Innovation Screens, with the icon the church's apps share. A copy installed as
+  Churchfront Screens updates as usual and renames itself on its next launch. A library in Documents/Churchfront
+  Screens stays where it is and stays in use. NDI outputs are now named "Innovation Screens ..." instead of
+  "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
 - A lower third with no accent or no word build, and a picture box with no border, stay that way after a relaunch;
