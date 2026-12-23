@@ -180,33 +180,25 @@ struct StageComposite: View {
     }
 }
 
+extension HAlign {
+    var horizontal: HorizontalAlignment { switch self { case .leading: .leading; case .center: .center; case .trailing: .trailing } }
+}
+
+extension VAlign {
+    var vertical: VerticalAlignment { switch self { case .top: .top; case .middle: .center; case .bottom: .bottom } }
+}
+
 struct StageItemView: View {
     var item: StageItem
     @State private var live = Live.shared
     @State private var store = Store.shared
 
-    /// Clocks, timers and messages sit centred; everything else reads from the top left (unless the item says).
-    private var centredKind: Bool { [.clock, .timer, .stageMessage, .videoCountdown, .screen].contains(item.kind) }
-    private var alignment: Alignment {
-        let h = item.hAlign ?? (centredKind ? .center : .leading)
-        let v = item.vAlign ?? (centredKind ? .middle : .top)
-        switch (v, h) {
-        case (.top, .leading): return .topLeading
-        case (.top, .center): return .top
-        case (.top, .trailing): return .topTrailing
-        case (.middle, .leading): return .leading
-        case (.middle, .center): return .center
-        case (.middle, .trailing): return .trailing
-        case (.bottom, .leading): return .bottomLeading
-        case (.bottom, .center): return .bottom
-        case (.bottom, .trailing): return .bottomTrailing
-        }
-    }
+    private var alignment: Alignment { Alignment(horizontal: item.shownHAlign.horizontal, vertical: item.shownVAlign.vertical) }
     private var textAlign: TextAlignment {
-        switch item.hAlign ?? (centredKind ? .center : .leading) { case .leading: .leading; case .center: .center; case .trailing: .trailing }
+        switch item.shownHAlign { case .leading: .leading; case .center: .center; case .trailing: .trailing }
     }
     private var pad: CGFloat { CGFloat(item.padding ?? 8) }
-    private var family: String { item.font ?? "Figtree" }
+    private var family: String { item.shownFont }
 
     /// The item's font at a size, in its weight or the kind's usual one.
     func font(_ size: Double, _ usual: Font.Weight = .bold) -> Font {
@@ -253,7 +245,7 @@ struct StageItemView: View {
         case .timer:
             let def = store.show.timers.first { $0.id == item.timerID }
             let v = live.timerValue(item.timerID)
-            VStack(alignment: textAlign == .leading ? .leading : (textAlign == .trailing ? .trailing : .center), spacing: 2) {
+            VStack(alignment: item.shownHAlign.horizontal, spacing: 2) {
                 if let def, item.showLabel ?? true {
                     Text(def.name.uppercased()).font(font(item.size * 0.3)).foregroundStyle(item.labelColor?.color ?? .gray)
                 }
@@ -292,11 +284,12 @@ struct StageItemView: View {
             // From the playback app: where the band is, and what comes next.
             let sync = PlaybackSync.shared
             if sync.song != nil {
-                VStack(alignment: .leading, spacing: item.size * 0.12) {
+                VStack(alignment: item.shownHAlign.horizontal, spacing: item.size * 0.12) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(item.uppercase == false ? (sync.currentSection ?? "") : (sync.currentSection ?? "").uppercased())
                             .font(font(item.size, .heavy)).foregroundStyle(item.color.color)
-                        Spacer(minLength: 0)
+                        // Read from the left, the time sits at the far edge; otherwise it stays beside the section.
+                        if item.shownHAlign == .leading { Spacer(minLength: 0) }
                         Text(SyncTool.time(sync.position) + (sync.length.map { " / " + SyncTool.time($0) } ?? ""))
                             .font(font(item.size * 0.55).monospacedDigit()).foregroundStyle(item.labelColor?.color ?? .gray)
                     }
@@ -307,7 +300,7 @@ struct StageItemView: View {
                     }
                 }
                 .lineLimit(1).minimumScaleFactor(0.4)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
                 .padding(pad)
             }
         }
@@ -329,7 +322,7 @@ struct StageItemView: View {
             }.joined(separator: "\n")
             ChordLines(text: item.uppercase == true ? shown.uppercased() : shown, size: item.size, color: item.color.color,
                        chordColor: item.chordColor?.color, family: family, weight: item.weight,
-                       chordScale: item.chordScale ?? 0.7, align: textAlign)
+                       chordScale: item.chordScale ?? 0.7, align: textAlign, place: alignment)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
                 .padding(pad)
         } else {
@@ -386,6 +379,8 @@ struct ChordLines: View {
     var weight: Int? = nil
     var chordScale: Double = 0.7
     var align: TextAlignment = .leading
+    /// Where the block sits in the space it is given.
+    var place: Alignment = .topLeading
 
     private var lyricWeight: Font.Weight { weight.map(StageItemView.weight) ?? .bold }
     private var nsWeight: Int { let w = weight ?? 700; return max(1, min(14, Int((Double(w) - 400) / 100 * 1.4 + 5))) }
@@ -416,7 +411,8 @@ struct ChordLines: View {
         GeometryReader { geo in
             let n = natural
             let scale = min(1, geo.size.width / max(1, n.width), geo.size.height / max(1, n.height))
-            content(scale: scale)
+            // A GeometryReader pins what it holds to the top left, so the block is placed here.
+            content(scale: scale).frame(width: geo.size.width, height: geo.size.height, alignment: place)
         }
     }
 

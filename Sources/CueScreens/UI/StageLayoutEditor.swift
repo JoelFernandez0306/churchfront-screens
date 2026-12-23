@@ -3,7 +3,8 @@ import SwiftUI
 /// The stage layout, arranged by hand: drag an item to
 /// move it, drag its corner to size it. Edges snap to the canvas, its centre
 /// and the other items, with a guide line showing what they lined up with.
-/// The selected item's settings sit beside the canvas.
+/// The selected item's settings sit beside the canvas, and a right-click on an
+/// item has its text settings and arranging.
 struct StageLayoutEditor: View {
     @Binding var layout: StageLayout
     var store = Store.shared
@@ -15,6 +16,12 @@ struct StageLayoutEditor: View {
 
     private let snap = 14.0          // canvas pixels
     private let grid = 10.0
+
+    /// Opens with an item picked when one is given.
+    init(layout: Binding<StageLayout>, selection: UUID? = nil) {
+        _layout = layout
+        _selection = State(initialValue: selection)
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 18) {
@@ -32,7 +39,7 @@ struct StageLayoutEditor: View {
                     ColorPicker("Background", selection: Binding(get: { layout.background.color }, set: { layout.background = RGBA($0) }))
                     Spacer()
                 }
-                Text("Drag to move, drag the corner to size. Edges snap; hold Option to place freely.")
+                Text("Drag to move, drag the corner to size. Edges snap; hold Option to place freely. Right-click an item for its font and text position.")
                     .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
             }
             inspector.frame(width: 250)
@@ -86,6 +93,7 @@ struct StageLayoutEditor: View {
                 .onChanged { v in move(item, by: v.translation, scale: s) }
                 .onEnded { _ in dragStart = nil; guides = [] })
             .simultaneousGesture(TapGesture().onEnded { selection = it.id })
+            .contextMenu { itemMenu(it) }
 
             if selected {
                 Rectangle().fill(Signal.accent)
@@ -187,6 +195,47 @@ struct StageLayoutEditor: View {
         selection = item.id
     }
 
+    @ViewBuilder private func itemMenu(_ it: StageItem) -> some View {
+        if it.hasText {
+            StageTextMenu(item: it) { change in edit(it.id, change) }
+            Divider()
+        }
+        Button("Duplicate") { duplicate(it.id) }
+        Button("Bring to front") { restack(it.id, front: true) }
+        Button("Send to back") { restack(it.id, front: false) }
+        Divider()
+        Button("Delete", role: .destructive) { delete(it.id) }
+    }
+
+    // By id, because a menu can stay open while the list changes. Each one picks the item it changed.
+
+    private func edit(_ id: UUID, _ change: (inout StageItem) -> Void) {
+        guard let i = layout.items.firstIndex(where: { $0.id == id }) else { return }
+        change(&layout.items[i])
+        selection = id
+    }
+
+    private func restack(_ id: UUID, front: Bool) {
+        guard let i = layout.items.firstIndex(where: { $0.id == id }) else { return }
+        var items = layout.items
+        let it = items.remove(at: i)
+        items.insert(it, at: front ? items.count : 0)
+        layout.items = items
+        selection = id
+    }
+
+    private func duplicate(_ id: UUID) {
+        guard var c = layout.items.first(where: { $0.id == id }) else { return }
+        c.id = UUID(); c.box.x += 40; c.box.y += 40
+        layout.items.append(c)
+        selection = c.id
+    }
+
+    private func delete(_ id: UUID) {
+        if selection == id { selection = nil }
+        layout.items.removeAll { $0.id == id }
+    }
+
     @ViewBuilder private var inspector: some View {
         if let i = layout.items.firstIndex(where: { $0.id == selection }) {
             let item = $layout.items[i]
@@ -211,28 +260,20 @@ struct StageLayoutEditor: View {
                     Toggle("Chords above the words", isOn: item.showChords).toggleStyle(.checkbox)
                     Toggle("Nashville numbers", isOn: item.numbers).toggleStyle(.checkbox)
                 }
-                HStack {
-                    Text("Text size")
-                    TextField("", value: item.size, format: .number).frame(width: 56)
-                    Stepper("", value: item.size, in: 10...400, step: 4).labelsHidden()
-                    ColorPicker("", selection: Binding(get: { item.wrappedValue.color.color }, set: { item.wrappedValue.color = RGBA($0) })).labelsHidden()
-                }
-                Caps("Position")
+                if item.wrappedValue.hasText { StageTextInspector(item: item) }
+                Caps("Box")
                 BoxEditor(box: item.box)
                 HStack(spacing: 6) {
                     PillButton(title: "Centre") { item.wrappedValue.box.x = (canvasSize.width - item.wrappedValue.box.w) / 2 }
                     PillButton(title: "Full width") { item.wrappedValue.box.x = 40; item.wrappedValue.box.w = canvasSize.width - 80 }
                 }
                 HStack(spacing: 6) {
-                    PillButton(title: "To front") { let it = layout.items.remove(at: i); layout.items.append(it) }
-                    PillButton(title: "To back") { let it = layout.items.remove(at: i); layout.items.insert(it, at: 0) }
+                    PillButton(title: "To front") { restack(item.wrappedValue.id, front: true) }
+                    PillButton(title: "To back") { restack(item.wrappedValue.id, front: false) }
                 }
                 HStack(spacing: 6) {
-                    PillButton(title: "Duplicate") {
-                        var c = layout.items[i]; c.id = UUID(); c.box.x += 40; c.box.y += 40
-                        layout.items.append(c); selection = c.id
-                    }
-                    PillButton(title: "Delete", quiet: true) { layout.items.remove(at: i); selection = nil }
+                    PillButton(title: "Duplicate") { duplicate(item.wrappedValue.id) }
+                    PillButton(title: "Delete", quiet: true) { delete(item.wrappedValue.id) }
                 }
             }
             .font(Signal.bodySm)
