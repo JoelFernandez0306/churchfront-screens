@@ -48,6 +48,7 @@ enum BugfixSelfTest {
             churchUpdates(check)
             screenMenu(check)
             await cameraCues(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
+            await chordEditor(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
             if let d = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) {
@@ -1377,6 +1378,83 @@ enum BugfixSelfTest {
         await picture(CameraCueEditor(cueID: cue.id), CGSize(width: 1040, height: 760), pictures.appendingPathComponent("camera_cue_editor.png"))
         store.delete(song.id)
         store.editShow { $0 = before }
+    }
+
+    /// The full chord editor: what its edits do to a song, how it opens and closes, and a picture of it.
+    private static func chordEditor(_ check: (String, Bool) -> Void, pictures: URL) async {
+        // A line reads and writes back the same; a chord can sit past the last word, or on a line with no words.
+        let line = "[G]Lanterns [D/F#]on the [Em7]hill [C]"
+        let (words, placed) = ChordSheet.read(line)
+        check("chords.lineRoundTrip", words == "Lanterns on the hill " && placed.map(\.at) == [0, 9, 16, 21] && ChordSheet.write(words, placed) == line)
+        check("chords.pastTheEnd", ChordSheet.write("hill", [.init(at: 6, chord: "G")]) == "hill  [G]"
+              && ChordSheet.write("", [.init(at: 0, chord: "G"), .init(at: 4, chord: "D")]) == "[G]    [D]"
+              && ChordSheet.write("hill      ", [.init(at: 0, chord: "G")]) == "[G]hill")
+        check("chords.tidy", ["em7", "d/f#", "[G]", "bb", "N.C.", "bridge", "x2", "cmaj7", " asus4 "].map(ChordSheet.tidy)
+              == ["Em7", "D/F#", "G", "Bb", "N.C.", "bridge", "x2", "Cmaj7", "Asus4"])
+        check("chords.stackWhenClose", ChordLineEditor.rows([.init(at: 0, chord: "Cmaj7"), .init(at: 1, chord: "G/B"), .init(at: 20, chord: "Am")], size: 20, charWidth: 12) == [0, 1, 0])
+
+        // Placed in the playing key, saved in the chart's, and the other chords stay put.
+        var one = Slide.text("Lanterns on the hill"); one.chords = "[D]Lanterns on the hill"
+        var song = Presentation(name: "Made-up lantern song", groups: [SlideGroup(name: "Verse 1", color: .black, slides: [one])])
+        song.playKey = "G"
+        ChordSheet.set("[G]Lanterns on the [A]hill", on: one.id, in: &song)
+        check("chords.savedInChartKey", song.key == "D" && song.groups[0].slides[0].chords == "[D]Lanterns on the [E]hill"
+              && ChordSheet.shown(song.groups[0].slides[0], in: song) == "[G]Lanterns on the [A]hill")
+        ChordSheet.call("A", &song)
+        check("chords.keyRenamed", song.key == "A" && song.playKey == nil && song.groups[0].slides[0].chords == "[G]Lanterns on the [A]hill")
+        ChordSheet.play(in: "B", &song)
+        check("chords.keyMoved", ChordSheet.shown(song.groups[0].slides[0], in: song) == "[A]Lanterns on the [B]hill")
+        ChordSheet.set("Lanterns on the hill", on: one.id, in: &song)
+        check("chords.noneLeft", song.groups[0].slides[0].chords == nil)
+
+        // New words keep the chords; another verse takes them word for word.
+        check("chords.reword", ChordSheet.reword("[G]Lanterns on the [D]hill", to: "Lanterns up on the hill\nshine") == "[G]Lanterns up on the [D]hill\nshine")
+        check("chords.carry", ChordSheet.carry("[G]Lanterns on the h[D]ill  [C]", onto: "Rivers of clear glass") == "[G]Rivers of clear g[D]lass  [C]")
+        var changed = one; changed.elements[0].text = "Lanterns, on the hill"
+        check("chords.punctuationSame", !ChordSheet.wordsChanged(changed))
+        changed.elements[0].text = "Lanterns on the shore"
+        check("chords.wordsChanged", ChordSheet.wordsChanged(changed))
+        check("chords.inKey", ChordSheet.inKey("G").prefix(6) == ["G", "C", "D", "Em", "Am", "Bm"] && ChordSheet.inKey("Em").first == "Em")
+
+        // Opening and closing it: from the slide editor it goes back there, from a menu it goes back to the slides.
+        let store = Store.shared, ui = UIState.shared
+        let was = (ui.editing, ui.presentationID, ui.selectedSlideID, ui.itemIndex, ui.mode)
+        var two = Slide.text("Rivers made of glass\nrunning to the morning"); two.chords = "[G]Rivers made of [C]glass\nrunning [Em7]to the [D/F#]mo[D]rning"
+        var full = Presentation(name: "Made-up lantern song", groups: [
+            SlideGroup(name: "Verse 1", color: SlideGroup.defaultColor(for: "Verse"), slides: [one, two]),
+            SlideGroup(name: "Verse 2", color: SlideGroup.defaultColor(for: "Verse"), slides: [.text("Windows full of evening\nwaiting for the light")]),
+            SlideGroup(name: "Chorus", color: SlideGroup.defaultColor(for: "Chorus"), slides: [changed])])
+        full.key = "G"
+        store.update(full)
+        ui.mode = .program
+        ui.editing = false
+        ui.openChords(full.id, slide: two.id)
+        check("chords.opens", ui.editing && ui.editingChords && ui.presentationID == full.id && ui.selectedSlideID == two.id)
+        await picture(ChordScreen(presentationID: full.id).foregroundStyle(Signal.ink).font(Signal.body).tint(Signal.accent),
+                      CGSize(width: 1500, height: 900), pictures.appendingPathComponent("chord_editor_full.png"))
+        ui.closeChords()
+        check("chords.doneToSlides", !ui.editing && !ui.editingChords)
+        ui.editing = true
+        await picture(EditorView(presentationID: full.id).foregroundStyle(Signal.ink), CGSize(width: 1100, height: 900), pictures.appendingPathComponent("chord_editor_button.png"))
+        ui.openChords(full.id)
+        ui.closeChords()
+        check("chords.doneToEditor", ui.editing && !ui.editingChords)
+        ui.openChords(full.id)
+        ui.editing = false
+        check("chords.closesWithEditing", !ui.editingChords)
+        // An editor that closes late must not take away the hooks of the one that replaced it.
+        let hooks = EditorHooks.shared, first = UUID(), second = UUID()
+        hooks.take(first); hooks.undo = {}
+        hooks.take(second); hooks.undo = {}
+        hooks.clear(first)
+        let kept = hooks.undo != nil
+        hooks.clear(second)
+        check("chords.undoHooks", kept && hooks.undo == nil)
+
+        ChordSheet.copy(from: full.groups[0].id, to: full.groups[1].id, in: &full)
+        check("chords.copySection", full.groups[1].slides[0].chords == "[D]Windows full of evening\n[G]waiting for the [C]light")
+        ui.presentationID = was.1; ui.selectedSlideID = was.2; ui.itemIndex = was.3; ui.mode = was.4; ui.editing = was.0
+        store.delete(full.id)
     }
 
     /// Saves a view as a picture beside the report, to look at.

@@ -323,6 +323,9 @@ struct SlideGrid: View {
                         Divider()
                         Button(ps.slide.enabled ? "Disable slide" : "Enable slide") { if ui.allows(.editSlides) { toggleEnabled(p, ps) } }
                         Button("Edit") { edit(p, slide: ps.slide.id) }
+                        if p.kind == .song || ps.slide.chords != nil {
+                            Button("Edit chords") { ui.openChords(p.id, slide: ps.slide.id, item: item) }
+                        }
                         Button("Delete slide", role: .destructive) { if ui.allows(.editSlides) { confirmDelete = ps } }
                         if let m = ps.slide.media {
                             Divider()
@@ -450,6 +453,7 @@ struct SlideGrid: View {
     private func chordsMenu(_ p: Presentation) -> some View {
         let has = p.groups.contains { $0.slides.contains { $0.chords != nil } }
         return Menu {
+            Button("Edit chords") { ui.openChords(p.id, item: item) }
             Button(has ? "Replace chord chart..." : "Add chord chart...") { addChart(p) }
             if has {
                 Button("Remove chords") {
@@ -498,13 +502,7 @@ struct SlideGrid: View {
     }
 
     private func addChart(_ p: Presentation) {
-        let panel = NSOpenPanel()
-        panel.message = "Choose a chord chart: a ChordPro .txt or .cho, or a ProPresenter song that has chords"
-        panel.allowedContentTypes = [.plainText, .text, .data]
-        panel.allowsOtherFileTypes = true
-        if let d = ChordCharts.defaultFolder { panel.directoryURL = d }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        UserDefaults.standard.set(url.deletingLastPathComponent().path, forKey: "chordChartsFolder")
+        guard let url = ChordCharts.pick() else { return }
         do { chordNote = try ChordCharts.attach(url, to: p).message }
         catch { chordNote = error.localizedDescription }
         Live.shared.log(chordNote ?? "")
