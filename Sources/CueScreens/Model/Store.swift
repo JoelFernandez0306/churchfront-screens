@@ -316,7 +316,7 @@ final class Store {
         }
     }
     func adoptDelete(_ id: UUID) { presentations.removeAll { $0.id == id } }
-    func adoptShow(_ s: ShowConfig) { show = s; lastShow = s; onMain { Live.shared.playlistsChanged() } }
+    func adoptShow(_ s: ShowConfig) { show = s; lastShow = s; onMain { Live.shared.playlistsChanged(); CameraCues.shared.showChanged() } }
 
     func delete(_ id: UUID) {
         if let old = presentation(id) { recordUndo("delete " + id.uuidString, name: "Deleted \(old.name)", before: snapshot()) { $0.update(old) } }
@@ -346,7 +346,10 @@ final class Store {
         recordUndo("show", name: ChangeEntry.describe(before, show), before: Snapshot(show: before, presentations: presentations)) { $0.restoreShow(before) }
         lastShow = show
         showDirty = true
-        onMain { Live.shared.playlistsChanged() }     // playlist item indexes follow their items
+        onMain {
+            Live.shared.playlistsChanged()            // playlist item indexes follow their items
+            CameraCues.shared.showChanged()
+        }
         scheduleSave()
         Store.changed?(.show)
     }
@@ -658,6 +661,8 @@ extension Store {
     /// camera for songs, full screen graphics for everything else).
     @MainActor func liveLook(for screenID: UUID) -> ScreenLook {
         var l = currentLook.look(for: screenID)
+        // A camera cue has this screen: its picture, and its own bar of words.
+        if let cue = CameraCues.shared.cue(on: screenID) { return cue.screenLook(over: l) }
         if l.songsWordsOnly, Live.shared.presentation(for: Live.shared.slide)?.kind == .song { l.layers.remove(.media) }
         return l
     }

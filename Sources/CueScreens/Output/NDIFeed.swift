@@ -12,6 +12,7 @@ final class NDIFeed: @unchecked Sendable {
 
     private let lock = NSLock()
     private var last: CVPixelBuffer?
+    private var lastAt = -Double.infinity         // system uptime when `last` arrived
     private var pool: CVPixelBufferPool?
     private var poolSize = (0, 0)
     private var running = false
@@ -89,7 +90,7 @@ final class NDIFeed: @unchecked Sendable {
             var w: Int32 = 0, h: Int32 = 0, stride: Int32 = 0
             var frame: UnsafeMutableRawPointer?
             guard ndi_recv_frame(recv, 200, &data, &w, &h, &stride, &frame), let data else { continue }
-            if let pb = copy(data, Int(w), Int(h), Int(stride)) { lock.lock(); last = pb; lock.unlock() }
+            if let pb = copy(data, Int(w), Int(h), Int(stride)) { lock.lock(); last = pb; lastAt = ProcessInfo.processInfo.systemUptime; lock.unlock() }
             ndi_recv_release(recv, frame)
         }
     }
@@ -119,6 +120,12 @@ final class NDIFeed: @unchecked Sendable {
         }
         CVPixelBufferUnlockBaseAddress(pb, [])
         return pb
+    }
+
+    /// Seconds since a frame last arrived.
+    func age() -> Double {
+        lock.lock(); defer { lock.unlock() }
+        return ProcessInfo.processInfo.systemUptime - lastAt
     }
 
     /// The newest frame, for screens and the Blackmagic outputs.

@@ -100,6 +100,11 @@ All of these are off until the operator turns them on in Setup.
   layer only on the middle screen puts them there while the side screens keep the lyrics.
 - **Sizing box:** Edit media shows the picture's outline with eight handles. Drag a corner to size it (it keeps
   its shape and grows from the opposite corner) or a side to stretch it; it stays on the slide.
+- **Baptism Cue:** a button at the bottom of the left column, under Churchfront Cues, that puts a phone's NDI camera on
+  the side screens, with the live lyrics in a bar at the bottom. Press it again for back to normal: the slides, look
+  and media underneath are never changed. Right-click it to pick the camera and screens, turn the words off, or change
+  how they look. It reads the phone directly and only touches the screens picked, so OBS and the live stream stay with
+  the video director. Needs the NDI runtime (see Requirements). Add more camera cues from the same menu.
 - **Church builds:** the church's copy of this fork is a free download from the fork's
   [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Churchfront-Screens.zip`),
   built by CI from main. It is not notarized, so the first open needs System Settings, Privacy and Security, Open

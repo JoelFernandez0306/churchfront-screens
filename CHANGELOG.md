@@ -6,6 +6,8 @@ All notable changes to Churchfront Screens are recorded here. The format follows
 ## Unreleased
 
 ### Fixed
+- A lower third with no accent or no word build, and a picture box with no border, stay that way after a relaunch;
+  they came back with the default ones.
 - A look's stream settings (the scripture lower third and the sermon picture box) are kept when the library is
   read again; they were dropped at every launch, so they seemed to vanish after an update.
 - Installing an update no longer stops at the Quit question, so an overnight install finishes by itself.
@@ -13,6 +15,10 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   use the Documents folder), the app says so instead of quietly starting on the starting looks and themes.
 
 ### Added
+- Camera cues, starting with the Baptism Cue: a button under Churchfront Cues puts a phone's NDI camera (or any
+  camera) on chosen screens, and pressing it again gives them back. The screens change only once a picture is
+  arriving, the live words can show in a bar of their own over it, and slides, tracks and macros carry on underneath.
+  Screens that may feed the stream are left out unless picked, and are marked in the editor. Right-click to edit.
 - Church website: the church's own service planning site as a plan source (Settings, General, Church website, and
   a Church website section in the Import sheet). A plan becomes a playlist: songs match the library by CCLI number,
   then title, or are built from the site's ChordPro chart; each song gets the week's key and, when it has no chords

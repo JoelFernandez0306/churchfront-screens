@@ -26,6 +26,7 @@ struct Sidebar: View {
                 content
                 CueStackBar()
             }
+            CameraCueBar()
         }
         .background(Brand.panel)
         .alert("Rename playlist", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {

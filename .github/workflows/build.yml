@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:      # Run workflow on the Actions page, for a push that never got its build
 
 jobs:
   build:
@@ -11,7 +12,7 @@ jobs:
     # @available checks), so the runner needs Xcode 26. The app still runs on macOS 14 and later.
     runs-on: macos-26
     permissions:
-      contents: write   # the release step publishes the church's build; it runs only on pushes to main
+      contents: write   # the release step publishes the church's build; it runs only on main
     steps:
       - uses: actions/checkout@v4
       - name: Swift version
@@ -23,6 +24,18 @@ jobs:
         run: swift build
       - name: Self-tests (main regression suite, on a throwaway library)
         run: LIMIT=600 zsh Tools/dev/run_selftests.sh
+      # The pictures some checks save of new controls, to look at in review.
+      - name: Collect self-test pictures
+        if: always()
+        run: mkdir -p pictures && find "${TMPDIR:-/tmp}" -path '*screens-selftests*' -name '*.png' -exec cp {} pictures/ \; || true
+      - name: Keep self-test pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-pictures
+          path: pictures/*.png
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Release build
         run: swift build -c release
       - name: App bundle
@@ -42,7 +55,7 @@ jobs:
           path: Churchfront-Screens.zip
           retention-days: 30
       - name: Publish the release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

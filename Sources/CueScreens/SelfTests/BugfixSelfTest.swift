@@ -5,6 +5,7 @@ import AppKit
 import CoreImage
 import AVFoundation
 import Network
+import SwiftUI
 
 /// Regression checks: CUESCREENS_BUGFIXTEST=<report.json> (or 1, which
 /// writes bugfix-report.json in the library) on a throwaway library (CUESCREENS_LIBRARY). Writes every
@@ -46,6 +47,7 @@ enum BugfixSelfTest {
             markedNotes(check)
             churchUpdates(check)
             screenMenu(check)
+            await cameraCues(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
             if let d = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) {
@@ -1289,6 +1291,105 @@ enum BugfixSelfTest {
         check("overlays.shownOn", OverlayTools.screens(showingOverlaysIn: middleLook, screens: [sideScreen, middle]) == ["Made-up middle"])
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
+    }
+
+    // A camera cue takes only its own screens, over whatever is live, and gives them back untouched.
+    private static func cameraCues(_ check: (String, Bool) -> Void, pictures: URL) async {
+        let store = Store.shared, live = Live.shared, cues = CameraCues.shared
+        let before = store.show
+
+        // Its screens, unless picked: the side screens in the room, never one that may feed the stream.
+        let left = ScreenConfig(name: "Left Side", output: .display("Made-up A")), middle = ScreenConfig(name: "Middle", output: .display("Made-up B"))
+        let copy = ScreenConfig(name: "Side for OBS", output: .ndi(name: "Side", alpha: true)), stream = ScreenConfig(name: "Stream", output: .display("Made-up C"))
+        check("cue.autoSides", CameraCue.automaticScreens([left, middle, copy, stream]) == [left.id])
+        check("cue.autoRoom", CameraCue.automaticScreens([middle, copy, stream]) == [middle.id])
+        check("cue.streamFlagged", CameraCue.mayFeedStream(copy) && CameraCue.mayFeedStream(stream) && !CameraCue.mayFeedStream(left))
+
+        // A library from before camera cues gets the Baptism Cue; one whose cues were all deleted stays empty.
+        let old = try? JSONDecoder().decode(ShowConfig.self, from: Data("{}".utf8))
+        let none = try? JSONDecoder().decode(ShowConfig.self, from: Data(#"{"cameraCues":[]}"#.utf8))
+        check("cue.seeded", old?.cameraCues.map(\.name) == ["Baptism Cue"] && old?.cameraCues.first?.source == nil && none?.cameraCues.isEmpty == true)
+
+        // Two made-up screens with their outputs off, a song with a background, and a cue on one of them.
+        let side = ScreenConfig(name: "Made-up side"), main = ScreenConfig(name: "Made-up main")
+        var cue = CameraCue.baptism
+        cue.source = NDIFeed.ref(for: "MADE-UP-PHONE (Camera)")
+        cue.screens = [side.id]
+        store.editShow { $0.screens += [side, main]; $0.cameraCues = [cue] }
+        let song = Presentation(name: "Cue Song", kind: .song, groups: [SlideGroup(name: "V", color: .white, slides: [.text("la la"), .text("lo lo")])])
+        store.update(song)
+        live.playMedia(MediaRef(path: "#204060", kind: .color))
+        live.perform(.triggerSlide(presentation: song.id, index: 0), source: "test")
+        let sideLook = store.liveLook(for: side.id), mainLook = store.liveLook(for: main.id), background = live.media
+        func normal() -> Bool {
+            store.liveLook(for: side.id) == sideLook && MediaRouting.main(for: side, look: sideLook)?.id == live.media?.id
+        }
+        check("cue.setup", normal())
+
+        // Pressed with no picture yet: the screens stay as they are.
+        check("cue.starts", cues.press(cue.id))
+        check("cue.waitsForPicture", !cues.isOn && cues.activeID == cue.id && normal())
+        cues.pictureArrivedForTest()
+        let on = store.liveLook(for: side.id)
+        check("cue.on", cues.isOn && MediaRouting.main(for: side, look: on)?.path == cue.source?.path)
+        check("cue.words", on.layers.contains(.slide) && StreamLayout.lowerThird(on, presentation: song, slide: live.currentSlide) == cue.words
+              && OverlaySnapshot.take(screenID: side.id).slide?.lowerThird == cue.words)
+        check("cue.otherScreens", store.liveLook(for: main.id) == mainLook && MediaRouting.main(for: main, look: mainLook)?.id == background?.id)
+        check("cue.liveUntouched", live.media?.id == background?.id && live.currentSlide?.slide.plainText == "la la")
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        await picture(CameraCueButton(cue: cue).padding(8), CGSize(width: 300, height: 64), pictures.appendingPathComponent("camera_cue_on.png"))
+
+        // The song goes on, and a clear from the tracks leaves the camera up.
+        live.perform(.next, source: "test")
+        check("cue.followsSong", OverlaySnapshot.take(screenID: side.id).slide?.slide.plainText == "lo lo")
+        live.perform(.clear(.media), source: "MIDI")
+        check("cue.keptThroughAutomation", cues.isOn && live.media == nil)
+
+        // Words off while it is on: the camera alone.
+        store.editShow { $0.cameraCues[0].showWords = false }
+        check("cue.noWords", OverlaySnapshot.take(screenID: side.id).slide == nil && MediaRouting.main(for: side, look: store.liveLook(for: side.id)) != nil)
+
+        // Pressed again: back to normal, on the slide the song has reached.
+        cues.press(cue.id)
+        check("cue.off", !cues.isOn && cues.activeID == nil && normal() && live.currentSlide?.slide.plainText == "lo lo")
+
+        // The operator's own Clear all takes the camera down too; deleting the cue does as well.
+        cues.press(cue.id); cues.pictureArrivedForTest()
+        live.perform(.clearAll)
+        check("cue.clearAll", cues.activeID == nil)
+        cues.press(cue.id); cues.pictureArrivedForTest()
+        store.editShow { $0.cameraCues = [] }
+        check("cue.deletedEnds", cues.activeID == nil)
+        check("cue.needsSetup", !cues.start(cue.id))
+
+        // The design survives being saved: no accent and no word build stay off.
+        let read = (try? JSONEncoder().encode(cue)).flatMap { try? JSONDecoder().decode(CameraCue.self, from: $0) }
+        check("cue.saved", read == cue)
+        var plain = LowerThird(name: "Plain"); plain.accent = nil; plain.textBuild = nil
+        check("lowerThird.saved", ([plain] + LowerThird.starters).allSatisfy { d in
+            (try? JSONEncoder().encode(d)).flatMap { try? JSONDecoder().decode(LowerThird.self, from: $0) } == d
+        })
+        var box = PictureBox(); box.border = nil
+        check("pictureBox.saved", (try? JSONEncoder().encode(box)).flatMap { try? JSONDecoder().decode(PictureBox.self, from: $0) } == box)
+
+        store.editShow { $0.cameraCues = [cue] }
+        await picture(CameraCueBar(), CGSize(width: 300, height: 64), pictures.appendingPathComponent("camera_cue_off.png"))
+        await picture(CameraCueEditor(cueID: cue.id), CGSize(width: 1040, height: 760), pictures.appendingPathComponent("camera_cue_editor.png"))
+        store.delete(song.id)
+        store.editShow { $0 = before }
+    }
+
+    /// Saves a view as a picture beside the report, to look at.
+    private static func picture(_ v: some View, _ size: CGSize, _ file: URL) async {
+        let host = NSHostingView(rootView: AnyView(v.frame(width: size.width, height: size.height).background(Signal.surface)))
+        host.appearance = NSAppearance(named: .darkAqua)
+        host.frame = NSRect(origin: .zero, size: size)
+        host.layoutSubtreeIfNeeded()
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        host.layoutSubtreeIfNeeded()
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: file)
     }
 
     private static func markedNotes(_ check: (String, Bool) -> Void) {

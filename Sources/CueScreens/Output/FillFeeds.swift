@@ -14,7 +14,11 @@ final class FillFeeds {
         var count = 0
         let frame: () -> CVPixelBuffer?
         let stop: () -> Void
-        init(frame: @escaping () -> CVPixelBuffer?, stop: @escaping () -> Void) { self.frame = frame; self.stop = stop }
+        /// Seconds since the newest frame, for feeds that can tell.
+        let age: (() -> Double)?
+        init(frame: @escaping () -> CVPixelBuffer?, stop: @escaping () -> Void, age: (() -> Double)? = nil) {
+            self.frame = frame; self.stop = stop; self.age = age
+        }
     }
     private var held: [String: Held] = [:]
 
@@ -37,7 +41,7 @@ final class FillFeeds {
         case .ndi:
             let feed = NDIFeed()
             feed.start(m)
-            h = Held(frame: { [weak feed] in feed?.frame() }, stop: { feed.stop() })
+            h = Held(frame: { [weak feed] in feed?.frame() }, stop: { feed.stop() }, age: { feed.age() })
         default:
             let feed = WindowFeed()
             feed.start(m)
@@ -64,6 +68,16 @@ final class FillFeeds {
     /// The newest frame of a source something is holding.
     func frame(_ m: MediaRef) -> CVPixelBuffer? { held[m.path]?.frame() }
 
+    /// Whether a held source has a picture that is still coming in. A still NDI screen is sent about once a second,
+    /// so three seconds without a frame means it stopped.
+    func isArriving(_ m: MediaRef) -> Bool {
+        guard let h = held[m.path], h.frame() != nil else { return false }
+        return h.age.map { $0() < 3 } ?? true
+    }
+
+    /// A held source's frames, for an output's own drawing thread.
+    func frames(_ m: MediaRef) -> (() -> CVPixelBuffer?)? { held[m.path]?.frame }
+
     /// The newest frame as a picture, for outputs drawn by `ImageRenderer`.
     func image(_ m: MediaRef) -> CGImage? {
         guard let pb = held[m.path]?.frame() else { return nil }
@@ -83,6 +97,9 @@ final class FillFeeds {
 /// A live feed in an object's box: its newest frame thirty times a second, filling (cameras, NDI) or fitted (windows).
 struct FeedFillView: NSViewRepresentable {
     var media: MediaRef
+    /// The whole picture instead of filling the box; nil goes by the kind of source.
+    var whole: Bool? = nil
+    private var gravity: CALayerContentsGravity { whole ?? (media.kind == .window) ? .resizeAspect : .resizeAspectFill }
 
     final class FrameView: NSView {
         var media: MediaRef?
@@ -107,7 +124,7 @@ struct FeedFillView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> FrameView {
         let v = FrameView(frame: .zero)
-        v.layer?.contentsGravity = media.kind == .window ? .resizeAspect : .resizeAspectFill
+        v.layer?.contentsGravity = gravity
         v.media = media
         FillFeeds.shared.retain(media)
         context.coordinator.held = media
@@ -115,12 +132,12 @@ struct FeedFillView: NSViewRepresentable {
     }
 
     func updateNSView(_ v: FrameView, context: Context) {
+        v.layer?.contentsGravity = gravity
         guard context.coordinator.held?.path != media.path else { return }
         if let old = context.coordinator.held { FillFeeds.shared.release(old) }
         FillFeeds.shared.retain(media)
         context.coordinator.held = media
         v.media = media
-        v.layer?.contentsGravity = media.kind == .window ? .resizeAspect : .resizeAspectFill
     }
 
     static func dismantleNSView(_ v: FrameView, coordinator: Coordinator) {
