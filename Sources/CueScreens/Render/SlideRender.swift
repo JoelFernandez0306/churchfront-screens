@@ -714,6 +714,8 @@ struct MediaLayerView: View {
 
     var body: some View {
         switch media.kind {
+        case _ where CameraCues.shared.owns(media):
+            FeedFillView(media: media, whole: CameraCues.shared.showsWhole(media)).frame(width: canvasSize.width, height: canvasSize.height)
         case .image:
             if media.adjust?.changesPicture == true, let img = AdjustedImages.shared.image(media, size: canvasSize, scale: 1.5) {
                 Image(nsImage: img).resizable().frame(width: canvasSize.width, height: canvasSize.height)

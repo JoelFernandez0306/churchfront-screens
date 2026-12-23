@@ -90,6 +90,9 @@ All of these are off until the operator turns them on in Setup.
 - **Show on:** right-click a video to show it on all screens or only some, such as just the stage TV.
 - **Slide editing:** drag a picture or video from Finder or the media bin onto a slide in Edit mode and it lands
   there as an object; corners resize it freely, and Edit media has a Custom width and height.
+- **Chord editor:** right-click a song and choose Edit chords (or Open full editor in the slide editor's chord
+  section) for a full-size chord sheet with the slides on the left. Click the words to add a chord, drag to move it,
+  change key, or copy one verse's chords to the others. Changes save as you go; Done closes it.
 - **Section macros:** right-click a playlist header to give its section a macro. It runs when you click an item in
   that section (or the header itself), and when the section's first slide goes live.
 - **Edit a slide's picture:** right-click a slide (or the picture in Edit mode) and choose Edit picture to size
@@ -104,6 +107,11 @@ All of these are off until the operator turns them on in Setup.
   layer only on the middle screen puts them there while the side screens keep the lyrics.
 - **Sizing box:** Edit media shows the picture's outline with eight handles. Drag a corner to size it (it keeps
   its shape and grows from the opposite corner) or a side to stretch it; it stays on the slide.
+- **Baptism Cue:** a button at the bottom of the left column, under Churchfront Cues, that puts a phone's NDI camera on
+  the side screens, with the live lyrics in a bar at the bottom. Press it again for back to normal: the slides, look
+  and media underneath are never changed. Right-click it to pick the camera and screens, turn the words off, or change
+  how they look. It reads the phone directly and only touches the screens picked, so OBS and the live stream stay with
+  the video director. Needs the NDI runtime (see Requirements). Add more camera cues from the same menu.
 - **Church builds:** the church's copy of this fork is a free download from the fork's
   [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Innovation-Screens.zip`),
   built by CI from main. It is not notarized, so the first open needs System Settings, Privacy and Security, Open

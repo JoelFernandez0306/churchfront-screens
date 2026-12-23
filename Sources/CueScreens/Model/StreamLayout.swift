@@ -50,6 +50,20 @@ struct PictureBox: Codable, Hashable {
         shadow = (try? c.decode(Bool.self, forKey: .shadow)) ?? d.shadow
     }
 
+    private enum CodingKeys: String, CodingKey { case place, width, margin, corner, border, borderWidth, shadow }
+
+    /// No border is written as null: left out, it would read back as the default one.
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(place, forKey: .place)
+        try c.encode(width, forKey: .width)
+        try c.encode(margin, forKey: .margin)
+        try c.encode(corner, forKey: .corner)
+        try c.encode(border, forKey: .border)
+        try c.encode(borderWidth, forKey: .borderWidth)
+        try c.encode(shadow, forKey: .shadow)
+    }
+
     /// Where a picture of this shape goes on the canvas. A box keeps the
     /// picture's shape at the box's width; a side fills its side's height
     /// and narrows to the picture.
@@ -100,6 +114,7 @@ enum StreamLayout {
     /// The lower third a screen's look shows the live words in: its scripture lower third
     /// for scripture, when it has one, otherwise its lower third.
     static func lowerThird(_ look: ScreenLook, presentation p: Presentation?, slide ps: PlaySlide?) -> LowerThird? {
+        if let cue = CameraCues.shared.showing, look.lowerThirdID == cue.words.id { return cue.words }
         let all = Store.shared.show.lowerThirds
         if let id = look.scriptureLowerThirdID, isScripture(presentation: p, slide: ps),
            let lt = all.first(where: { $0.id == id }) { return lt }

@@ -58,6 +58,7 @@ final class ChurchUpdates {
     static var somethingLive: Bool {
         let l = Live.shared
         return l.slide != nil || l.announcement != nil || l.media != nil || l.audio != nil || l.message != nil || !l.props.isEmpty
+            || CameraCues.shared.activeID != nil
     }
 
     /// Checks a minute after launch, then every three hours, and notes a new build in the activity log.

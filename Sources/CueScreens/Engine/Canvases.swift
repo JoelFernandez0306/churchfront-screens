@@ -47,8 +47,10 @@ struct CanvasPart: Codable, Hashable {
 extension Store {
     func canvas(_ id: UUID?) -> MediaCanvas? { id.flatMap { i in show.canvases.first { $0.id == i } } }
     /// The canvas a screen's media layer comes from right now: none while its canvas isn't spanning.
-    func mediaCanvas(forScreen id: UUID?) -> MediaCanvas? {
-        canvas(show.screens.first { $0.id == id }?.canvasID).flatMap { $0.spans ? $0 : nil }
+    /// None either while a camera cue has the screen.
+    @MainActor func mediaCanvas(forScreen id: UUID?) -> MediaCanvas? {
+        if let id, CameraCues.shared.cue(on: id) != nil { return nil }
+        return canvas(show.screens.first { $0.id == id }?.canvasID).flatMap { $0.spans ? $0 : nil }
     }
 }
 

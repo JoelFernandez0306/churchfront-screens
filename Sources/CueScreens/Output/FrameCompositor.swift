@@ -79,6 +79,7 @@ final class FrameCompositor: @unchecked Sendable {
         case video(VideoFeed)                       // the media deck's frames
         case camera
         case ndi
+        case feed(() -> CVPixelBuffer?, whole: Bool)   // a camera cue's own feed
         case window                                 // another app's window, fitted
         case overlay(CIImage, videos: [PlacedFeed]) // rendered slide and the videos placed on it
         case canvas(CanvasSource, MediaCanvas, CanvasPart)   // this screen's slice of a canvas
@@ -264,7 +265,7 @@ final class FrameCompositor: @unchecked Sendable {
         case .still: return true
         case .overlay(_, let videos): return videos.isEmpty
         case .canvas(.still, _, _): return true
-        case .video, .camera, .ndi, .window, .canvas: return false
+        case .video, .camera, .ndi, .feed, .window, .canvas: return false
         }
     }
 
@@ -387,6 +388,7 @@ final class FrameCompositor: @unchecked Sendable {
         case .video(let feed): return feed.frame(hostTime: now).map { videoImage($0) } ?? .empty()
         case .camera: return CameraFeed.shared.frame().map { videoImage($0) } ?? .empty()
         case .ndi: return NDIFeed.shared.frame().map { videoImage($0) } ?? .empty()
+        case .feed(let frame, let whole): return frame().map { videoImage($0, fit: whole) } ?? .empty()
         case .window: return WindowFeed.shared.frame().map { videoImage($0, fit: true) } ?? .empty()
         case .canvas(let src, let c, let part):
             let img: CIImage?
@@ -538,6 +540,8 @@ private final class OverlayRenderer {
         _ = store.show; _ = store.presentations
         _ = TestPatterns.shared.active
         _ = live.slideClicks
+        let cues = CameraCues.shared
+        _ = cues.phase; _ = cues.media.map { cues.showsWhole($0) }
     }
 
     private func observe() {
@@ -632,6 +636,8 @@ private final class OverlayRenderer {
             // A sermon picture in this screen's picture box is drawn with the upper layers instead (OverlaySnapshot).
             mediaKey = AnyHashable(m.id)
             switch m.kind {
+            case _ where CameraCues.shared.owns(m):
+                if !c.keying, let frames = FillFeeds.shared.frames(m) { mediaPicture = .feed(frames, whole: CameraCues.shared.showsWhole(m)) }
             case .video:
                 if let slot = MediaDeck.shared.slotIfShowing(m) {
                     mediaPicture = c.keying ? nil : .video(slot.feed)
@@ -687,7 +693,7 @@ private final class OverlayRenderer {
         lastAnnounceKey = announceKey
         let upperKey: AnyHashable = isStage ? AnyHashable(stageMedia == nil ? "stage" : "stage-media")
             : AnyHashable([slideKey, announceKey, AnyHashable(live.props), AnyHashable(live.message?.text), AnyHashable(store.show.lookID),
-                           AnyHashable(TestPatterns.shared.active[c.screenID])])
+                           AnyHashable(TestPatterns.shared.active[c.screenID]), AnyHashable(CameraCues.shared.media(on: c.screenID)?.id)])
 
         // Hold the live feeds the objects fill with while this output shows them.
         let fillFeeds = snapshot?.feeds ?? []

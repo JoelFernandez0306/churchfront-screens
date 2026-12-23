@@ -46,7 +46,12 @@ final class EditorHooks {
     var redo: (() -> Void)?
     var selectAll: (() -> Void)?
     var duplicate: (() -> Void)?
-    func clear() { undo = nil; redo = nil; selectAll = nil; duplicate = nil }
+    /// The editor the hooks belong to. When one editor opens over another, the one leaving may close after the new
+    /// one has set its hooks, and must not clear them.
+    private var owner: UUID?
+    func take(_ id: UUID) { owner = id; undo = nil; redo = nil; selectAll = nil }
+    func clear(_ id: UUID) { if owner == id { owner = nil; clear() } }
+    private func clear() { undo = nil; redo = nil; selectAll = nil; duplicate = nil }
 }
 
 @MainActor

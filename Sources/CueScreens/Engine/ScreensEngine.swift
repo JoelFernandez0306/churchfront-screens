@@ -56,6 +56,7 @@ struct ScreensState: Codable, Equatable {
     var focusPlaylistID: UUID?
     var focusItemIndex: Int?
     var lookID: UUID?
+    var cameraCue: UUID?
 
     @MainActor init(_ live: Live) {
         slide = live.slide; announcement = live.announcement
@@ -66,6 +67,7 @@ struct ScreensState: Codable, Equatable {
         timers = live.timers; showScreens = live.showScreens; stageLayouts = live.stageLayouts
         focusPresentationID = live.focusPresentationID; focusPlaylistID = live.focusPlaylistID; focusItemIndex = live.focusItemIndex
         lookID = live.store.show.lookID
+        cameraCue = CameraCues.shared.activeID
     }
 
     /// Something is on a layer.
@@ -105,6 +107,7 @@ struct ScreensState: Codable, Equatable {
             // The engine's copy of the show only: the app saves its own.
             var s = live.store.show; s.lookID = lookID; live.store.adoptShow(s)
         }
+        CameraCues.shared.mirror(cameraCue)
         if live.showScreens != showScreens { live.showScreens = showScreens; OutputWindows.shared.sync() }
     }
 }

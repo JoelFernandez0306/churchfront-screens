@@ -100,6 +100,7 @@ struct ShowMultiview: View {
     /// something up (a lower-third look ignores an empty slide), or for a stage screen, a slide is live.
     private func showsSomething(_ s: ScreenConfig) -> Bool {
         guard live.showScreens, s.output != .none else { return false }
+        if CameraCues.shared.cue(on: s.id) != nil { return true }
         if s.role == .stage { return live.currentSlide != nil }
         let look = store.liveLook(for: s.id)
         let l = look.layers

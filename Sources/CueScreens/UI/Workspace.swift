@@ -23,6 +23,9 @@ struct MainView: View {
                 EngineerWorkspace()
             } else if ui.mode == .broadcast {
                 BroadcastWorkspace()
+            } else if ui.editingChords, !ui.customizingShow, let id = ui.presentationID, store.presentation(id) != nil {
+                // The full chord editor: the song's slides where the service list was, its chords in the middle.
+                ChordScreen(presentationID: id).id(id)
             } else if ui.mode == .program && !ui.sidebar.showsSlides {
                 // Programmer's Looks and Canvases pages, beside the same sidebar.
                 HSplitView {
@@ -619,7 +622,7 @@ struct ClearBar: View {
     fileprivate var items: [Item] {
         [
             Item(title: "Slide", icon: "text.alignleft", key: "F2", action: .clear(.slide), on: live.currentSlide != nil),
-            Item(title: "Media", icon: "film", key: "F3", action: .clear(.media), on: live.media != nil),
+            Item(title: "Media", icon: "film", key: "F3", action: .clear(.media), on: live.media != nil || CameraCues.shared.isOn),
             Item(title: "Audio", icon: "speaker.wave.2", key: nil, action: .stopAudio, on: live.audio != nil),
             Item(title: "Overlays", icon: "square.on.square", key: "F4", action: .clear(.props), on: !live.props.isEmpty),
             Item(title: "Messages", icon: "text.bubble", key: "F5", action: .clear(.messages), on: live.message != nil),
@@ -630,6 +633,7 @@ struct ClearBar: View {
 
     private var anythingLive: Bool {
         live.currentSlide != nil || live.media != nil || live.audio != nil || !live.props.isEmpty || live.message != nil || live.announcement != nil
+            || CameraCues.shared.isOn
     }
 
     var body: some View {

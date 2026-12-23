@@ -336,6 +336,8 @@ struct SlideThumbRail: View {
     var theme: Theme
     /// One row along the bottom of the editor.
     var horizontal = false
+    /// A note on each slide that has chords, for the chord editor.
+    var marksChords = false
 
     var body: some View {
         if horizontal { strip } else { column }
@@ -415,6 +417,7 @@ struct SlideThumbRail: View {
                 .padding(10)
             }
             .onAppear { if let slideID { proxy.scrollTo(slideID, anchor: .center) } }
+            .onChange(of: slideID) { _, id in if let id { withAnimation { proxy.scrollTo(id) } } }
         }
     }
 
@@ -425,6 +428,13 @@ struct SlideThumbRail: View {
             Text("\(n)").font(Signal.sans(9, .bold)).foregroundStyle(.white)
                 .padding(.horizontal, 4).padding(.vertical, 1)
                 .background(RoundedRectangle(cornerRadius: 3).fill(Color.black.opacity(0.6))).padding(3)
+        }
+        .overlay(alignment: .topTrailing) {
+            if marksChords, s.chords != nil {
+                Image(systemName: "music.note").font(.system(size: 9, weight: .bold)).foregroundStyle(Signal.accent)
+                    .padding(4).background(RoundedRectangle(cornerRadius: 3).fill(Color.black.opacity(0.6))).padding(3)
+                    .help("This slide has chords")
+            }
         }
         .aspectRatio(16 / 9, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 4))
