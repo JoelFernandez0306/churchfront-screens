@@ -15,6 +15,12 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   use the Documents folder), the app says so instead of quietly starting on the starting looks and themes.
 
 ### Added
+- Import everything from ProPresenter (Import sheet, Switching from ProPresenter): all libraries, playlists and media
+  in one step, with progress and a list of what to check. Songs with one name in two libraries both come in, the
+  second named for its library, and playlists point at the right one. Playlists that share a name both come in.
+  Media is copied without holding up the app and never fills the disk. Timers, messages and playlist arrangements come
+  from ProPresenter's published network API when it is open. A folder copied from another computer works too.
+- Importing a folder also reads ProPresenter 6 files in it.
 - Camera cues, starting with the Baptism Cue: a button under Churchfront Cues puts a phone's NDI camera (or any
   camera) on chosen screens, and pressing it again gives them back. The screens change only once a picture is
   arriving, the live words can show in a bar of their own over it, and slides, tracks and macros carry on underneath.

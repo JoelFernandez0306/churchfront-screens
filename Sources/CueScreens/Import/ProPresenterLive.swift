@@ -112,6 +112,21 @@ enum ProPresenterLive {
         return r
     }
 
+    /// The arrangement each playlist plays its presentations in, as the network API tells it, in playlist order.
+    static func arrangements(port given: Int? = nil) async -> [(playlist: String, items: [(name: String, arrangement: String)])] {
+        guard let port = given ?? port, let list = try? await get("v1/playlists", port: port) as? [[String: Any]] else { return [] }
+        var out: [(playlist: String, items: [(name: String, arrangement: String)])] = []
+        for e in flatten(list) {
+            guard let id = e.id, let detail = try? await get("v1/playlist/\(id)", port: port) as? [String: Any] else { continue }
+            let items = (detail["items"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "presentation" }.map { i in
+                (name: (i["id"] as? [String: Any])?["name"] as? String ?? "",
+                 arrangement: (i["presentation_info"] as? [String: Any])?["arrangement_name"] as? String ?? "")
+            }
+            out.append((e.name, items))
+        }
+        return out
+    }
+
     /// Playlists, including those inside playlist folders.
     private static func flatten(_ list: [[String: Any]]) -> [(id: String?, name: String)] {
         var out: [(String?, String)] = []
