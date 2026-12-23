@@ -34,18 +34,18 @@ jobs:
           BUILD_NUMBER=$(date -u +%Y%m%d.%H%M%S)
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
           BUILD_NUMBER=$BUILD_NUMBER FAST=1 zsh Tools/make_app.sh release
-          ditto -c -k --keepParent "Release/Churchfront Screens.app" Churchfront-Screens.zip
+          ditto -c -k --keepParent "Release/Innovation Screens.app" Innovation-Screens.zip
       - name: Keep the zipped app with this run
         uses: actions/upload-artifact@v4
         with:
-          name: Churchfront-Screens-${{ env.BUILD_NUMBER }}
-          path: Churchfront-Screens.zip
+          name: Innovation-Screens-${{ env.BUILD_NUMBER }}
+          path: Innovation-Screens.zip
           retention-days: 30
       - name: Publish the release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-$BUILD_NUMBER" Churchfront-Screens.zip --target "$GITHUB_SHA" \
+          gh release create "build-$BUILD_NUMBER" Innovation-Screens.zip --target "$GITHUB_SHA" \
             --title "Build $BUILD_NUMBER" \
-            --notes "Download Churchfront-Screens.zip, open it, and move Churchfront Screens to Applications. Later builds install from Settings, Updates."
+            --notes "Download Innovation-Screens.zip, open it, and move Innovation Screens to Applications. Later builds install from Settings, Updates."

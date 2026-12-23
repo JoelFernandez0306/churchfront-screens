@@ -102,8 +102,8 @@ struct Toolbar: View {
         HStack(spacing: 0) {
             HStack(spacing: 12) {
                 HStack(spacing: 7) {
-                    CueScreensLogo().frame(width: 18, height: 19)
-                    Text("SCREENS").font(Signal.sans(13, .bold)).tracking(13 * 0.09)   // the logo says Churchfront
+                    Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high).frame(width: 26, height: 26)   // the app icon
+                    Text("SCREENS").font(Signal.sans(13, .bold)).tracking(13 * 0.09)
                 }
                 .padding(.leading, 76)          // clear of the window buttons
                 Hairline(vertical: true).frame(height: 16)
@@ -771,7 +771,7 @@ enum SidebarWidth {
     static func openNarrow() {
         // After the first layout and the first-launch window fit.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            guard let w = NSApp.windows.first(where: { $0.title == "Churchfront Screens" }),
+            guard let w = NSApp.windows.first(where: { $0.title == "Innovation Screens" }),
                   let content = w.contentView, let split = splitView(in: content) else { return }
             let total = split.bounds.width, d = split.dividerThickness
             let left = max(minimum, sidebar)

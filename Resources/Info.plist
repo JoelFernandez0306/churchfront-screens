@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Churchfront Screens</string>
+	<string>Innovation Screens</string>
 	<key>CFBundleExecutable</key>
 	<string>CueScreens</string>
 	<key>CFBundleIconFile</key>
@@ -11,7 +11,7 @@
 	<key>CFBundleIdentifier</key>
 	<string>com.churchfront.cuescreens</string>
 	<key>CFBundleName</key>
-	<string>Churchfront Screens</string>
+	<string>Innovation Screens</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -31,13 +31,13 @@
 		<string>_cfshow._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Churchfront Screens shows your cameras and capture cards on the screens when you choose them as a video input.</string>
+	<string>Innovation Screens shows your cameras and capture cards on the screens when you choose them as a video input.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Churchfront Screens listens for RossTalk, TCP, UDP, OSC and remote control from your switcher, Stream Deck and phones, and sends commands to your other gear.</string>
+	<string>Innovation Screens listens for RossTalk, TCP, UDP, OSC and remote control from your switcher, Stream Deck and phones, and sends commands to your other gear.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Churchfront Screens listens while you hold the microphone button, so you can run the service by voice, and records or streams sound from the audio input you choose.</string>
+	<string>Innovation Screens listens while you hold the microphone button, so you can run the service by voice, and records or streams sound from the audio input you choose.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
@@ -50,7 +50,7 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Churchfront Screens song section</string>
+			<string>Innovation Screens song section</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.churchfront.cuescreens.section</string>
 		</dict>
@@ -60,7 +60,7 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Churchfront Screens slide</string>
+			<string>Innovation Screens slide</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.churchfront.cuescreens.slide</string>
 		</dict>
@@ -70,7 +70,7 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Churchfront Screens command</string>
+			<string>Innovation Screens command</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.churchfront.cuescreens.command</string>
 		</dict>

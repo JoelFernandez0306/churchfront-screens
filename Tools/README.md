@@ -2,11 +2,11 @@
 
 | Script | What it does |
 |---|---|
-| `make_app.sh [debug\|release]` | Builds `Release/Churchfront Screens.app` (ad hoc signed). |
+| `make_app.sh [debug\|release]` | Builds `Release/Innovation Screens.app` (ad hoc signed). |
 | `build_release.sh` | Builds, signs and notarizes a release, and packages the Claude connector. |
 | `make_mcpb.sh` | Packages the Claude connector (`cuescreens-mcp`) as an `.mcpb` bundle. |
 | `release.entitlements` | Entitlements for the signed release. |
-| `make_icons.swift` | Draws the app icon (`Resources/AppIcon.icns`, `Design/Icon/app-icon-1024.png`). |
+| `make_icons.swift` | Draws Churchfront's original app icon. The church's icon (`Resources/AppIcon.icns`, `Design/Icon`, `Design/Logo/mark-icon-1024.png`) comes from `design/app-icons` in the church-platform repo. |
 | `make_logo.swift` | Draws the Screens mark in each brand colour (`Design/Logo`). |
 | `make_motion.swift` | Renders generic, seamlessly looping motion backgrounds for testing and demos. |
 

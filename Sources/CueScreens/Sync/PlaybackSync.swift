@@ -84,7 +84,7 @@ final class PlaybackSync {
             let tcp = NWParameters.tcp
             tcp.allowLocalEndpointReuse = true
             let l = try NWListener(using: tcp, on: port)
-            l.service = NWListener.Service(name: Host.current().localizedName ?? "Churchfront Screens", type: "_cfsync._tcp")
+            l.service = NWListener.Service(name: Host.current().localizedName ?? "Innovation Screens", type: "_cfsync._tcp")
             l.newConnectionHandler = { [weak self] c in
                 // Another computer only when the operator allowed control from other computers (NetAccess).
                 guard NetAccess.allows(c.endpoint) else { c.cancel(); return }
