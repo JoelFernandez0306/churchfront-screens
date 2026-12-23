@@ -142,8 +142,7 @@ struct ChordLineEditor: View {
                         .fixedSize()
                         .padding(.horizontal, 3)
                         .background(RoundedRectangle(cornerRadius: Signal.rXS).fill(dragging == i || editing == .chord(i) ? Signal.accentSoft : .clear))
-                        .offset(x: CGFloat(p.at) * cw - 3 + (dragging == i ? dragOffset : 0),
-                                y: chordHeight - CGFloat(rows[i] + 1) * rowHeight)
+                        .offset(spot(i, p.at, cw, top: chordHeight - CGFloat(rows[i] + 1) * rowHeight))
                         .gesture(DragGesture(minimumDistance: 3)
                             .onChanged { v in dragging = i; dragOffset = v.translation.width }
                             .onEnded { v in
@@ -180,7 +179,7 @@ struct ChordLineEditor: View {
             return true
         }
         .popover(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }),
-                 attachmentAnchor: .rect(.rect(CGRect(x: CGFloat(mark(placed, cw, text) ?? 0) * cw, y: 0, width: cw, height: chordHeight))),
+                 attachmentAnchor: .rect(.rect(markRect(placed, cw, text, height: chordHeight))),
                  arrowEdge: .top) {
             chordPopover(text, placed)
         }
@@ -199,6 +198,17 @@ struct ChordLineEditor: View {
         case .chord(let i): return placed.indices.contains(i) ? placed[i].at : nil
         case nil: return nil
         }
+    }
+
+    /// Where a chord is drawn, following the pointer while it is dragged.
+    private func spot(_ i: Int, _ at: Int, _ cw: CGFloat, top: CGFloat) -> CGSize {
+        let moved: CGFloat = dragging == i ? dragOffset : 0
+        return CGSize(width: CGFloat(at) * cw - 3 + moved, height: top)
+    }
+
+    /// What the popover points at.
+    private func markRect(_ placed: [ChordSheet.Placed], _ cw: CGFloat, _ text: String, height: CGFloat) -> CGRect {
+        CGRect(x: CGFloat(mark(placed, cw, text) ?? 0) * cw, y: 0, width: cw, height: height)
     }
 
     private func touch(_ x: CGFloat, _ cw: CGFloat, _ text: String, _ placed: [ChordSheet.Placed]) {

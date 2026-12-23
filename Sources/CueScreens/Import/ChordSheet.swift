@@ -45,7 +45,7 @@ enum ChordSheet {
         let c = parts.joined(separator: "/")
         // Only when what follows the note looks like a chord: "bridge" or "add" is a word.
         guard let parsed = Transpose.parse(c),
-              parsed.quality.range(of: #"^(maj|min|m|M|dim|aug|sus|add|no|alt|[0-9#b+()°ø-])*$"#, options: .regularExpression) != nil else { return t }
+              parsed.quality.range(of: #"^(maj|min|m|M|dim|aug|sus|add|no|alt|[0-9#b+()/°ø-])*$"#, options: .regularExpression) != nil else { return t }
         return c
     }
 
