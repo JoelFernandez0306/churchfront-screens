@@ -50,6 +50,7 @@ enum BugfixSelfTest {
             screenMenu(check)
             await cameraCues(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await chordEditor(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
+            await stageText(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
             if let d = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) {
@@ -1473,6 +1474,67 @@ enum BugfixSelfTest {
         check("chords.copySection", full.groups[1].slides[0].chords == "[D]Windows full of evening\n[G]waiting for the [C]light")
         ui.presentationID = was.1; ui.selectedSlideID = was.2; ui.itemIndex = was.3; ui.mode = was.4; ui.editing = was.0
         store.delete(full.id)
+    }
+
+    /// A stage item's words sit where the editor puts them, plain or with chords, and change font.
+    private static func stageText(_ check: (String, Bool) -> Void, pictures: URL) async {
+        // Which part of the box the words are drawn in, as (across, down) from 0 to 2, or nil when nothing is drawn.
+        func place(_ v: some View) async -> [Int]? {
+            let size = CGSize(width: 900, height: 600)
+            let host = NSHostingView(rootView: AnyView(v.frame(width: size.width, height: size.height).background(Color.black)))
+            host.frame = NSRect(origin: .zero, size: size)
+            host.layoutSubtreeIfNeeded()
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            host.layoutSubtreeIfNeeded()
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            var x0 = Int.max, x1 = -1, y0 = Int.max, y1 = -1
+            for y in stride(from: 0, to: rep.pixelsHigh, by: 4) {
+                for x in stride(from: 0, to: rep.pixelsWide, by: 4) where (rep.colorAt(x: x, y: y)?.brightnessComponent ?? 0) > 0.5 {
+                    x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
+                }
+            }
+            guard x1 >= 0 else { return nil }
+            return [(x0 + x1) * 3 / 2 / rep.pixelsWide, (y0 + y1) * 3 / 2 / rep.pixelsHigh]
+        }
+
+        let store = Store.shared, live = Live.shared
+        let box = Box(x: 0, y: 0, w: 900, h: 600)
+        var words = StageItem(kind: .currentText, box: box, size: 48)
+        check("stageText.usualPlaces", TextSpot(of: words).title == "Top left" && TextSpot(of: StageItem(kind: .clock, box: box)).title == "Center")
+        check("stageText.whichKinds", words.hasText && !StageItem(kind: .nextSlide, box: box).hasText && !StageItem(kind: .screen, box: box).hasText)
+
+        var chorded = Slide.text("Rivers"); chorded.chords = "[G]Ri[C]vers"
+        let song = Presentation(name: "Stage Text Song", kind: .song, groups: [SlideGroup(name: "Verse 1", color: .white, slides: [.text("Lantern"), chorded])])
+        store.update(song)
+        for (n, name) in [(0, "plain"), (1, "chords")] {
+            live.perform(.triggerSlide(presentation: song.id, index: n), source: "test")
+            var wrong: [String] = []
+            for (down, row) in TextSpot.rows.enumerated() {
+                for (across, spot) in row.enumerated() {
+                    spot.apply(to: &words)
+                    if await place(StageItemView(item: words)) != [across, down] { wrong.append(spot.title) }
+                }
+            }
+            if !wrong.isEmpty { print("stageText.\(name) out of place: \(wrong)") }
+            check("stageText.\(name)", wrong.isEmpty)
+        }
+
+        // Saved with the layout; a font this Mac doesn't have stays in the list.
+        words.font = "Made-up Sans"; words.weight = 800
+        let back = (try? JSONEncoder().encode(words)).flatMap { try? JSONDecoder().decode(StageItem.self, from: $0) }
+        check("stageText.saved", back == words && back?.shownFont == "Made-up Sans" && back?.shownWeight == 800)
+        check("stageText.missingFontListed", StageTextChoices.fonts(including: "Made-up Sans").contains("Made-up Sans"))
+
+        // The editor, with the words at the bottom right in another font.
+        var layout = Defaults.stageLayout()
+        if let i = layout.items.firstIndex(where: { $0.kind == .currentText }) {
+            layout.items[i].font = "Georgia"; layout.items[i].vAlign = .bottom; layout.items[i].hAlign = .trailing
+            await picture(StageLayoutEditor(layout: .constant(layout), selection: layout.items[i].id).foregroundStyle(Signal.ink).font(Signal.body).tint(Signal.accent).padding(18),
+                          CGSize(width: 1240, height: 720), pictures.appendingPathComponent("stage_text_editor.png"))
+        }
+        live.perform(.clearAll, source: "test")
+        store.delete(song.id)
     }
 
     /// Saves a view as a picture beside the report, to look at.
