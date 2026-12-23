@@ -7,7 +7,7 @@ screen in the room, the stage and the stream. It can be set up and run by talkin
 
 Innovation Church's own version of [Churchfront Screens](https://github.com/Churchfront/churchfront-screens), made by
 [Churchfront](https://churchfront.com) and changed for this church under the Apache 2.0 license. It shares its icon
-style with the church's other apps (Innovation Video, Tracks and Lighting).
+style with the church's other apps (Innovation Video, Lyrics and Lighting).
 
 ## Download
 
