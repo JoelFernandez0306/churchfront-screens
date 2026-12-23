@@ -116,6 +116,24 @@ extension BugfixSelfTest {
         check("ppl.originalsKept", fm.fileExists(atPath: ws.appendingPathComponent("Media/Assets/ppl-bg.png").path)
               && fm.fileExists(atPath: ws.appendingPathComponent("Libraries/Main/PPL Lantern.pro").path))
 
+        // Props become overlays: the media file of the same name when there is one, else ProPresenter's picture.
+        let keepProps = store.show.props
+        let theirs = [(id: "a", name: "ppl-extra"), (id: "b", name: "PPL Cross/Star"), (id: "c", name: "PPL Gone")]
+        final class Asked { var ids: [String] = [] }
+        let asked = Asked()
+        let answer: @MainActor (String) async -> Data? = { id in asked.ids.append(id); return id == "b" ? Data([9, 9]) : nil }
+        let props = await ProPresenterLive.addProps(theirs, picture: answer)
+        let video = store.show.props.first { $0.name == "ppl-extra" }?.elements.first?.media
+        let still = store.show.props.first { $0.name == "PPL Cross/Star" }?.elements.first?.media
+        check("ppl.propVideo", video?.kind == .video && video?.name == "ppl-extra.mp4" && video?.loop == true)
+        check("ppl.propPicture", still?.kind == .image && still.map { fm.fileExists(atPath: $0.path) } == true && asked.ids == ["b", "c"])
+        check("ppl.propsTold", props.lines == ["Props: 2 added as overlays"] && props.check.contains { $0.contains("PPL Gone") })
+        let again = await ProPresenterLive.addProps(Array(theirs.prefix(2)), picture: answer)
+        check("ppl.propsOnce", again.lines == ["Props: 0 added as overlays, 2 already here"] && store.show.props.count == keepProps.count + 2)
+        await picture(ShowMultiview(), CGSize(width: 360, height: 900), pictures.appendingPathComponent("show-overlays.png"))
+        store.editShow { $0.props = keepProps }
+        if let still { try? fm.removeItem(atPath: still.path) }
+
         await picture(ImportSheet(), CGSize(width: 520, height: 700), pictures.appendingPathComponent("import-sheet.png"))
 
         for p in store.presentations where !before.contains(p.id) { store.delete(p.id) }

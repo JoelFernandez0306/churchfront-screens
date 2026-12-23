@@ -4,7 +4,8 @@ import AppKit
 /// Show mode's right side. During a service the operator cues from the playlist and watches what
 /// goes out, so the whole column is a multiview: every screen stacked full width in the screen order,
 /// each at its own shape, with a red edge while it is on air. The macros sit open under the screens as part
-/// of the outputs (they fold away from their header; number keys fire them either way), and the output meter
+/// of the outputs (they fold away from their header; number keys fire them either way), with the overlays
+/// under them in a section that folds the same way, and the output meter
 /// runs across under the screens. Right-click a screen to edit how it looks, or to add another like it.
 struct ShowMultiview: View {
     var store = Store.shared
@@ -14,6 +15,7 @@ struct ShowMultiview: View {
     @AppStorage("multiviewHidden") private var hiddenRaw = ""
     /// Open unless the operator folds them: hidden macros went unnoticed. A new key, so a drawer closed before starts open.
     @AppStorage("outputsMacrosOpen") private var macrosOpen = true
+    @AppStorage("outputsOverlaysOpen") private var overlaysOpen = true
     @AppStorage("mixerOpen") private var mixerOpen = false
     /// Classic scroll bars (a mouse plugged in) take width; overlay ones don't (as in the Outputs grid).
     @State private var scrollerStyle = NSScroller.preferredScrollerStyle
@@ -54,11 +56,24 @@ struct ShowMultiview: View {
                 meterBar
                 if mixerOpen { Hairline(); MixerPanel() }
                 Hairline()
+                // Open together, the two sections share the room one has alone, so the screens stay in view.
+                let both = macrosOpen && overlaysOpen && UIState.shared.shows(.overlays)
+                let section = both ? max(150, geo.size.height * 0.26) : max(220, geo.size.height * 0.45)
                 drawerHeader
-                if macrosOpen {
-                    OperatorPanel()
-                        .frame(height: max(220, geo.size.height * 0.45))
+                if macrosOpen { OperatorPanel().frame(height: section) }
+                VStack(spacing: 0) {
+                    Hairline()
+                    overlaysHeader
+                    if overlaysOpen {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 0) { PropsTool() }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 16)
+                        }
+                        .frame(height: section)
+                    }
                 }
+                .showGate(.overlays)
             }
         }
         .background(Brand.panel)
@@ -171,6 +186,28 @@ struct ShowMultiview: View {
         .padding(.horizontal, 14).frame(height: 34)
         .onAppear { deck.startMeter() }
         .help("Sound going out: music, slide audio and videos")
+    }
+
+    private var overlaysHeader: some View {
+        Button { withAnimation(.easeOut(duration: 0.18)) { overlaysOpen.toggle() } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "square.on.square").font(.system(size: 10))
+                Text("Overlays").font(Signal.sans(12, .semibold))
+                Spacer()
+                if !live.props.isEmpty {
+                    Text("\(live.props.count) on").font(Signal.sans(10, .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 5).padding(.vertical, 1)
+                        .background(RoundedRectangle(cornerRadius: 3).fill(Signal.program))
+                }
+                Image(systemName: overlaysOpen ? "chevron.down" : "chevron.up").font(.system(size: 10, weight: .bold))
+            }
+            .foregroundStyle(Signal.inkMuted)
+            .padding(.horizontal, 14).frame(height: 34)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(Signal.surfaceHeader)
+        .help(overlaysOpen ? "Fold the overlays away" : "Show the overlays: pictures and videos over the screens")
     }
 
     private var drawerHeader: some View {

@@ -21,6 +21,11 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   use the Documents folder), the app says so instead of quietly starting on the starting looks and themes.
 
 ### Added
+- Overlays in Show mode: a section under Macros, with an Add button for a picture or video, a blank overlay, or the
+  props from ProPresenter. The "Shows on" line is now a menu that picks which screens show overlays, in this look or
+  in every look. It can be locked or hidden in Customize Show mode.
+- ProPresenter's props come over as overlays, in Import everything or from the Overlays section, through its published
+  network API. A prop named like a file in the media bin uses that file; any other comes over as a still picture.
 - Import everything from ProPresenter (Import sheet, Switching from ProPresenter): all libraries, playlists and media
   in one step, with progress and a list of what to check. Songs with one name in two libraries both come in, the
   second named for its library, and playlists point at the right one. Playlists that share a name both come in.

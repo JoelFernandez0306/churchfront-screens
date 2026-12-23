@@ -1304,6 +1304,23 @@ enum BugfixSelfTest {
         middleLook.screens[middle.id] = ScreenLook(layers: [.media, .props])
         middleLook.screens[sideScreen.id] = ScreenLook(layers: [.media, .slide])
         check("overlays.shownOn", OverlayTools.screens(showingOverlaysIn: middleLook, screens: [sideScreen, middle]) == ["Made-up middle"])
+        // Overlays kept to the middle screen, in one look and then in all of them.
+        var overlayShow = ShowConfig()
+        overlayShow.screens = [sideScreen, middle]
+        overlayShow.looks = [Look(name: "Made-up A"), Look(name: "Made-up B")]
+        let lookA = overlayShow.looks[0].id
+        OverlayTools.setShows(false, screen: sideScreen.id, look: lookA, in: &overlayShow)
+        let shownIn = { (i: Int) in OverlayTools.screens(showingOverlaysIn: overlayShow.looks[i], screens: overlayShow.screens) }
+        check("overlays.oneLook", shownIn(0) == ["Made-up middle"] && shownIn(1).count == 2
+              && overlayShow.looks[0].look(for: sideScreen.id).layers.contains(.slide))
+        OverlayTools.copyScreens(from: lookA, in: &overlayShow)
+        check("overlays.everyLook", shownIn(1) == ["Made-up middle"])
+        let set = ItemCollection(name: "Made-up set")
+        overlayShow.propCollections = [set]
+        let added = Prop(name: "Made-up overlay")
+        OverlayTools.add([added], collection: set.id, to: &overlayShow)
+        check("overlays.addedToCollection", overlayShow.props.contains { $0.id == added.id } && overlayShow.propCollections[0].items == [added.id])
+        check("overlays.inShowMode", ShowGate.overlays.standard == .open)
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }

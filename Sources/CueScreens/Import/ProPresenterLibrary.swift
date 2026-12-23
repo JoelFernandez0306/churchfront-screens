@@ -3,8 +3,8 @@ import Observation
 
 /// Moving a whole ProPresenter library here in one step: every presentation in every library, the
 /// playlists, and the pictures, videos and sounds, copied into this library so nothing depends on
-/// ProPresenter afterwards. With ProPresenter open on this Mac, its timers, messages and each playlist's
-/// arrangements come too, through its published network API. ProPresenter is only read, never changed.
+/// ProPresenter afterwards. With ProPresenter open on this Mac, its timers, messages, props (as
+/// overlays) and each playlist's arrangements come too, through its published network API. ProPresenter is only read, never changed.
 /// Running it again adds only what is new.
 @MainActor
 @Observable
@@ -259,17 +259,22 @@ final class ProPresenterLibrary {
 
         // What only ProPresenter itself can say, while it is open here.
         if isHere {
-            progress("Asking ProPresenter for timers and messages")
+            progress("Asking ProPresenter for timers, messages and props")
             do {
                 let live = try await ProPresenterLive.run(playlists: !found)
                 r.lines += live.lines.map { $0 + "." }
+                do {
+                    let props = try await ProPresenterLive.importProps()
+                    r.lines += props.lines.map { $0 + "." }
+                    r.check += props.check
+                } catch { r.check.append("Props did not come over. \(error.localizedDescription)") }
                 let set = setArrangements(await ProPresenterLive.arrangements(), on: lists.made)
                 if set > 0 { r.lines.append("Arrangements: \(set) playlist items set.") }
             } catch {
-                r.check.append("Timers, messages and playlist arrangements did not come over. \(error.localizedDescription)")
+                r.check.append("Timers, messages, props and playlist arrangements did not come over. \(error.localizedDescription)")
             }
         } else {
-            r.check.append("Timers, messages and playlist arrangements come only from ProPresenter open on this Mac.")
+            r.check.append("Timers, messages, props and playlist arrangements come only from ProPresenter open on this Mac.")
         }
         r.check += songs.failed + lists.problems + songs.notes
         store.saveNow()
