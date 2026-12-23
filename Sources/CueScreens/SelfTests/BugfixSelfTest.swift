@@ -1352,7 +1352,7 @@ enum BugfixSelfTest {
         check("cue.otherScreens", store.liveLook(for: main.id) == mainLook && MediaRouting.main(for: main, look: mainLook)?.id == background?.id)
         check("cue.liveUntouched", live.media?.id == background?.id && live.currentSlide?.slide.plainText == "la la")
         try? await Task.sleep(nanoseconds: 300_000_000)
-        await picture(CameraCueButton(cue: cue).padding(8), CGSize(width: 300, height: 64), pictures.appendingPathComponent("camera_cue_on.png"))
+        await picture(CueSwitches(), CGSize(width: 300, height: 110), pictures.appendingPathComponent("camera_cue_on.png"))
 
         // The song goes on, and a clear from the tracks leaves the camera up.
         live.perform(.next, source: "test")
@@ -1388,7 +1388,11 @@ enum BugfixSelfTest {
         check("pictureBox.saved", (try? JSONEncoder().encode(box)).flatMap { try? JSONDecoder().decode(PictureBox.self, from: $0) } == box)
 
         store.editShow { $0.cameraCues = [cue] }
-        await picture(CameraCueBar(), CGSize(width: 300, height: 64), pictures.appendingPathComponent("camera_cue_off.png"))
+        // Off and ready, its row is the size of the Churchfront Cues row; with no camera yet, a line says what to do.
+        func height(_ v: some View) -> CGFloat { NSHostingView(rootView: v.frame(width: 300)).fittingSize.height }
+        var empty = cue; empty.source = nil
+        check("cue.rowLikeCues", height(CameraCueRow(cue: cue)) == height(CueStackBar()) && height(CameraCueRow(cue: empty)) > height(CueStackBar()))
+        await picture(CueSwitches(), CGSize(width: 300, height: 72), pictures.appendingPathComponent("camera_cue_off.png"))
         await picture(CameraCueEditor(cueID: cue.id), CGSize(width: 1040, height: 760), pictures.appendingPathComponent("camera_cue_editor.png"))
         store.delete(song.id)
         store.editShow { $0 = before }

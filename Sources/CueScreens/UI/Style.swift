@@ -568,6 +568,19 @@ struct Badge: View {
     }
 }
 
+/// How a switch looks, for a row that is itself the button.
+struct SwitchFace: View {
+    var isOn: Bool
+    var body: some View {
+        ZStack(alignment: isOn ? .trailing : .leading) {
+            Capsule().fill(isOn ? Signal.accent : Signal.surfaceSunken)
+                .overlay(Capsule().stroke(isOn ? Signal.accent : Signal.lineStrong))
+            Circle().fill(isOn ? Signal.bg : Signal.inkSubtle).frame(width: 14, height: 14).padding(2)
+        }
+        .frame(width: 36, height: 20)
+    }
+}
+
 /// The Switch: an instant on and off setting.
 struct SignalSwitch: View {
     var label: String
@@ -575,12 +588,7 @@ struct SignalSwitch: View {
     var body: some View {
         Button { isOn.toggle() } label: {
             HStack(spacing: 8) {
-                ZStack(alignment: isOn ? .trailing : .leading) {
-                    Capsule().fill(isOn ? Signal.accent : Signal.surfaceSunken)
-                        .overlay(Capsule().stroke(isOn ? Signal.accent : Signal.lineStrong))
-                    Circle().fill(isOn ? Signal.bg : Signal.inkSubtle).frame(width: 14, height: 14).padding(2)
-                }
-                .frame(width: 36, height: 20)
+                SwitchFace(isOn: isOn)
                 Text(label).font(Signal.bodySm).foregroundStyle(Signal.ink)
             }
         }
