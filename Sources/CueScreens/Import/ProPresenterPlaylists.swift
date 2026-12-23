@@ -16,6 +16,7 @@ enum ProPresenterPlaylists {
         case header(String, RGBA?)
         case presentation(name: String, url: URL?, relative: String?)
         case placeholder(String)
+        case other(String)               // a kind of item this app doesn't read
     }
 
     struct Entry { var name: String; var items: [Item] }
@@ -47,7 +48,7 @@ enum ProPresenterPlaylists {
             return .presentation(name: name, url: url, relative: ref?.message(4)?.string(2))
         }
         if m.has(8) { return .placeholder(name) }
-        return nil
+        return .other(name)
     }
 
     /// The workspace ProPresenter has open (its own setting), else the
@@ -58,7 +59,12 @@ enum ProPresenterPlaylists {
             let u = URL(fileURLWithPath: (s as NSString).expandingTildeInPath)
             if FileManager.default.fileExists(atPath: u.appendingPathComponent("Libraries").path) { return u }
         }
-        return home.appendingPathComponent("Library/Application Support/RenewedVision/ProPresenter/UserWorkspaces/ProPresenter")
+        let support = home.appendingPathComponent("Library/Application Support/RenewedVision/ProPresenter/UserWorkspaces/ProPresenter")
+        let documents = home.appendingPathComponent("Documents/ProPresenter")
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: support.appendingPathComponent("Libraries").path),
+           fm.fileExists(atPath: documents.appendingPathComponent("Libraries").path) { return documents }
+        return support
     }
 
     static func isWorkspace(_ url: URL) -> Bool {
@@ -67,20 +73,37 @@ enum ProPresenterPlaylists {
             && fm.fileExists(atPath: url.appendingPathComponent("Playlists/Library").path)
     }
 
+    /// A playlist brought in, with what each of its presentations was called in ProPresenter.
+    struct Made { var id: UUID; var name: String; var items: [(name: String, itemID: UUID, presentation: UUID)] }
+    struct Imported { var made: [Made] = []; var lines: [String] = []; var kept = 0; var problems: [String] = [] }
+
+    /// How a presentation file is looked up in `known`: accents and capitals never tell two files apart.
+    static func key(_ url: URL) -> String {
+        url.standardizedFileURL.path.precomposedStringWithCanonicalMapping.lowercased()
+    }
+
     /// Brings a workspace's playlists in. Each presentation is found by its
-    /// file: imported from the workspace when the library doesn't have it, or
-    /// the library's copy of the same name. A playlist already here by name is
-    /// left alone. Headers keep their colors; placeholders come over as placeholders.
+    /// file: the one `known` says that file became, imported from the workspace when the library doesn't
+    /// have it, or the library's copy of the same name. A playlist that was already here by name is
+    /// left alone; two in ProPresenter with one name (in different folders) both come in, the second
+    /// numbered. Headers keep their colors; placeholders come over as placeholders.
     @MainActor
-    static func importPlaylists(workspace: URL) async -> [String] {
+    static func importPlaylists(workspace: URL, known: [String: UUID] = [:]) async -> Imported {
         let store = Store.shared
-        var lines: [String] = []
+        var out = Imported()
+        var made: [Playlist] = []
+        let before = Set(store.show.playlists.map { $0.name.lowercased() })
+        var taken = before
         for entry in read(workspace: workspace) {
-            guard !store.show.playlists.contains(where: { $0.name.caseInsensitiveCompare(entry.name) == .orderedSame }) else {
-                lines.append("Playlist \(entry.name): already here, left alone"); continue
+            guard !before.contains(entry.name.lowercased()) else {
+                out.kept += 1
+                out.lines.append("Playlist \(entry.name): already here, left alone"); continue
             }
-            var pl = Playlist(name: entry.name)
+            var pl = Playlist(name: LibraryBundle.unique(entry.name, taken: taken))
+            taken.insert(pl.name.lowercased())
+            var record = Made(id: pl.id, name: entry.name, items: [])
             var missing: [String] = []
+            var others = 0
             for item in entry.items {
                 switch item {
                 case .header(let name, let color):
@@ -88,30 +111,48 @@ enum ProPresenterPlaylists {
                     h.color = color
                     pl.items.append(h)
                 case .presentation(let name, let url, let relative):
-                    guard let p = await presentation(name: name, url: url, relative: relative, workspace: workspace) else {
+                    guard let p = await presentation(name: name, url: url, relative: relative, workspace: workspace, known: known) else {
                         missing.append(name); continue
                     }
-                    pl.items.append(PlaylistItem(kind: .presentation(p.id)))
+                    let it = PlaylistItem(kind: .presentation(p.id))
+                    record.items.append((name, it.id, p.id))
+                    pl.items.append(it)
                 case .placeholder(let name):
                     pl.items.append(PlaylistItem(kind: .placeholder(name)))
+                case .other:
+                    others += 1
                 }
             }
-            store.editShow { $0.playlists.append(pl) }
-            let count = pl.items.filter { if case .presentation = $0.kind { return true } else { return false } }.count
+            made.append(pl)
+            out.made.append(record)
+            let count = record.items.count
             let holders = pl.items.filter { if case .placeholder = $0.kind { return true } else { return false } }.count
-            var line = "Playlist \(entry.name): \(count) presentations, \(pl.items.count - count - holders) headers, \(holders) placeholders"
-            if !missing.isEmpty { line += "; not found: \(missing.joined(separator: ", "))" }
-            lines.append(line)
+            var line = "Playlist \(pl.name): \(count) presentations, \(pl.items.count - count - holders) headers, \(holders) placeholders"
+            var wrong: [String] = []
+            if !missing.isEmpty { wrong.append("not found: \(missing.joined(separator: ", "))") }
+            if others > 0 { wrong.append("\(others) other item\(others == 1 ? "" : "s") left out (media or a kind this app doesn't read)") }
+            if !wrong.isEmpty {
+                line += "; " + wrong.joined(separator: "; ")
+                out.problems.append("Playlist \(pl.name): " + wrong.joined(separator: "; "))
+            }
+            out.lines.append(line)
         }
-        return lines
+        if !made.isEmpty { store.editShow { $0.playlists += made } }
+        return out
     }
 
     @MainActor
-    private static func presentation(name: String, url: URL?, relative: String?, workspace: URL) async -> Presentation? {
+    private static func presentation(name: String, url: URL?, relative: String?, workspace: URL, known: [String: UUID]) async -> Presentation? {
         let store = Store.shared
         let fm = FileManager.default
-        // The file in this workspace first (its relative path), then where the URL says.
-        let files = [relative.map { workspace.appendingPathComponent($0) }, url].compactMap { $0 }.filter { fm.fileExists(atPath: $0.path) }
+        // The file in this workspace first (its relative path), then where the URL says, then the same
+        // place under this workspace's Libraries (a workspace copied from another Mac).
+        var places = [relative.map { workspace.appendingPathComponent($0) }, url].compactMap { $0 }
+        if let parts = url?.pathComponents, let i = parts.lastIndex(of: "Libraries") {
+            places.append(workspace.appendingPathComponent(parts[i...].joined(separator: "/")))
+        }
+        for f in places { if let id = known[key(f)], let p = store.presentation(id) { return p } }
+        let files = places.filter { fm.fileExists(atPath: $0.path) }
         let title = files.first.map { ProPresenterImport.cleanTitle($0.deletingPathExtension().lastPathComponent) } ?? name
         if let p = store.presentations.first(where: { $0.name.caseInsensitiveCompare(title) == .orderedSame }) { return p }
         if let f = files.first {

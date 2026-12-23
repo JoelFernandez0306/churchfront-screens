@@ -43,6 +43,7 @@ enum BugfixSelfTest {
             await securityGuards(check)
             await compatibility(check)
             churchPlan(check)
+            await proPresenterLibrary(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             streamLayout(check)
             markedNotes(check)
             churchUpdates(check)
@@ -1462,7 +1463,7 @@ enum BugfixSelfTest {
     }
 
     /// Saves a view as a picture beside the report, to look at.
-    private static func picture(_ v: some View, _ size: CGSize, _ file: URL) async {
+    static func picture(_ v: some View, _ size: CGSize, _ file: URL) async {
         let host = NSHostingView(rootView: AnyView(v.frame(width: size.width, height: size.height).background(Signal.surface)))
         host.appearance = NSAppearance(named: .darkAqua)
         host.frame = NSRect(origin: .zero, size: size)
