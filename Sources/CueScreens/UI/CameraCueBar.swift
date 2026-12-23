@@ -1,21 +1,29 @@
 import SwiftUI
 
-/// The camera cues, one big button each, along the bottom of the left column under Churchfront Cues: press for the
-/// camera on the screens, press again for back to normal. In Show and Edit mode alike. Right-click to set it up.
+/// The switches of the left column: Churchfront Cues, with the camera cues right under it. The same with the
+/// Churchfront Cues panel open or closed, so the Baptism Cue never ends up below an open panel.
+struct CueSwitches: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            CueStackBar()
+            CameraCueBar()
+        }
+    }
+}
+
+/// The camera cues, one row each, made like the Churchfront Cues row: press for the camera on the screens, press
+/// again for back to normal. In Show and Edit mode alike. Right-click to set it up.
 struct CameraCueBar: View {
     var store = Store.shared
 
     var body: some View {
-        VStack(spacing: 6) {
-            ForEach(store.show.cameraCues) { CameraCueButton(cue: $0) }
+        VStack(spacing: 0) {
+            ForEach(store.show.cameraCues) { CameraCueRow(cue: $0) }
         }
-        .padding(store.show.cameraCues.isEmpty ? 0 : 8)
-        .background(Signal.surfaceHeader)
-        .overlay(alignment: .top) { Hairline() }
     }
 }
 
-struct CameraCueButton: View {
+struct CameraCueRow: View {
     var cue: CameraCue
     var cues = CameraCues.shared
     var store = Store.shared
@@ -36,21 +44,26 @@ struct CameraCueButton: View {
 
     var body: some View {
         Button(action: press) {
-            HStack(spacing: 10) {
-                Image(systemName: status == .on ? "video.fill" : "video").font(.system(size: 14, weight: .semibold)).frame(width: 20)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(cue.name).font(Signal.sans(13, .bold)).lineLimit(1)
-                    Text(detail).font(Signal.sans(11)).opacity(0.85).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 8) {
+                    Circle().fill(dot).frame(width: 6, height: 6)
+                    Caps(cue.name, color: status == .on ? Signal.ink : Signal.inkMuted).lineLimit(1)
+                    Spacer(minLength: 4)
+                    if status == .waiting { ProgressView().controlSize(.small) }
+                    SwitchFace(isOn: status != .off).padding(.trailing, 8)   // in line with the switch above
                 }
-                Spacer(minLength: 4)
-                if status == .on { Text("ON").font(Signal.sans(11, .heavy)) }
-                if status == .waiting { ProgressView().controlSize(.small) }
+                .frame(height: 36)
+                if let detail {
+                    Text(detail).font(Signal.sans(11)).foregroundStyle(status == .off ? Signal.inkSubtle : Signal.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 14).padding(.bottom, 8)
+                }
             }
-            .foregroundStyle(status == .on ? Signal.onDanger : Signal.ink)
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Signal.rMD).fill(fill))
-            .overlay(RoundedRectangle(cornerRadius: Signal.rMD).stroke(border))
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(tint)
+            .background(Signal.surfaceHeader)
+            .overlay(alignment: .top) { Hairline() }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -67,30 +80,37 @@ struct CameraCueButton: View {
         if status == .off, needsSetup { CameraCueWindow.open(cue.id) } else { cues.press(cue.id) }
     }
 
-    private var detail: String {
+    /// The line under the name: what is missing, or what is happening. Nothing when it is off and ready.
+    private var detail: String? {
         switch status {
         case .off:
             if cue.source == nil { return "Press to choose the camera" }
             if screenNames.isEmpty { return "Press to choose the screens" }
-            return "Show on \(screenNames.joined(separator: ", "))"
+            return nil
         case .waiting:
             guard case .waiting(_, since: let since) = cues.phase, live.now.timeIntervalSince(since) > 4 else { return "Connecting to the camera…" }
             if cue.source?.kind == .ndi, NDIFeed.runtime == nil { return "NDI isn't installed on this Mac" }
             return "No picture yet. Open the camera app on the phone. Press to cancel."
         case .on:
-            return cues.stalled ? "The picture stopped. Check the phone, or press for normal." : "On the screens. Press for back to normal."
+            return cues.stalled ? "The picture stopped. Check the phone, or press for normal."
+                                : "On \(screenNames.joined(separator: ", ")). Press for back to normal."
         }
     }
 
-    private var fill: Color {
+    private var dot: Color {
         switch status {
         case .on: cues.stalled ? Signal.warning : Signal.program
-        case .waiting: Signal.warningSoft
-        case .off: hovering ? Signal.surfaceRaised : Signal.surface
+        case .waiting: Signal.warning
+        case .off: Signal.inkSubtle
         }
     }
-    private var border: Color {
-        switch status { case .on: .clear; case .waiting: Signal.warning; case .off: Signal.lineStrong }
+    /// Colored only while the camera is on or connecting, so nobody forgets it is up.
+    private var tint: Color {
+        switch status {
+        case .on: cues.stalled ? Signal.warningSoft : Signal.program.opacity(0.22)
+        case .waiting: Signal.warningSoft
+        case .off: hovering ? Signal.surfaceRaised : .clear
+        }
     }
 
     @ViewBuilder private var menu: some View {

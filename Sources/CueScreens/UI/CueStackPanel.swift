@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The switch for the CueStack panel, along the bottom of the left column.
+/// The switch for the CueStack panel, in the left column.
 struct CueStackBar: View {
     @Bindable var ui = UIState.shared
     var link = CueStackLink.shared
@@ -46,7 +46,7 @@ struct CueStackPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            CueStackBar()
+            CueSwitches()
             switch link.status {
             case .connected: connected
             case .noShow: notice("Churchfront Cues is running with no show open.", button: ("Open Churchfront Cues", { link.reveal() }))

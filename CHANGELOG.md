@@ -20,7 +20,7 @@ All notable changes to Churchfront Screens are recorded here. The format follows
   words to add a chord, drag chords to move them, pick a chord once and place it many times, copy a verse's chords
   to the other verses, change key, and fix chords whose slide has new words. Done goes back. The small chord section in
   the slide editor stays, with an Open full editor button.
-- Camera cues, starting with the Baptism Cue: a button under Churchfront Cues puts a phone's NDI camera (or any
+- Camera cues, starting with the Baptism Cue: a switch right under Churchfront Cues puts a phone's NDI camera (or any
   camera) on chosen screens, and pressing it again gives them back. The screens change only once a picture is
   arriving, the live words can show in a bar of their own over it, and slides, tracks and macros carry on underneath.
   Screens that may feed the stream are left out unless picked, and are marked in the editor. Right-click to edit.
