@@ -9,12 +9,17 @@ on:
 jobs:
   build:
     # macOS 26: the app uses the macOS 26 SDK (SpeechAnalyzer for the guide track and lyric timing, behind
-    # @available checks), so the runner needs Xcode 26. The app still runs on macOS 14 and later.
-    runs-on: macos-26
+    # @available checks), so the runner needs Xcode 26. The app still runs on macOS 14 and later. The macOS 15
+    # runners carry Xcode 26 too and are easier to get: GitHub drops a job that waits 15 minutes for a runner.
+    runs-on: macos-15
     permissions:
       contents: write   # the release step publishes the church's build; it runs only on main
     steps:
       - uses: actions/checkout@v4
+      - name: Use the newest Xcode 26
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
       - name: Swift version
         run: |
           xcodebuild -version
