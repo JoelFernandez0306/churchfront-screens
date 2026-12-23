@@ -23,6 +23,18 @@ jobs:
         run: swift build
       - name: Self-tests (main regression suite, on a throwaway library)
         run: LIMIT=600 zsh Tools/dev/run_selftests.sh
+      # The pictures some checks save of new controls, to look at in review.
+      - name: Collect self-test pictures
+        if: always()
+        run: mkdir -p pictures && find "${TMPDIR:-/tmp}" -path '*screens-selftests*' -name '*.png' -exec cp {} pictures/ \; || true
+      - name: Keep self-test pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-pictures
+          path: pictures/*.png
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Release build
         run: swift build -c release
       - name: App bundle

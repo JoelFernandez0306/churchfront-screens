@@ -42,6 +42,7 @@ struct ChangeEntry: Identifiable {
         case "serviceTimes": "service times"
         case "transition", "slideTransition", "mediaTransition": "transitions"
         case "lowerThirds": "lower thirds"
+        case "cameraCues": "camera cues"
         default: "settings"
         }
     }

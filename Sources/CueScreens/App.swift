@@ -118,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if live.slide != nil { showing.append("slides") }
             if live.announcement != nil { showing.append("announcements") }
             if live.media != nil { showing.append("media") }
+            if let cue = CameraCues.shared.showing { showing.append("the \(cue.name) camera") }
             if live.audio != nil { showing.append("music") }
             if !live.props.isEmpty { showing.append("overlays") }
             if live.message != nil { showing.append("a message") }

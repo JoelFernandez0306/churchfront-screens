@@ -24,6 +24,7 @@ extension MediaRef {
 enum MediaRouting {
     /// The main media layer for one screen: picked screens first, then the look (presentation screens only).
     static func main(for screen: ScreenConfig?, look: ScreenLook) -> MediaRef? {
+        if let screen, let m = CameraCues.shared.media(on: screen.id) { return m }
         let live = Live.shared
         if let m = live.media, let screen, let shown = m.picked(for: screen.id) { return shown ? m : nil }
         guard screen?.role != .stage, look.layers.contains(.media) else { return nil }
@@ -32,6 +33,7 @@ enum MediaRouting {
 
     /// Whether picked media is playing on this stage screen, in place of its stage layout.
     static func onStage(_ screen: ScreenConfig?) -> MediaRef? {
+        if let screen, screen.role == .stage, let m = CameraCues.shared.media(on: screen.id) { return m }
         guard let screen, screen.role == .stage, let m = Live.shared.media, m.picked(for: screen.id) == true,
               m.kind != .audio else { return nil }
         return m

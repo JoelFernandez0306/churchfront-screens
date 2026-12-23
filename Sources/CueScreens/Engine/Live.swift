@@ -210,6 +210,7 @@ final class Live {
                 ?? o.first { prefix($0) && firstOfGroup($0) }
             if let hit { trigger(Cue(presentationID: p.id, index: hit.index, playlistID: cue.playlistID, itemIndex: cue.itemIndex)) }
         case .clearAll:
+            if source == "operator" { CameraCues.shared.end() }   // a track or macro clearing at a song's end leaves the camera up
             runGeneration += 1                  // macros and slide actions already running stop
             mediaTransitionNow = clearFade
             clearSlide(); clearAnnouncement(); stopMedia(); stopAudio()
@@ -219,11 +220,14 @@ final class Live {
             switch layer {
             case .slide: clearSlide()
             case .announcements: clearAnnouncement()
-            case .media: mediaTransitionNow = clearFade; stopMedia(); canvasMedia = [:]     // the music keeps playing: Stop music is its own
+            case .media:
+                if source == "operator" { CameraCues.shared.end() }
+                mediaTransitionNow = clearFade; stopMedia(); canvasMedia = [:]     // the music keeps playing: Stop music is its own
             case .props: props = []
             case .messages: message = nil
             }
         case .clearToLogo:
+            if source == "operator" { CameraCues.shared.end() }
             runGeneration += 1
             mediaTransitionNow = clearFade
             clearSlide(); clearAnnouncement(); stopMedia(); props = []; message = nil
