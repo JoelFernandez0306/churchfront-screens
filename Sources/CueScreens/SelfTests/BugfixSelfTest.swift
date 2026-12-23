@@ -1161,6 +1161,21 @@ enum BugfixSelfTest {
         let old = try? JSONDecoder().decode(PlaylistItem.self, from: oldData)
         check("sections.saved", round?.macroID == hdr.macroID && !(String(data: oldData, encoding: .utf8) ?? "").contains("macroID")
               && old != nil && old?.macroID == nil)
+        // Dragging a header takes its section along and never splits another; an empty header goes where it is dropped.
+        func moved(_ from: Int, _ to: Int, in names: [String] = ["#A", "a1", "a2", "#B", "b1", "#C", "c1"]) -> String {
+            var p = Playlist(name: "Made-up order", items: names.map { PlaylistItem(kind: $0.hasPrefix("#") ? .header($0) : .placeholder($0)) })
+            p.moveItems(from: IndexSet(integer: from), to: to)
+            return p.items.map { i -> String in
+                switch i.kind { case .header(let n), .placeholder(let n): return n; default: return "?" }
+            }.joined(separator: " ")
+        }
+        check("sections.moveUp", moved(5, 3) == "#A a1 a2 #C c1 #B b1" && moved(5, 0) == "#C c1 #A a1 a2 #B b1")
+        check("sections.moveDown", moved(0, 5) == "#B b1 #A a1 a2 #C c1" && moved(0, 7) == "#B b1 #C c1 #A a1 a2")
+        check("sections.moveNoSplit", moved(5, 1) == "#C c1 #A a1 a2 #B b1" && moved(0, 4) == "#B b1 #A a1 a2 #C c1")
+        check("sections.moveOnItself", [0, 1, 2, 3].allSatisfy { moved(0, $0) == "#A a1 a2 #B b1 #C c1" })
+        check("sections.moveLoose", moved(2, 1, in: ["x", "y", "#A", "a1"]) == "#A a1 x y")
+        check("sections.moveEmpty", moved(3, 2, in: ["#A", "a1", "a2", "#New"]) == "#A a1 #New a2")
+        check("sections.moveItem", moved(1, 5) == "#A a2 #B b1 a1 #C c1")
         // A placeholder's Add slides: every type starts with one group and an empty slide, named as asked.
         check("placeholder.blank", PresentationKind.allCases.allSatisfy { k in
             let b = NewItems.blank(k, name: "Made-up slot")

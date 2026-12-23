@@ -528,8 +528,8 @@ struct Sidebar: View {
             if ui.playlistBinOpen {
                 PlaylistBin(current: currentPlaylist?.id,
                             pick: { v in if ui.allows(.switchPlaylist) { ui.playlistID = v; ui.itemIndex = nil } },
-                            addHeader: { editPlaylist { $0.items.append(PlaylistItem(kind: .header("Header"))) } },
-                            addPlaceholder: { editPlaylist { $0.items.append(PlaylistItem(kind: .placeholder("Placeholder"))) } },
+                            addHeader: { addItem(.header("Header")) },
+                            addPlaceholder: { addItem(.placeholder("Placeholder")) },
                             delete: { pl in if ui.allows(.editLibrary) { deleting = pl } })
                     .transition(.opacity)
             }
@@ -551,69 +551,26 @@ struct Sidebar: View {
                         .padding(.top, item.isHeader ? 8 : 0)
                         .listRowBackground(isLive(pl, i) ? RoundedRectangle(cornerRadius: Signal.rSM).fill(Signal.program.opacity(0.16)).padding(.horizontal, 6) : nil)
                             .tag(item.id)
-                            .contextMenu {
-                                if case .header = item.kind {
-                                    Menu("Header color") {
-                                        ForEach(HeaderColors.presets, id: \.0) { name, c in
-                                            Button { editItem(item.id) { $0.color = c } } label: {
-                                                Label { Text(name) } icon: { Image(nsImage: ColorSwatch.image(c)) }
-                                            }
-                                        }
-                                        Divider()
-                                        Button {
-                                            let id = item.id
-                                            HeaderColorPanel.open(item.color ?? HeaderColors.fallback) { c in
-                                                editPlaylist { pl in if let j = pl.items.firstIndex(where: { $0.id == id }) { pl.items[j].color = c } }
-                                            }
-                                        } label: { Label("Custom color…", systemImage: "paintpalette") }
-                                        Button { editItem(item.id) { $0.color = nil } } label: {
-                                            Label { Text("No color") } icon: { Image(nsImage: ColorSwatch.image(nil)) }
-                                        }
-                                    }
-                                    // The section's macro: runs when the first slide of this section goes live.
-                                    Menu("Macro") {
-                                        Button { editItem(item.id) { $0.macroID = nil } } label: {
-                                            if item.macroID == nil { Label("None", systemImage: "checkmark") } else { Text("None") }
-                                        }
-                                        Divider()
-                                        ForEach(store.show.macros) { m in
-                                            Button { editItem(item.id) { $0.macroID = m.id } } label: {
-                                                if item.macroID == m.id { Label(m.name, systemImage: "checkmark") } else { Text(m.name) }
-                                            }
-                                        }
-                                    }
-                                    Divider()
-                                }
-                                if case .presentation(let pid) = item.kind, let p = store.presentation(pid) {
-                                    if p.kind == .song {
-                                        Button("Edit chords") {
-                                            guard ui.allows(.editSlides) else { return }
-                                            select(pid, playlist: pl.id, item: i)
-                                            ui.openChords(pid)
-                                        }
-                                    }
-                                    typeMenu(p)
-                                }
-                                if case .placeholder(let name) = item.kind {
-                                    // New slides take the placeholder's place, named after it, and open to type into.
-                                    Menu("Add slides") {
-                                        ForEach(PresentationKind.allCases, id: \.self) { k in
-                                            Button(k.title) { fillPlaceholder(pl, item.id, name: name, kind: k) }
-                                        }
-                                    }
-                                }
-                                if item.isHeader || item.isPlaceholder {
-                                    Button("Rename") { renamingItem = item.id }
-                                    Divider()
-                                }
-                                Button("Remove from playlist", role: .destructive) { let id = item.id; editPlaylist { $0.items.removeAll { $0.id == id } } }
-                            }
                     }
-                    .onMove { from, to in editPlaylist { $0.items.move(fromOffsets: from, toOffset: to) } }
+                    .onMove { from, to in editPlaylist { $0.moveItems(from: from, to: to) } }
                 }
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
                 .contentMargins(.top, 8, for: .scrollContent)
+                // On the list, not the rows: this menu also opens on the empty space, and the double-click needs no
+                // tap gesture on a header, which would keep the header from being dragged.
+                .contextMenu(forSelectionType: UUID.self) { ids in
+                    if let item = pl.items.first(where: { ids.contains($0.id) }) {
+                        itemMenu(pl, item)
+                    } else {
+                        Button("Add header") { addItem(.header("Header")) }
+                        Button("Add placeholder") { addItem(.placeholder("Placeholder")) }
+                    }
+                } primaryAction: { ids in
+                    guard let item = pl.items.first(where: { ids.contains($0.id) }), item.isHeader || item.isPlaceholder,
+                          ui.allows(.editPlaylist) else { return }
+                    renamingItem = item.id
+                }
                 .showGate(.editPlaylist, disables: false)
                 .dropDestination(for: String.self) { strings, _ in
                     guard ui.allows(.editPlaylist) else { return false }
@@ -629,6 +586,73 @@ struct Sidebar: View {
             }
         }
         .onAppear { if ui.playlistID == nil { ui.playlistID = store.currentPlaylist?.id } }
+    }
+
+    /// The right-click menu of a playlist row.
+    @ViewBuilder private func itemMenu(_ pl: Playlist, _ item: PlaylistItem) -> some View {
+        if case .header = item.kind {
+            Menu("Header color") {
+                ForEach(HeaderColors.presets, id: \.0) { name, c in
+                    Button { editItem(item.id) { $0.color = c } } label: {
+                        Label { Text(name) } icon: { Image(nsImage: ColorSwatch.image(c)) }
+                    }
+                }
+                Divider()
+                Button {
+                    let id = item.id
+                    HeaderColorPanel.open(item.color ?? HeaderColors.fallback) { c in
+                        editPlaylist { pl in if let j = pl.items.firstIndex(where: { $0.id == id }) { pl.items[j].color = c } }
+                    }
+                } label: { Label("Custom color…", systemImage: "paintpalette") }
+                Button { editItem(item.id) { $0.color = nil } } label: {
+                    Label { Text("No color") } icon: { Image(nsImage: ColorSwatch.image(nil)) }
+                }
+            }
+            // The section's macro: runs when the first slide of this section goes live.
+            Menu("Macro") {
+                Button { editItem(item.id) { $0.macroID = nil } } label: {
+                    if item.macroID == nil { Label("None", systemImage: "checkmark") } else { Text("None") }
+                }
+                Divider()
+                ForEach(store.show.macros) { m in
+                    Button { editItem(item.id) { $0.macroID = m.id } } label: {
+                        if item.macroID == m.id { Label(m.name, systemImage: "checkmark") } else { Text(m.name) }
+                    }
+                }
+            }
+            Divider()
+        }
+        if case .presentation(let pid) = item.kind, let p = store.presentation(pid) {
+            if p.kind == .song {
+                Button("Edit chords") {
+                    guard ui.allows(.editSlides) else { return }
+                    select(pid, playlist: pl.id, item: pl.items.firstIndex { $0.id == item.id })
+                    ui.openChords(pid)
+                }
+            }
+            typeMenu(p)
+        }
+        if case .placeholder(let name) = item.kind {
+            // New slides take the placeholder's place, named after it, and open to type into.
+            Menu("Add slides") {
+                ForEach(PresentationKind.allCases, id: \.self) { k in
+                    Button(k.title) { fillPlaceholder(pl, item.id, name: name, kind: k) }
+                }
+            }
+        }
+        if item.isHeader || item.isPlaceholder {
+            Button("Rename") { renamingItem = item.id }
+            Divider()
+        }
+        Button("Remove from playlist", role: .destructive) { let id = item.id; editPlaylist { $0.items.removeAll { $0.id == id } } }
+    }
+
+    /// Adds a header or placeholder at the end of the playlist, with its name ready to type over.
+    private func addItem(_ kind: PlaylistItemKind) {
+        guard ui.allows(.editPlaylist) else { return }
+        let item = PlaylistItem(kind: kind)
+        editPlaylist { $0.items.append(item) }
+        renamingItem = item.id
     }
 
     private var currentPlaylist: Playlist? {
@@ -837,7 +861,8 @@ struct PlaceholderRow: View {
                 .font(Signal.sans(13).italic()).foregroundStyle(Signal.inkMuted)
                 .focused($focused)
         }
-        .onChange(of: renaming) { _, r in if r { focused = true; renaming = false } }
+        // A row just added isn't in the window yet, so the cursor goes in on the next turn.
+        .onChange(of: renaming, initial: true) { _, r in if r { DispatchQueue.main.async { focused = true; renaming = false } } }
         .padding(.horizontal, 8).frame(height: 26)
         .background(RoundedRectangle(cornerRadius: Signal.rSM).fill(targeted ? Signal.accentSoft : .clear))
         .overlay(RoundedRectangle(cornerRadius: Signal.rSM)
@@ -901,13 +926,13 @@ enum ColorSwatch {
 
 /// A playlist header: its name on a colored band. Plain text, so it sizes to
 /// the letters (a text field in the list kept a fixed height and cut off
-/// letters below the line); double-click to rename it.
+/// letters below the line). The list handles the double-click that renames it.
 struct HeaderBand: View {
     @Binding var name: String
     var color: RGBA?
     /// The section macro's name, shown small at the right of the header.
     var macro: String? = nil
-    /// Set by the right-click Rename: starts editing, then clears.
+    /// Set by a double-click, the right-click Rename or adding the header: starts editing, then clears.
     @Binding var renaming: Bool
     @State private var editing = false
     @State private var draft = ""
@@ -937,10 +962,9 @@ struct HeaderBand: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) { draft = name; editing = true }
-        .onChange(of: renaming) { _, r in if r { draft = name; editing = true; renaming = false } }
-        .help(macro.map { "Runs \($0) when this section starts. Double-click to rename. Right-click for the color and macro." }
-              ?? "Double-click or right-click to rename. Right-click for the header color and its macro.")
+        .onChange(of: renaming, initial: true) { _, r in if r { draft = name; editing = true; renaming = false } }
+        .help(macro.map { "Runs \($0) when this section starts. Drag to move it with everything under it. Double-click to rename. Right-click for the color and macro." }
+              ?? "Drag to move it with everything under it. Double-click to rename. Right-click for the header color and its macro.")
     }
 
     private func finish() {

@@ -104,6 +104,8 @@ All of these are off until the operator turns them on in Setup.
 - **Chord editor:** right-click a song and choose Edit chords (or Open full editor in the slide editor's chord
   section) for a full-size chord sheet with the slides on the left. Click the words to add a chord, drag to move it,
   change key, or copy one verse's chords to the others. Changes save as you go; Done closes it.
+- **Playlist headers:** drag a header in Service to move it with everything under it. Right-click the empty space
+  below the playlist to add a header or placeholder, then type its name; drag a new header above the items it is for.
 - **Section macros:** right-click a playlist header to give its section a macro. It runs when you click an item in
   that section (or the header itself), and when the section's first slide goes live.
 - **Edit a slide's picture:** right-click a slide (or the picture in Edit mode) and choose Edit picture to size
