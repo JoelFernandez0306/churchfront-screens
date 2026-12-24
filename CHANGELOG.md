@@ -22,6 +22,14 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   use the Documents folder), the app says so instead of quietly starting on the starting looks and themes.
 
 ### Added
+- Dragging a playlist header moves its whole section, and it lands between other sections. A header with nothing under
+  it goes exactly where it is dropped. Right-click the empty space below a playlist to add a header or placeholder,
+  with its name ready to type.
+- Overlays in Show mode: a section under Macros, with an Add button for a picture or video, a blank overlay, or the
+  props from ProPresenter. The "Shows on" line is now a menu that picks which screens show overlays, in this look or
+  in every look. It can be locked or hidden in Customize Show mode.
+- ProPresenter's props come over as overlays, in Import everything or from the Overlays section, through its published
+  network API. A prop named like a file in the media bin uses that file; any other comes over as a still picture.
 - Stage layouts: choose where an item's words sit inside its box (top, middle or bottom, and left, center or right),
   and its font, weight and capitals, beside the canvas or by right-clicking the item. The right-click menu also has
   size, color, duplicate, front, back and delete.

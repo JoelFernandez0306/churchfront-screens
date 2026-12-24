@@ -26,13 +26,19 @@ enum ProPresenterLive {
         return try JSONSerialization.jsonObject(with: data)
     }
 
-    static func run(playlists: Bool = true, timers: Bool = true, messages: Bool = true, port given: Int? = nil) async throws -> Report {
+    /// The port ProPresenter answers on, or a plain reason it doesn't.
+    private static func connect(_ given: Int?) async throws -> Int {
         guard let port = given ?? port else {
             throw Problem(message: "Couldn't find ProPresenter's network port. Turn on Network in ProPresenter's settings.")
         }
         do { _ = try await get("version", port: port) } catch {
             throw Problem(message: "ProPresenter didn't answer on port \(port). Open ProPresenter and turn on Network in its settings.")
         }
+        return port
+    }
+
+    static func run(playlists: Bool = true, timers: Bool = true, messages: Bool = true, port given: Int? = nil) async throws -> Report {
+        let port = try await connect(given)
         var r = Report()
         let store = Store.shared
 
@@ -109,6 +115,75 @@ enum ProPresenterLive {
                 r.lines.append("Playlist \(entry.name): \(songs) items" + (missing.isEmpty ? "" : "; not found: \(missing.joined(separator: ", "))"))
             }
         }
+        return r
+    }
+
+    // MARK: Props
+
+    struct PropsReport { var lines: [String] = []; var check: [String] = [] }
+
+    /// ProPresenter's props as overlays. Its network API names each prop and gives a picture of it
+    /// (GET /v1/props and /v1/prop/{id}/thumbnail, openapi.propresenter.com), not what the prop is made of.
+    static func importProps(port given: Int? = nil) async throws -> PropsReport {
+        let port = try await connect(given)
+        guard let list = try? await get("v1/props", port: port) as? [[String: Any]] else {
+            throw Problem(message: "ProPresenter didn't list its props.")
+        }
+        let props: [(id: String, name: String)] = list.compactMap { p in
+            guard let i = p["id"] as? [String: Any], let id = i["uuid"] as? String else { return nil }
+            return (id, i["name"] as? String ?? "")
+        }
+        return await addProps(props) { id in
+            guard let url = URL(string: "http://127.0.0.1:\(port)/v1/prop/\(id)/thumbnail?quality=1920") else { return nil }
+            var req = URLRequest(url: url)
+            req.timeoutInterval = 15
+            guard let (data, response) = try? await URLSession.shared.data(for: req),
+                  (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return data
+        }
+    }
+
+    /// Makes the overlays. A prop named like a picture or video in the media bin uses that file, so a video
+    /// moves; any other is ProPresenter's picture of it. One already here by name is left alone.
+    static func addProps(_ props: [(id: String, name: String)], picture: @MainActor (String) async -> Data?) async -> PropsReport {
+        let store = Store.shared, fm = FileManager.default
+        let before = Set(store.show.props.map { $0.name.lowercased() })
+        var taken = before
+        var made: [Prop] = [], pictures: [MediaRef] = []
+        var here = 0, matched: [String] = [], stills: [String] = [], failed: [String] = []
+        let files = store.show.media.filter { ($0.kind == .video || $0.kind == .image) && fm.fileExists(atPath: $0.path) }
+        for p in props {
+            let title = p.name.trimmingCharacters(in: .whitespaces)
+            let name = title.isEmpty ? "Prop" : title
+            if before.contains(name.lowercased()) { here += 1; continue }
+            let same = files.filter { m in
+                [m.name, (m.name as NSString).deletingPathExtension].contains { $0.caseInsensitiveCompare(name) == .orderedSame }
+            }
+            var media = same.first { $0.kind == .video } ?? same.first
+            if let media { matched.append("\(name) (\(media.name))") } else if let data = await picture(p.id), !data.isEmpty {
+                let file = name.components(separatedBy: CharacterSet(charactersIn: "/:\\")).joined(separator: "-")
+                var url = store.mediaDir.appendingPathComponent("Prop \(file).jpg")
+                var n = 2
+                while fm.fileExists(atPath: url.path) { url = store.mediaDir.appendingPathComponent("Prop \(file) \(n).jpg"); n += 1 }
+                try? fm.createDirectory(at: store.mediaDir, withIntermediateDirectories: true)
+                if (try? data.write(to: url, options: .atomic)) != nil, let ref = MediaRef.from(url: url) {
+                    media = ref; pictures.append(ref); stills.append(name)
+                }
+            }
+            guard let media, var overlay = OverlayTools.overlay(for: media) else { failed.append(name); continue }
+            overlay.name = LibraryBundle.unique(name, taken: taken)
+            taken.insert(overlay.name.lowercased())
+            made.append(overlay)
+        }
+        if !made.isEmpty {
+            store.editShow { $0.props += made }
+            store.addToMediaBin(pictures)
+        }
+        var r = PropsReport()
+        r.lines.append("Props: \(made.count) added as overlays" + (here > 0 ? ", \(here) already here" : ""))
+        if !matched.isEmpty { r.check.append("Props matched to a media file by name, full screen: \(matched.joined(separator: ", ")).") }
+        if !stills.isEmpty { r.check.append("Props brought over as a still picture on black: \(stills.joined(separator: ", ")). If one is a video or has a see-through background, right-click its overlay and put the original file in.") }
+        if !failed.isEmpty { r.check.append("Props that did not come over: \(failed.joined(separator: ", ")).") }
         return r
     }
 

@@ -15,7 +15,12 @@ for s in $suites; do
   pid=$!
   for i in {1..${LIMIT:-300}}; do kill -0 $pid 2>/dev/null || break; sleep 1; done
   if kill -0 $pid 2>/dev/null; then kill $pid; echo "$s: still running after ${LIMIT:-300} s, stopped"; fail=1; continue; fi
-  if [[ ! -f "$out" ]]; then echo "$s: no report (log: $WORK/$s.log)"; fail=1; continue; fi
+  if [[ ! -f "$out" ]]; then
+    # The app quit before it could report, so its last output is what says why.
+    wait $pid && code=0 || code=$?
+    echo "$s: no report, exit code $code (log: $WORK/$s.log). Its last lines:"; tail -n 60 "$WORK/$s.log"
+    fail=1; continue
+  fi
   python3 - "$s" "$out" <<'PY' || fail=1
 import json, sys
 name, path = sys.argv[1], sys.argv[2]
