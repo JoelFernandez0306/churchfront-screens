@@ -350,6 +350,12 @@ final class PlaybackSync {
             }
         case "command":
             if let t = obj["text"] as? String { TextCommand.run(t, source: "Playback") }
+        case "request":
+            // Innovation Lyrics asks for the song's slides, to make its slide triggers from them.
+            if (obj["what"] as? String) == "slides" {
+                if obj["title"] != nil { setSong(obj, quiet: true) }
+                if let c { sendSlides(on: c) }
+            }
         default:
             break
         }
@@ -366,7 +372,10 @@ final class PlaybackSync {
         let title = (obj["title"] as? String) ?? (obj["song"] as? String) ?? ""
         guard !title.isEmpty else { return }
         // A sender that knows the library's song names it ("presentation_id": the guide and MIDI inputs).
-        let named = (obj["presentation_id"] as? String).flatMap(UUID.init).flatMap { Store.shared.presentation($0)?.id }
+        var named = (obj["presentation_id"] as? String).flatMap(UUID.init).flatMap { Store.shared.presentation($0)?.id }
+        // A song number ("item"): the same numbered item of the current playlist, the way a playback app's song
+        // number picks the presentation app's playlist item. Only when that item is a presentation.
+        if named == nil, let n = obj["item"] as? Int, let id = Self.playlistPresentation(item: n) { named = id }
         if title == song, let id = presentationID, Store.shared.presentation(id) != nil, named == nil || named == id { return }
         let changed = title != song
         song = title
@@ -381,11 +390,33 @@ final class PlaybackSync {
         if !quiet || changed {
             Live.shared.log(presentationID == nil ? "Playback: \(title) isn't in the library" : "Playback: cued \(title)")
         }
+        if presentationID != previous, let m = slidesMessage() { broadcast(m) }
         // Open it for the operator now if nothing else is on screen; else
         // when its track starts, so cueing the next song mid-song doesn't
         // swap the operator's slides out from under them.
         let other = Live.shared.slide.map { $0.presentationID != presentationID } ?? false
         if !other { openForOperator() }
+    }
+
+    /// The presentation at item `n` (1 is the first) of the current playlist, if that item is one.
+    static func playlistPresentation(item n: Int) -> UUID? {
+        guard n >= 1, let items = Store.shared.currentPlaylist?.items, n <= items.count else { return nil }
+        if case .presentation(let id) = items[n - 1].kind, Store.shared.presentation(id) != nil { return id }
+        return nil
+    }
+
+    /// The followed song's slides in play order (number, group, words), for Innovation Lyrics' trigger screen.
+    func slidesMessage() -> [String: Any]? {
+        guard let title = song, let p = presentation else { return nil }
+        let list = p.ordered().map { ps -> [String: Any] in
+            ["slide": ps.index + 1, "group": ps.group.name, "text": ps.slide.plainText]
+        }
+        return ["type": "slides", "v": 1, "title": title, "presentation": p.name, "slides": list]
+    }
+
+    private func sendSlides(on c: NWConnection) {
+        guard let m = slidesMessage() else { return }
+        send(m, on: c)
     }
 
     private func openForOperator() {
@@ -607,6 +638,18 @@ final class PlaybackSync {
             sections.append((name, start, Self.number(sec["end"]), slides))
         }
         sections.sort { $0.start < $1.start }
+        // Slide triggers made in the playback app ("cues": a slide number at each time) time the song directly.
+        if let cues = obj["cues"] as? [[String: Any]], !cues.isEmpty {
+            if !sections.isEmpty {
+                for i in sections.indices where sections[i].end == nil {
+                    sections[i].end = i + 1 < sections.count ? sections[i + 1].start : (length ?? sections[i].start + 30)
+                }
+                self.sections = sections.map { ($0.name, $0.start, $0.end ?? $0.start) }
+            }
+            if let length { self.length = length }
+            applyCues(cues)
+            return
+        }
         guard !sections.isEmpty else { return }
         for i in sections.indices where sections[i].end == nil {
             sections[i].end = i + 1 < sections.count ? sections[i + 1].start : (length ?? sections[i].start + 30)
@@ -672,6 +715,27 @@ final class PlaybackSync {
         Live.shared.log("Playback: timed \(p.name) from its map, \(matched) of \(sections.count) sections, \(cues.count) slide times")
         // A map can arrive while the band finishes the last song: take the
         // screens only once this track plays.
+        follow()
+    }
+
+    /// Times the followed song from a playback app's slide triggers: each cue's slide number (1 based, in play
+    /// order) at its time. They replace the song's timing, recorded or mapped, since the triggers are now made
+    /// in the playback app; the song is marked as timed from the map so a later map can change it again.
+    func applyCues(_ list: [[String: Any]]) {
+        guard var p = presentation else { return }
+        var cues: [SlideCue] = []
+        for c in list {
+            guard let n = (c["slide"] as? Int) ?? (c["slide"] as? Double).map({ Int($0) }),
+                  let t = Self.number(c["time"]), let (sid, occ) = p.occurrence(at: n - 1) else { continue }
+            cues.append(SlideCue(slideID: sid, occurrence: occ, time: (t * 100).rounded() / 100))
+        }
+        guard !cues.isEmpty else { return }
+        guard cues != p.timeline || !p.timelineFromMap else { return }
+        p.timeline = cues
+        p.timelineFromMap = true
+        Store.shared.update(p)
+        lastAutoIndex = nil
+        Live.shared.log("Playback: timed \(p.name) from its \(cues.count) slide triggers")
         follow()
     }
 
