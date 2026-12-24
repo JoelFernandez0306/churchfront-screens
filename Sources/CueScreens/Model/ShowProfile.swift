@@ -91,7 +91,7 @@ enum ShowGate: String, Codable, CaseIterable, Identifiable {
     var standard: GateState {
         switch self {
         case .ask, .lookMenu, .screensButton, .outputsSwitch, .bottomDock,
-             .timers, .overlays, .macros, .sync, .record: .hidden
+             .timers, .macros, .sync, .record: .hidden
         default: .open
         }
     }

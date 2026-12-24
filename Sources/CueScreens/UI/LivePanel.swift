@@ -90,13 +90,73 @@ struct PropsTool: View {
     @State private var collection: UUID?
     @State private var editing: UUID?
     @State private var dropping = false
+    @State private var importing = false
+    /// What the last import from ProPresenter did.
+    @State private var note = ""
+
+    private func add(_ media: [MediaRef]) {
+        let made = media.compactMap(OverlayTools.overlay(for:))
+        guard !made.isEmpty else { return }
+        store.editShow { OverlayTools.add(made, collection: collection, to: &$0) }
+        store.addToMediaBin(media)
+    }
+
+    private func importProps() {
+        importing = true; note = ""
+        Task { @MainActor in
+            do {
+                let r = try await ProPresenterLive.importProps()
+                note = (r.lines.map { $0 + "." } + r.check).joined(separator: "\n")
+                if !r.lines.isEmpty { collection = nil }
+            } catch { note = error.localizedDescription }
+            importing = false
+        }
+    }
+
+    private var addMenu: some View {
+        Menu {
+            Button("Picture or video…") { add(OverlayTools.pickFiles()) }
+            Button("Blank overlay…") {
+                let p = Prop(name: LibraryBundle.unique("Overlay", taken: Set(store.show.props.map { $0.name.lowercased() })))
+                store.editShow { OverlayTools.add([p], collection: collection, to: &$0) }
+                editing = p.id
+            }
+            Divider()
+            Button("Props from ProPresenter") { importProps() }.disabled(importing)
+        } label: {
+            Label("Add", systemImage: "plus").font(Signal.sans(12, .semibold)).foregroundStyle(Signal.ink)
+                .padding(.horizontal, 8).frame(height: 22)
+                .background(RoundedRectangle(cornerRadius: 4).fill(Signal.surfaceRaised))
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).fixedSize()
+        .help("Add an overlay: a picture, a video, a blank one to design, or your props from ProPresenter")
+    }
+
     var body: some View {
         let current = store.show.propCollections.first { $0.id == collection }
-        CollectionBar(noun: "overlays", path: \.propCollections, selected: $collection).padding(.bottom, 6)
+        HStack(spacing: 8) {
+            CollectionBar(noun: "overlays", path: \.propCollections, selected: $collection)
+            addMenu
+        }
+        .padding(.bottom, 6)
         // Which screens show overlays in this look (a church's middle screen), so nobody wonders where one went.
-        let shownOn = OverlayTools.screens(showingOverlaysIn: store.currentLook, screens: store.show.screens)
-        Text(shownOn.isEmpty ? "The \(store.currentLook.name) look shows overlays on no screen." : "Shows on \(ListFormatter.localizedString(byJoining: shownOn)) in the \(store.currentLook.name) look.")
-            .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle).padding(.bottom, 6)
+        OverlayScreensMenu().padding(.bottom, 6)
+        if importing {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("Asking ProPresenter for its props").font(Signal.sans(11)).foregroundStyle(Signal.inkMuted)
+            }.padding(.bottom, 6)
+        }
+        if !note.isEmpty {
+            HStack(alignment: .top, spacing: 6) {
+                Text(note).font(Signal.sans(11)).foregroundStyle(Signal.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button { note = "" } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }
+                    .buttonStyle(.plain).foregroundStyle(Signal.inkMuted).help("Close this note")
+            }
+            .padding(8).background(RoundedRectangle(cornerRadius: 6).fill(Signal.surfaceRaised)).padding(.bottom, 6)
+        }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
             ForEach(Array(CollectionBar.visible(store.show.props, in: current).enumerated()), id: \.element.id) { i, p in
                 let on = live.props.contains(p.id)
@@ -143,14 +203,13 @@ struct PropsTool: View {
         .background(RoundedRectangle(cornerRadius: 8).stroke(dropping ? Brand.refresh : .clear, lineWidth: 2))
         .frame(minHeight: 60, alignment: .top)
         .dropDestination(for: SlideCommand.self) { items, _ in
-            let made = items.compactMap(\.media).compactMap(OverlayTools.overlay(for:))
-            guard !made.isEmpty else { return false }
-            store.editShow { s in s.props.append(contentsOf: made) }
-            Store.shared.addToMediaBin(items.compactMap(\.media))
+            let media = items.compactMap(\.media)
+            guard media.contains(where: { OverlayTools.overlay(for: $0) != nil }) else { return false }
+            add(media)
             return true
         } isTargeted: { dropping = $0 }
         .sheet(item: Binding(get: { editing.map(IDBox.init) }, set: { editing = $0?.id })) { box in OverlayEditSheet(propID: box.id) }
-        Text(store.show.props.isEmpty ? "Drag a picture or video here to make an overlay." : "Drag a picture or video here to add another. Right-click one to edit it.")
+        Text(store.show.props.isEmpty ? "Drag a picture or video here, or press Add, to make an overlay." : "Click one to show it, click again to take it off. Right-click one to edit it.")
             .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle).padding(.top, 4)
         if !store.show.props.isEmpty { dragHint.padding(.top, 6) }
     }

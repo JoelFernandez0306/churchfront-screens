@@ -77,10 +77,15 @@ All of these are off until the operator turns them on in Setup.
   plain text, SongSelect lyrics, ChordPro and OpenLyrics. Planning Center Services plans can be imported too.
 - **Switching from ProPresenter:** the Import sheet's "Import everything" brings a whole ProPresenter 7 library over in
   one step: every presentation in every library (lyrics, slides, notes, chords, arrangements, CCLI), every playlist,
-  and the pictures, videos and sounds, copied into this library. Timers, messages and each playlist's arrangements
-  come too when ProPresenter is open on this Mac with Network on. "Choose a folder" does the same from a copied
+  and the pictures, videos and sounds, copied into this library. Timers, messages, props (as overlays)
+  and each playlist's arrangements come too when ProPresenter is open on this Mac with Network on. "Choose a folder" does the same from a copied
   ProPresenter folder, such as one on a USB drive. ProPresenter's files are only read, a backup of this library is made
-  first, and running it again adds only what is new. Themes, looks, stage layouts, macros and props are not brought over.
+  first, and running it again adds only what is new. Themes, looks, stage layouts and macros are not brought over.
+- **Overlays:** pictures, videos or designs that sit over what a screen shows, such as a middle screen's cross or logo.
+  They have a section under Macros in Show mode and a tab in Edit mode. Press Add for a picture or video, a blank
+  overlay, or the props from ProPresenter (open on this Mac with Network on); click one to show it and again to take it
+  off. The "Shows on" line picks the screens. A prop named like a file in the media bin uses that file; any other comes
+  over as a still picture.
 - **MIDI note map:** notes on one channel select playlists and items, fire slides, clear layers and run macros, with
   the velocity as the number. The default numbers follow the layout in ProPresenter's published MIDI settings.
 - **Presentation API:** answers the documented requests of ProPresenter's published network API on a port of its own,
@@ -101,6 +106,8 @@ All of these are off until the operator turns them on in Setup.
 - **Chord editor:** right-click a song and choose Edit chords (or Open full editor in the slide editor's chord
   section) for a full-size chord sheet with the slides on the left. Click the words to add a chord, drag to move it,
   change key, or copy one verse's chords to the others. Changes save as you go; Done closes it.
+- **Playlist headers:** drag a header in Service to move it with everything under it. Right-click the empty space
+  below the playlist to add a header or placeholder, then type its name; drag a new header above the items it is for.
 - **Section macros:** right-click a playlist header to give its section a macro. It runs when you click an item in
   that section (or the header itself), and when the section's first slide goes live.
 - **Edit a slide's picture:** right-click a slide (or the picture in Edit mode) and choose Edit picture to size
