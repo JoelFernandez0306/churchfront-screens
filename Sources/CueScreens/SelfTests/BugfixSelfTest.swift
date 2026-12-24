@@ -1697,6 +1697,9 @@ enum BugfixSelfTest {
             live.perform(.triggerPlaylistItem(playlist: pl.id, item: 5, slide: 29), source: "test")
             await wait(0.8)
             if let row = rowFrame(5) {
+                if ProcessInfo.processInfo.environment["CUESCREENS_SCROLLTEST"] != nil {
+                    print("SCROLL far slide: view \(Int(y())) row \(Int(row.minY)) to \(Int(row.maxY)) live \(live.slide?.itemIndex ?? -1):\(live.slide?.index ?? -1) handled \(LiveFollow.handled == live.slide) by hand \(LiveFollow.scrolledByHand)")
+                }
                 check("scroll.liveSlideInView", row.maxY - 40 > y() && row.maxY - 40 < y() + sv.contentView.bounds.height)
             } else { check("scroll.liveSlideInView", false) }
         } else { check("scroll.viewFound", false) }

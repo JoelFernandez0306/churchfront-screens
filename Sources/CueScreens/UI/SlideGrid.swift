@@ -772,7 +772,8 @@ enum LiveFollow {
     @MainActor static var lastInView: Bool?
 
     @MainActor static func bringIntoView(_ v: NSView) -> Bool {
-        guard let sv = v.enclosingScrollView, v.window != nil else { return false }
+        // A cell just drawn may not have its size yet; that isn't a place to scroll to.
+        guard let sv = v.enclosingScrollView, v.window != nil, v.bounds.height > 1 else { return false }
         let clip = sv.contentView
         let cell = v.convert(v.bounds, to: clip)
         let seen = clip.bounds
