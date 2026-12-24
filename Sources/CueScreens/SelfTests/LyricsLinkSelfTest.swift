@@ -19,6 +19,9 @@ enum LyricsLinkSelfTest {
     {"position":13,"rate":1,"state":"playing","title":"Lyrics Link Test","type":"transport","v":1}
     {"position":9,"rate":1,"state":"playing","title":"Lyrics Link Test","type":"transport","v":1}
     {"position":0,"rate":1,"state":"stopped","title":"Lyrics Link Test","type":"transport","v":1}
+    {"cues":[{"slide":1,"time":2},{"slide":3,"time":6},{"slide":2,"time":10}],"length":24,"sections":[{"end":4,"name":"Intro","start":0},{"end":12,"name":"Verse 1","start":4},{"end":20,"name":"Chorus","start":12},{"end":24,"name":"Outro","start":20}],"title":"Lyrics Link Test","type":"map","v":1}
+    {"position":7,"rate":1,"state":"playing","title":"Lyrics Link Test","type":"transport","v":1}
+    {"title":"Lyrics Link Test","type":"request","v":1,"what":"slides"}
     """.components(separatedBy: "\n")
 
     static func run(_ check: (String, Bool) -> Void) async {
@@ -64,6 +67,22 @@ enum LyricsLinkSelfTest {
         // Stop keeps what is up; the operator decides what comes next.
         await send(8)
         check("lyrics.stopKeepsSlide", shown() == 1 && !sync.playing)
+        // Slide triggers made in Lyrics: slide 1 at 0:02, slide 3 at 0:06, slide 2 at 0:10. They replace the
+        // timing from the sections, and at 0:07 the third slide (the chorus) is up.
+        await send(9)
+        let cued = store.presentation(song.id)?.timedOrder()
+        check("lyrics.cuesTimeSlides", cued?.map(\.index) == [0, 2, 1] && cued?.map(\.time) == [2, 6, 10])
+        await send(10)
+        check("lyrics.cuesFollowPlayhead", shown() == 2)
+        // The slide list for Lyrics' trigger screen, numbered as the triggers count them.
+        final class Box: @unchecked Sendable { var data = Data() }
+        let answer = Box()
+        c.receive(minimumIncompleteLength: 1, maximumLength: 65536) { d, _, _, _ in if let d { answer.data.append(d) } }
+        await send(11)
+        let words = sync.slidesMessage()?["slides"] as? [[String: Any]]
+        check("lyrics.slideList", words?.compactMap { $0["slide"] as? Int } == [1, 2, 3] && words?.last?["group"] as? String == "Chorus")
+        check("lyrics.slideListSent", String(decoding: answer.data, as: UTF8.self).contains("\"slides\""))
+        check("lyrics.noItemZero", PlaybackSync.playlistPresentation(item: 0) == nil)
         c.cancel()
         await wait(0.3)
         live.perform(.clearAll, source: "test")

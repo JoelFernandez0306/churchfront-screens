@@ -30,6 +30,11 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   use the Documents folder), the app says so instead of quietly starting on the starting looks and themes.
 
 ### Added
+- Slide triggers from Innovation Lyrics: a song's triggers (a slide number at each time in the track, made on Lyrics'
+  Triggers screen) arrive with its map and time the song's slides, replacing the timing from its sections, so the
+  slides follow the track through loops and jumps. A song number from Lyrics picks the same numbered item of the
+  current playlist when that item is a presentation, the way a playback app's song number picks a playlist item.
+  Lyrics can ask for a song's slides (number, group and words) to show on its Triggers screen.
 - A self-test that plays Innovation Lyrics' side of Churchfront Sync over a real connection to the sync port and
   checks that the song's slides follow its playhead, jumps and stop.
 - ProPresenter's props come over as what they are made of: videos play (trimmed and looped as in ProPresenter), and
