@@ -202,7 +202,7 @@ enum DesignTools {
             var p = a
             var changed = !p.loops
             p.loops = true
-            for gi in p.groups.indices { for si in p.groups[gi].slides.indices where p.groups[gi].slides[si].autoAdvance == nil {
+            for gi in p.groups.indices where p.advanceEvery == nil { for si in p.groups[gi].slides.indices where p.groups[gi].slides[si].autoAdvance == nil {
                 p.groups[gi].slides[si].autoAdvance = 10; changed = true
             } }
             if changed { store.update(p); report.append("\(a.name): loops, 10 s a slide where none was set") }

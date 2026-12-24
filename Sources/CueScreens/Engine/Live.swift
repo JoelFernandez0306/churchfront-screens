@@ -343,7 +343,7 @@ final class Live {
             announceTransitionNow = ps.slide.transition ?? p.slideTransition ?? store.show.slideTransition
             announcement = cue
             if let m = ps.slide.media { announcementMedia = m }
-            scheduleAdvance(ps.slide, announcements: true)
+            scheduleAdvance(p.advanceSeconds(for: ps.slide), announcements: true)
         } else {
             slideTransitionNow = ps.slide.transition ?? p.slideTransition ?? store.show.slideTransition
             // A slide of another kind takes the screens from the announcements, and the
@@ -369,7 +369,7 @@ final class Live {
             slide = cue
             focusPresentationID = cue.presentationID
             if let pl = cue.playlistID { focusPlaylistID = pl; focusItemIndex = cue.itemIndex }
-            scheduleAdvance(ps.slide, announcements: false)
+            scheduleAdvance(p.advanceSeconds(for: ps.slide), announcements: false)
         }
         // A video slide (a video with no words over it) ends when the operator takes another slide, so clicking
         // the next slide is all it takes. A video behind words is a background and stays, as before.
@@ -503,23 +503,35 @@ final class Live {
         store.withoutUndo { store.update(p) }
     }
 
-    private func scheduleAdvance(_ s: Slide, announcements: Bool) {
-        let t = Timer(timeInterval: max(0.5, s.autoAdvance ?? 0), repeats: false) { [weak self] _ in
+    /// Moves on from the slide that just went live after `seconds`; nil leaves it up.
+    private func scheduleAdvance(_ seconds: Double?, announcements: Bool) {
+        if announcements { announceAdvance?.invalidate(); announceAdvance = nil }
+        else { slideAdvance?.invalidate(); slideAdvance = nil }
+        guard let seconds else { return }
+        let t = Timer(timeInterval: max(0.5, seconds), repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if announcements {
-                    if let next = self.step(from: self.announcement, by: 1, crossItems: false) { self.trigger(next) }
-                } else {
-                    self.go(by: 1)
-                }
+                let now = announcements ? self.announcement : self.slide
+                guard let next = self.step(from: now, by: 1, crossItems: !announcements) else { return }
+                // A loop of one slide has nowhere to go: it stays up without starting over, and
+                // keeps time in case a slide is added.
+                if next == now { self.scheduleAdvance(seconds, announcements: announcements) }
+                else { self.trigger(next) }
             }
         }
         // Common modes, so the announcements keep moving while a menu is open.
-        if s.autoAdvance != nil { RunLoop.main.add(t, forMode: .common) }
-        if announcements { announceAdvance?.invalidate(); announceAdvance = s.autoAdvance == nil ? nil : t }
-        else { slideAdvance?.invalidate(); slideAdvance = s.autoAdvance == nil ? nil : t }
-        if s.autoAdvance == nil { t.invalidate() }
+        RunLoop.main.add(t, forMode: .common)
+        if announcements { announceAdvance = t } else { slideAdvance = t }
     }
+
+    /// The seconds the live slide (or announcement) waits before moving on, in this version of its presentation.
+    private func advanceSeconds(_ cue: Cue?, in p: Presentation) -> Double? {
+        guard let cue, cue.presentationID == p.id else { return nil }
+        return p.ordered()[safe: cue.index].flatMap { p.advanceSeconds(for: $0.slide) }
+    }
+
+    /// Whether the live slide is waiting to move on by itself (for the self-tests).
+    var slideWillAdvance: Bool { slideAdvance?.isValid == true }
 
     private func clearSlide() { slide = nil; slideAdvance?.invalidate() }
     private func clearAnnouncement() { announcement = nil; announcementMedia = nil; announceAdvance?.invalidate() }
@@ -624,6 +636,13 @@ final class Live {
     /// in its place rather than going blank in the middle of a song.
     func presentationChanged(from old: Presentation, to new: Presentation) {
         guard old.id == new.id else { return }
+        // A time set, changed or turned off while the presentation is live starts counting right away.
+        let slideWas = advanceSeconds(slide, in: old), announcementWas = advanceSeconds(announcement, in: old)
+        defer {
+            let s = advanceSeconds(slide, in: new), a = advanceSeconds(announcement, in: new)
+            if s != slideWas { scheduleAdvance(s, announcements: false) }
+            if a != announcementWas { scheduleAdvance(a, announcements: true) }
+        }
         func remap(_ cue: Cue?) -> Cue? {
             guard var c = cue, c.presentationID == new.id else { return cue }
             let o = new.ordered()

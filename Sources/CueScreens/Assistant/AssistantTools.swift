@@ -46,6 +46,7 @@ enum AssistantTools {
                   "groups": groups,
                   "arrangement": ["type": "array", "items": str, "description": "Group names in the order they are sung, repeats allowed"],
                   "loop": ["type": "boolean", "description": "Loop back to the start (announcements)"],
+                  "advance_every_seconds": ["type": "number", "description": "Slide show: every slide stays up this many seconds, then the next, looping. 0 turns it off. Replaces the slides' own times"],
                   "ccli_song_number": str, "author": str],
                  ["name", "kind", "groups"]),
             tool("update_presentation", "Change a presentation. Any field given replaces the old one. Groups are the song's sections as written, once each (get_presentation lists them); a group keeps its identity when its name or id is unchanged, so fixing words keeps every saved arrangement. A removed group leaves the arrangements; a new one is in none until an arrangement places it.",
@@ -55,6 +56,7 @@ enum AssistantTools {
                   "arrangement": ["type": "array", "items": str, "description": "Group names in the order they are sung, repeats allowed. Saved as the Assistant arrangement and chosen; other saved arrangements stay"],
                   "clear_arrangements": ["type": "boolean", "description": "Delete every saved arrangement so the groups play as written. Only when the operator asks for it"],
                   "loop": bool,
+                  "advance_every_seconds": ["type": "number", "description": "Slide show: every slide stays up this many seconds, then the next, looping. 0 turns it off. Replaces the slides' own times"],
                   "stream_theme": ["type": "string", "description": "Theme for screens whose look sets a lower third (the stream), or empty to use the look's"],
                   "intro": ["type": "string", "enum": ["auto", "words", "blank"], "description": "With playback: first words from the top of the track, blank until just before the singing, or automatic (words when the singing starts within 8 s)"]],
                  ["presentation"]),
@@ -254,6 +256,7 @@ enum AssistantTools {
                 p.groups = groups(input["groups"], keeping: [])
                 if let arr = input["arrangement"] as? [String] { setArrangement(&p, arr) }
                 p.loops = input["loop"] as? Bool ?? (p.kind == .announcement)
+                if let every = input["advance_every_seconds"] as? Double { p.rotate(every: every) }
                 if let n = input["ccli_song_number"] as? String { p.ccli.songNumber = n }
                 if let a = input["author"] as? String { p.ccli.author = a }
                 timeLoop(&p)
@@ -279,6 +282,7 @@ enum AssistantTools {
                     p.arrangements = []; p.arrangementID = nil
                 }
                 if let arr = input["arrangement"] as? [String] { setArrangement(&p, arr) }
+                if let every = input["advance_every_seconds"] as? Double { p.rotate(every: every) }
                 if let l = input["loop"] as? Bool { p.loops = l }
                 if let st = input["stream_theme"] as? String { p.streamThemeID = st.isEmpty ? nil : theme(st)?.id }
                 if let i = input["intro"] as? String { p.introMode = ["words", "blank"].contains(i) ? i : nil }
@@ -581,7 +585,7 @@ enum AssistantTools {
     /// An announcement loop steps on its own: a slide with no time of its own gets 8 seconds, as New Announcement
     /// does, so a loop made by the connector never sits on one slide.
     static func timeLoop(_ p: inout Presentation) {
-        guard p.kind == .announcement, p.loops else { return }
+        guard p.kind == .announcement, p.loops, p.advanceEvery == nil else { return }
         for gi in p.groups.indices {
             for si in p.groups[gi].slides.indices where p.groups[gi].slides[si].autoAdvance == nil {
                 p.groups[gi].slides[si].autoAdvance = 8
