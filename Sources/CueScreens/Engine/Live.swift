@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import Combine
 import Observation
 
 /// What is on the screens right now, and every way of changing it.
@@ -38,6 +39,7 @@ final class Live {
             // The slide that left, for the video outputs' build out.
             leftSlide = oldValue; leftSlideShownAt = slideShownAt; slideLeftAt = Date()
             slideShownAt = Date(); slideClicks = []
+            redrawScreens()
         }
     }
     /// The live slide when a slide show's timer put it up; nil when somebody did.
@@ -47,7 +49,7 @@ final class Live {
     @ObservationIgnored var slideLeftAt = Date.distantPast
     /// Next presses taken by the live slide's On Each Next builds, each with its time.
     var slideClicks: [Date] = []
-    var announcement: Cue? = nil { didSet { if announcement != oldValue { announceShownAt = Date() } } }
+    var announcement: Cue? = nil { didSet { if announcement != oldValue { announceShownAt = Date(); redrawScreens() } } }
     /// When each layer's slide went live, for text builds.
     @ObservationIgnored var slideShownAt = Date.distantPast
     @ObservationIgnored var announceShownAt = Date.distantPast
@@ -67,6 +69,11 @@ final class Live {
     var slideTransitionNow = Transition(kind: .dissolve, duration: 0.4)
     var mediaTransitionNow = Transition(kind: .dissolve, duration: 0.6)
     var announceTransitionNow = Transition(kind: .dissolve, duration: 0.4)
+
+    /// Sent just after the live slide or announcement changes. Every screen draws again on it, so one that missed
+    /// the change itself (a view drawing while a click is still being handled) can't stay on the last slide's words.
+    @ObservationIgnored let redraw = PassthroughSubject<Void, Never>()
+    private func redrawScreens() { DispatchQueue.main.async { [redraw] in redraw.send() } }
 
     // What the operator is looking at, so Next with nothing live starts it.
     var focusPresentationID: UUID? = nil
