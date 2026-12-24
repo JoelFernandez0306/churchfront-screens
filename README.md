@@ -98,7 +98,8 @@ All of these are off until the operator turns them on in Setup.
 - **Stream layouts:** the stream can show scripture in its own panel and a sermon slide's picture in a framed box
   beside the speaker, set per screen in a look so a room theme change never moves them.
 - **Outputs:** right-click any screen's picture to edit how it looks, or add a screen like it (for two side screens
-  that match while the middle one differs). Macros stay open under the screens in Show mode.
+  that match while the middle one differs). Macros stay open under the screens in Show mode. Right-click one there
+  and choose Edit macro to change it.
 - **Show on:** right-click a video to show it on all screens or only some, such as just the stage TV.
 - **Slide editing:** drag a picture or video from Finder or the media bin onto a slide in Edit mode and it lands
   there as an object; corners resize it freely, and Edit media has a Custom width and height.

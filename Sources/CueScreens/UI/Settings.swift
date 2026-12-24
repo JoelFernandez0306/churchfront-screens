@@ -550,8 +550,11 @@ struct MacrosSettings: View {
     private var selected: UUID? { UUID(uuidString: selectedKey) ?? store.show.macros.first?.id }
 
     var body: some View {
-        HSplitView {
-            list.frame(minWidth: 200, idealWidth: 230, maxWidth: 300)
+        // Plain columns: a split view at the top of the window runs under the title bar, which cut off the
+        // search field, the macro's name and the first steps to add.
+        HStack(spacing: 0) {
+            list.frame(width: 230)
+            Rectangle().fill(Signal.line).frame(width: 1)
             Group {
                 if let id = selected, let i = store.show.macros.firstIndex(where: { $0.id == id }) {
                     HStack(alignment: .top, spacing: 0) {
