@@ -10,7 +10,7 @@ struct ProPresenterLibrarySection: View {
         let here = ProPresenterLibrary.here
         VStack(alignment: .leading, spacing: 6) {
             Text("Switching from ProPresenter").font(Brand.font(13, .semibold))
-            Text("Brings over every presentation, playlist, picture and video. Open ProPresenter with Network turned on in its settings first, and its timers, messages, props (as overlays) and playlist arrangements come too. ProPresenter is not changed, and importing again adds only what is new.")
+            Text("Brings over every presentation, playlist, prop (as an overlay), picture and video. Open ProPresenter with Network turned on in its settings first, and its timers, messages and playlist arrangements come too. ProPresenter is not changed, and importing again adds only what is new.")
                 .font(Brand.font(11)).foregroundStyle(Brand.dim).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Import everything") { if let here { problem = ""; library.start(here, mediaFolder: mediaFolder) } }

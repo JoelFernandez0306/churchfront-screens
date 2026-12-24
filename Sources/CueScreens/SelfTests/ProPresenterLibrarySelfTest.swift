@@ -12,6 +12,12 @@ private struct PBOut {
     }
     func int(_ n: Int, _ v: Int) -> PBOut { var o = self; o.varint(UInt64(n << 3)); o.varint(UInt64(v)); return o }
     func bytes(_ n: Int, _ d: Data) -> PBOut { var o = self; o.varint(UInt64(n << 3 | 2)); o.varint(UInt64(d.count)); o.data.append(d); return o }
+    func double(_ n: Int, _ v: Double) -> PBOut {
+        var o = self
+        o.varint(UInt64(n << 3 | 1))
+        withUnsafeBytes(of: v.bitPattern.littleEndian) { o.data.append(contentsOf: $0) }
+        return o
+    }
     func string(_ n: Int, _ s: String) -> PBOut { bytes(n, Data(s.utf8)) }
     func message(_ n: Int, _ m: PBOut) -> PBOut { bytes(n, m.data) }
 }
@@ -41,6 +47,7 @@ extension BugfixSelfTest {
     /// A whole made-up ProPresenter folder comes in: both libraries, media, playlists; twice adds nothing.
     static func proPresenterLibrary(_ check: (String, Bool) -> Void, pictures: URL) async {
         let store = Store.shared, fm = FileManager.default
+        let keepOverlays = store.show.props
         let keepPlaylists = store.show.playlists, keepMedia = store.show.media
         let before = Set(store.presentations.map(\.id))
         let usb = fm.temporaryDirectory.appendingPathComponent("pp-\(UUID().uuidString)")
@@ -73,6 +80,36 @@ extension BugfixSelfTest {
                                         PBOut().string(2, "Walk in loop").message(5, PBOut().string(1, "x"))])
         let folder = PBOut().string(2, "Last year").message(12, PBOut().message(1, list("PPL Sunday", [item("PPL Same", "Libraries/Youth/PPL Same.pro")])))
         put("Playlists/Library", PBOut().message(3, PBOut().message(12, PBOut().message(1, first).message(1, folder))).data)
+
+        // Props: a looping video in front of a black box with a parked object, words on their own, and one with nothing in it.
+        func object(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ parts: (PBOut) -> PBOut) -> PBOut {
+            PBOut().message(1, parts(PBOut()
+                .message(3, PBOut().message(1, PBOut().double(1, x).double(2, y)).message(2, PBOut().double(1, w).double(2, h)))
+                .double(5, 1)))
+        }
+        func prop(_ name: String, _ base: PBOut) -> PBOut {
+            PBOut().message(1, PBOut().string(1, UUID().uuidString)).string(2, name)
+                .message(10, PBOut().int(9, 15).message(23, PBOut().message(3, PBOut().message(1, base)))).int(12, 1)
+        }
+        func film(_ file: String, loops: Bool) -> PBOut {
+            let play = PBOut().double(2, 2).double(3, 30).double(11, 30)
+            return PBOut().message(2, PBOut().string(1, "file:///nowhere/\(file)").message(4, PBOut().string(2, "Media/Assets/\(file)")))
+                .message(6, PBOut().message(1, PBOut().message(5, PBOut().double(1, 1920).double(2, 1080)))
+                    .message(3, loops ? play.int(12, 1) : play))
+        }
+        let black = PBOut().message(1, PBOut().double(4, 1)).int(4, 1)
+        let moving = PBOut()
+            .message(1, object(0, 0, 1920, 1080) { $0.message(9, PBOut().message(3, film("ppl-extra.mp4", loops: true)).int(4, 1)) })
+            .message(1, object(0, 0, 1920, 1080) { $0.message(9, black) })
+            .message(1, object(100, 1400, 300, 100) { $0.message(9, black) })
+        let words = PBOut().message(1, object(100, 200, 800, 300) {
+            $0.message(9, PBOut().message(1, PBOut().double(3, 1).double(4, 1)))
+                .message(13, PBOut().bytes(5, Data("{\\rtf1\\ansi Text the church}".utf8)))
+        })
+        let gone = PBOut().message(1, object(0, 0, 1920, 1080) { $0.message(9, PBOut().message(3, film("ppl-nope.mp4", loops: false)).int(4, 1)) })
+        let propsFile = PBOut().message(2, prop("PPL Motion", moving)).message(2, prop("PPL Words", words.int(4, 1)))
+            .message(2, prop("PPL Empty", PBOut())).message(2, prop("PPL Lost Film", gone)).data
+        put("Configuration/Props", propsFile)
 
         let source = ProPresenterLibrary.source(in: usb)
         check("ppl.foundOnDrive", source?.workspace.lastPathComponent == "ProPresenter")
@@ -116,7 +153,34 @@ extension BugfixSelfTest {
         check("ppl.originalsKept", fm.fileExists(atPath: ws.appendingPathComponent("Media/Assets/ppl-bg.png").path)
               && fm.fileExists(atPath: ws.appendingPathComponent("Libraries/Main/PPL Lantern.pro").path))
 
-        // Props become overlays: the media file of the same name when there is one, else ProPresenter's picture.
+        // The props file: videos play, objects stack the right way round, what can't be shown is told.
+        let motion = store.show.props.first { $0.name == "PPL Motion" }
+        let film1 = motion?.elements.last?.media
+        check("ppl.fileVideo", film1?.kind == .video && film1?.loop == true && film1?.muted == true && film1?.adjust?.inPoint == 2
+              && film1?.adjust?.outPoint == nil && film1?.path.hasPrefix(store.mediaDir.standardizedFileURL.path + "/") == true)
+        check("ppl.fileOrder", motion?.elements.map(\.kind) == [.shape, .media])
+        let wordy = store.show.props.first { $0.name == "PPL Words" }
+        check("ppl.fileWords", wordy?.elements.map(\.kind) == [.shape, .text] && wordy?.elements.last?.text == "Text the church"
+              && wordy?.elements.last?.fill == nil && wordy?.elements.last?.box == Box(x: 100, y: 200, w: 800, h: 300))
+        check("ppl.fileTold", r.check.contains { $0.contains("PPL Empty") } && r.check.contains { $0.contains("ppl-nope.mp4") }
+              && !store.show.props.contains { $0.name == "PPL Lost Film" })
+        // A still picture an earlier import made becomes the video, keeping its id; an edited one is left alone.
+        let stillFile = store.mediaDir.appendingPathComponent("Prop PPL Motion.jpg")
+        try? Data([9]).write(to: stillFile)
+        if let motion, let i = store.show.props.firstIndex(where: { $0.id == motion.id }), let ref = MediaRef.from(url: stillFile),
+           let still = OverlayTools.overlay(for: ref) {
+            let entries = ProPresenterProps.load(workspace: ws, mediaDir: store.mediaDir) ?? []
+            store.editShow { $0.props[i].elements = still.elements }
+            let fixed = await ProPresenterLive.addProps(entries, picture: nil)
+            check("ppl.stillReplaced", store.show.props[i].id == motion.id && store.show.props[i].elements.last?.media?.kind == .video
+                  && fixed.lines.first?.contains("1 still picture replaced") == true)
+            store.editShow { $0.props[i].elements = [SlideElement(text: "Mine")] }
+            _ = await ProPresenterLive.addProps(entries, picture: nil)
+            check("ppl.editedKept", store.show.props[i].elements.first?.text == "Mine")
+        } else { check("ppl.stillReplaced", false) }
+        try? fm.removeItem(at: stillFile)
+
+        // Without the file, props become overlays by name: the media file of the same name when there is one, else ProPresenter's picture.
         let keepProps = store.show.props
         let theirs = [(id: "a", name: "ppl-extra"), (id: "b", name: "PPL Cross/Star"), (id: "c", name: "PPL Gone")]
         final class Asked { var ids: [String] = [] }
@@ -138,7 +202,7 @@ extension BugfixSelfTest {
         await picture(ImportSheet(), CGSize(width: 520, height: 700), pictures.appendingPathComponent("import-sheet.png"))
 
         for p in store.presentations where !before.contains(p.id) { store.delete(p.id) }
-        store.editShow { $0.playlists = keepPlaylists; $0.media = keepMedia }
+        store.editShow { $0.playlists = keepPlaylists; $0.media = keepMedia; $0.props = keepOverlays }
         try? fm.removeItem(at: usb)
     }
 }

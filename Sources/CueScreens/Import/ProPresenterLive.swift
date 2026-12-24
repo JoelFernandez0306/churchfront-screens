@@ -122,7 +122,105 @@ enum ProPresenterLive {
 
     struct PropsReport { var lines: [String] = []; var check: [String] = [] }
 
-    /// ProPresenter's props as overlays. Its network API names each prop and gives a picture of it
+    /// Asks ProPresenter for its picture of a prop.
+    typealias Picture = @MainActor (String) async -> Data?
+
+    /// ProPresenter's props as overlays: from the workspace's own props file, so videos play, or without one
+    /// from the network API. `ask` is off for a folder that isn't the library ProPresenter has open here.
+    static func importProps(workspace: URL?, ask: Bool = true) async throws -> PropsReport {
+        let mediaDir = Store.shared.mediaDir
+        if let workspace, let props = await Task.detached(priority: .userInitiated, operation: {
+            ProPresenterProps.load(workspace: workspace, mediaDir: mediaDir)
+        }).value, !props.isEmpty {
+            var port: Int?
+            if ask { port = try? await connect(nil) }
+            return await addProps(props, picture: port.map(picture(port:)))
+        }
+        guard ask else { throw Problem(message: "This folder has no props file.") }
+        return try await importProps()
+    }
+
+    /// Props read from ProPresenter's file. One with a video, or that can be drawn here exactly, is made of its
+    /// own objects; any other is ProPresenter's picture of it when there is one. A still picture an earlier
+    /// import made is replaced in place, so whatever fires that overlay still does.
+    static func addProps(_ props: [ProPresenterProps.Entry], picture: Picture?) async -> PropsReport {
+        let store = Store.shared
+        var names = Set<String>(), made: [Prop] = [], pictures: [MediaRef] = []
+        var better: [UUID: [SlideElement]] = [:]
+        var here = 0, stills: [String] = [], check: [String] = [], empty: [String] = [], r = PropsReport()
+        for p in props {
+            // Two props with one name are numbered in order, as the network API import numbers them.
+            let name = LibraryBundle.unique(p.name, taken: names)
+            names.insert(name.lowercased())
+            let good = !p.objects.isEmpty && p.missing.isEmpty && (p.hasVideo || p.exact)
+            if let old = store.show.props.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                if good, isStill(old) { better[old.id] = p.objects } else { here += 1 }
+                continue
+            }
+            if p.objects.isEmpty && p.missing.isEmpty { empty.append(name); continue }
+            if !p.missing.isEmpty {
+                r.check.append("\(name) uses \(Set(p.missing.map { ($0 as NSString).lastPathComponent }).sorted().joined(separator: ", ")), which was not found on this Mac.")
+            }
+            if !good, let data = await picture?(p.id), let ref = saveStill(data, name: name), var still = OverlayTools.overlay(for: ref) {
+                still.name = name
+                made.append(still); pictures.append(ref); stills.append(name)
+            } else if !p.objects.isEmpty {
+                made.append(Prop(name: name, elements: p.objects))
+                if !good { check.append(name) }
+            }
+        }
+        // The pictures the replaced overlays showed leave the media bin; the files stay.
+        let old = Set(store.show.props.filter { better[$0.id] != nil }.compactMap { $0.elements.first?.media?.path })
+        if !made.isEmpty || !better.isEmpty {
+            store.editShow { s in
+                for i in s.props.indices { if let objects = better[s.props[i].id] { s.props[i].elements = objects } }
+                s.props += made
+                s.media.removeAll { old.contains($0.path) }
+            }
+            store.addToMediaBin(pictures + (made.map(\.elements) + Array(better.values)).joined().compactMap(\.media))
+        }
+        var line = "Props: \(made.count) added as overlays"
+        if !better.isEmpty { line += ", \(better.count) still picture\(better.count == 1 ? "" : "s") replaced with the original" }
+        if here > 0 { line += ", \(here) already here" }
+        r.lines.append(line)
+        if !stills.isEmpty { r.check.append("Props brought over as ProPresenter's picture of them, on black: \(stills.joined(separator: ", ")).") }
+        if !check.isEmpty { r.check.append("Props to look over, whose words or effects may look different: \(check.joined(separator: ", ")).") }
+        if !empty.isEmpty { r.check.append("Props with nothing in them were left out: \(empty.joined(separator: ", ")).") }
+        return r
+    }
+
+    /// An overlay that is still just the picture `saveStill` kept, untouched since.
+    static func isStill(_ p: Prop) -> Bool {
+        guard p.elements.count == 1, let e = p.elements.first, e.kind == .media, e.box == .full, let m = e.media, m.kind == .image else { return false }
+        return m.name.hasPrefix("Prop ") && m.name.hasSuffix(".jpg")
+            && m.url.standardizedFileURL.path.hasPrefix(Store.shared.mediaDir.standardizedFileURL.path + "/")
+    }
+
+    /// Keeps ProPresenter's picture of a prop in the library's media.
+    private static func saveStill(_ data: Data, name: String) -> MediaRef? {
+        guard !data.isEmpty else { return nil }
+        let dir = Store.shared.mediaDir, fm = FileManager.default
+        let file = name.components(separatedBy: CharacterSet(charactersIn: "/:\\")).joined(separator: "-")
+        var url = dir.appendingPathComponent("Prop \(file).jpg")
+        var n = 2
+        while fm.fileExists(atPath: url.path) { url = dir.appendingPathComponent("Prop \(file) \(n).jpg"); n += 1 }
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
+        return MediaRef.from(url: url)
+    }
+
+    private static func picture(port: Int) -> Picture {
+        { id in
+            guard let url = URL(string: "http://127.0.0.1:\(port)/v1/prop/\(id)/thumbnail?quality=1920") else { return nil }
+            var req = URLRequest(url: url)
+            req.timeoutInterval = 15
+            guard let (data, response) = try? await URLSession.shared.data(for: req),
+                  (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return data
+        }
+    }
+
+    /// The props by the network API alone. It names each prop and gives a picture of it
     /// (GET /v1/props and /v1/prop/{id}/thumbnail, openapi.propresenter.com), not what the prop is made of.
     static func importProps(port given: Int? = nil) async throws -> PropsReport {
         let port = try await connect(given)
@@ -133,19 +231,12 @@ enum ProPresenterLive {
             guard let i = p["id"] as? [String: Any], let id = i["uuid"] as? String else { return nil }
             return (id, i["name"] as? String ?? "")
         }
-        return await addProps(props) { id in
-            guard let url = URL(string: "http://127.0.0.1:\(port)/v1/prop/\(id)/thumbnail?quality=1920") else { return nil }
-            var req = URLRequest(url: url)
-            req.timeoutInterval = 15
-            guard let (data, response) = try? await URLSession.shared.data(for: req),
-                  (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-            return data
-        }
+        return await addProps(props, picture: picture(port: port))
     }
 
     /// Makes the overlays. A prop named like a picture or video in the media bin uses that file, so a video
     /// moves; any other is ProPresenter's picture of it. One already here by name is left alone.
-    static func addProps(_ props: [(id: String, name: String)], picture: @MainActor (String) async -> Data?) async -> PropsReport {
+    static func addProps(_ props: [(id: String, name: String)], picture: Picture) async -> PropsReport {
         let store = Store.shared, fm = FileManager.default
         let before = Set(store.show.props.map { $0.name.lowercased() })
         var taken = before
@@ -160,15 +251,8 @@ enum ProPresenterLive {
                 [m.name, (m.name as NSString).deletingPathExtension].contains { $0.caseInsensitiveCompare(name) == .orderedSame }
             }
             var media = same.first { $0.kind == .video } ?? same.first
-            if let media { matched.append("\(name) (\(media.name))") } else if let data = await picture(p.id), !data.isEmpty {
-                let file = name.components(separatedBy: CharacterSet(charactersIn: "/:\\")).joined(separator: "-")
-                var url = store.mediaDir.appendingPathComponent("Prop \(file).jpg")
-                var n = 2
-                while fm.fileExists(atPath: url.path) { url = store.mediaDir.appendingPathComponent("Prop \(file) \(n).jpg"); n += 1 }
-                try? fm.createDirectory(at: store.mediaDir, withIntermediateDirectories: true)
-                if (try? data.write(to: url, options: .atomic)) != nil, let ref = MediaRef.from(url: url) {
-                    media = ref; pictures.append(ref); stills.append(name)
-                }
+            if let media { matched.append("\(name) (\(media.name))") } else if let data = await picture(p.id), let ref = saveStill(data, name: name) {
+                media = ref; pictures.append(ref); stills.append(name)
             }
             guard let media, var overlay = OverlayTools.overlay(for: media) else { failed.append(name); continue }
             overlay.name = LibraryBundle.unique(name, taken: taken)
