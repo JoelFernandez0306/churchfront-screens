@@ -53,6 +53,7 @@ enum BugfixSelfTest {
             await playlistScroll(check)
             await settingsBelowTitleBar(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await stageText(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
+            await streamWords(check)
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
             if let d = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) {
@@ -1748,6 +1749,101 @@ enum BugfixSelfTest {
         }
         live.perform(.clearAll, source: "test")
         store.delete(song.id)
+    }
+
+    /// The stream (its look draws the words with a lower third theme) and the stage show the slide that is live, like
+    /// the side screens, however quickly the slides come. Each slide is a longer row of letters, so its width says which it is.
+    private static func streamWords(_ check: (String, Bool) -> Void) async {
+        let store = Store.shared, live = Live.shared
+        let before = store.show
+        live.perform(.clearAll, source: "test")
+        let words = StageLayout(name: "Made-up stage", items: [StageItem(kind: .currentText, box: Box(x: 100, y: 100, w: 1720, h: 800), size: 90)])
+        let side = ScreenConfig(name: "Made-up side"), stream = ScreenConfig(name: "Made-up stream")
+        let stage = ScreenConfig(name: "Made-up stage", role: .stage, stageLayoutID: words.id)
+        let screens = [side.id, stream.id, stage.id]
+        var look = Look(name: "Made-up service")
+        look.screens[side.id] = ScreenLook(layers: [.media, .slide, .announcements, .messages])
+        look.screens[stream.id] = ScreenLook(layers: [.slide], themeID: Defaults.lowerThirdThemeID)
+        store.editShow { $0.screens += [side, stream, stage]; $0.stageLayouts.append(words); $0.looks.append(look); $0.lookID = look.id }
+        let count = 8
+        let song = Presentation(name: "Stream Words Song", kind: .song, groups: [
+            SlideGroup(name: "Verse 1", color: .white, slides: (1...count).map { .text(String(repeating: "M", count: $0)) })])
+        store.update(song)
+        // The same slide's words keep one identity, so a redraw is not a change.
+        check("stream.wordsKeepIdentity", song.groups[0].slides[0].flattened == song.groups[0].slides[0].flattened)
+
+        let size = CGSize(width: 480, height: 270)
+        let w = NSWindow(contentRect: NSRect(x: 40, y: 40, width: size.width, height: size.height * 3), styleMask: [.titled], backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.contentView = NSHostingView(rootView: VStack(spacing: 0) {
+            ForEach(screens, id: \.self) { ScreenComposite(screenID: $0).frame(width: size.width, height: size.height) }
+        })
+        w.orderFront(nil)
+
+        func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+        func go(_ n: Int) { live.perform(.triggerSlide(presentation: song.id, index: n), source: "test") }
+        // How wide the words are on each screen, top to bottom, as a part of the screen.
+        func widths() -> [Double] {
+            guard let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return [0, 0, 0] }
+            v.cacheDisplay(in: v.bounds, to: rep)
+            return screens.indices.map { n in
+                var x0 = Int.max, x1 = -1
+                for y in stride(from: rep.pixelsHigh * n / 3, to: rep.pixelsHigh * (n + 1) / 3, by: 3) {
+                    for x in stride(from: 0, to: rep.pixelsWide, by: 2) where (rep.colorAt(x: x, y: y)?.brightnessComponent ?? 0) > 0.5 {
+                        x0 = min(x0, x); x1 = max(x1, x)
+                    }
+                }
+                return x1 < 0 ? 0 : Double(x1 - x0) / Double(rep.pixelsWide)
+            }
+        }
+        // What each slide looks like once it has settled, taken slowly from cleared screens.
+        var known: [[Double]] = []
+        for n in 0..<count {
+            live.perform(.clear(.slide), source: "test")
+            await wait(0.7)
+            go(n)
+            await wait(0.8)
+            known.append(widths())
+        }
+        let apart = screens.indices.allSatisfy { s in (1..<count).allSatisfy { known[$0][s] > known[$0 - 1][s] + 0.01 } }
+        check("stream.slidesTellApart", apart)
+        if !apart { print("stream: slide widths \(known)") }
+        func shown() -> [Int] {
+            let now = widths()
+            return screens.indices.map { s in known.indices.min { abs(known[$0][s] - now[s]) < abs(known[$1][s] - now[s]) } ?? -1 }
+        }
+
+        // Each way of changing slides, as (seconds to wait after a slide, seconds the app is busy after it).
+        let paces: [(name: String, steps: Int, gap: Double, busy: Double)] = [
+            ("steady", 1, 0, 0), ("sameMoment", 2, 0, 0), ("nextTurn", 2, 0.001, 0), ("oneFrame", 3, 0.016, 0),
+            ("duringTheFade", 4, 0.12, 0), ("atTheFadesEnd", 3, 0.44, 0), ("whileBusy", 3, 0.01, 0.15),
+        ]
+        var at = 0
+        for pace in paces {
+            var wrong: [String] = []
+            for round in 0..<6 {
+                for step in 0..<pace.steps {
+                    // Forward, then back one, as when an operator corrects a slide.
+                    at = (at + (round % 2 == 1 && step == pace.steps - 1 ? count - 1 : 1)) % count
+                    go(at)
+                    if pace.busy > 0 { Thread.sleep(forTimeInterval: pace.busy) }
+                    if pace.gap > 0 { await wait(pace.gap) }
+                }
+                await wait(0.8)
+                let s = shown()
+                if s != [at, at, at] { wrong.append("live \(at), side \(s[0]), stream \(s[1]), stage \(s[2])") }
+            }
+            if !wrong.isEmpty { print("stream.\(pace.name): \(wrong)") }
+            check("stream.\(pace.name)", wrong.isEmpty)
+        }
+        live.perform(.clear(.slide), source: "test")
+        await wait(0.8)
+        check("stream.clears", widths() == [0, 0, 0])
+
+        w.close()
+        live.perform(.clearAll, source: "test")
+        store.delete(song.id)
+        store.editShow { $0 = before }
     }
 
     /// Saves a view as a picture beside the report, to look at.
