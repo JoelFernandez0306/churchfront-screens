@@ -50,6 +50,7 @@ enum BugfixSelfTest {
             screenMenu(check)
             await cameraCues(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await chordEditor(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
+            await playlistScroll(check)
             await settingsBelowTitleBar(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await stageText(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
@@ -1576,6 +1577,116 @@ enum BugfixSelfTest {
         w.close()
         defaults.set(was.0, forKey: "settingsPage"); UIState.shared.macroToEdit = was.1
         store.editShow { $0.macros.removeAll { $0.id == macro.id } }
+    }
+
+    /// A playlist's slides scroll all the way down and back without being thrown back, and a slide show
+    /// changing slides leaves the view where the operator scrolled it.
+    private static func playlistScroll(_ check: (String, Bool) -> Void) async {
+        let store = Store.shared, live = Live.shared, ui = UIState.shared
+        func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+        func scrollView(_ v: NSView) -> NSScrollView? {
+            if let s = v as? NSScrollView, s.documentView != nil { return s }
+            for c in v.subviews { if let s = scrollView(c) { return s } }
+            return nil
+        }
+        let was = (ui.playlistID, ui.presentationID, ui.itemIndex)
+        var songs: [Presentation] = []
+        for (n, count) in [6, 22, 3, 14, 30, 1, 9, 26].enumerated() {
+            songs.append(Presentation(name: "Scroll Test \(n)", kind: .song, groups: (0..<count).map {
+                SlideGroup(name: "Part \($0)", color: .white, slides: [slide("Song \(n) line \($0)")])
+            }))
+        }
+        for p in songs { store.update(p) }
+        let pl = Playlist(name: "Scroll Test", items: [PlaylistItem(kind: .header("Songs"))] + songs.map { PlaylistItem(kind: .presentation($0.id)) })
+        store.editShow { $0.playlists.append(pl) }
+        live.perform(.clearAll, source: "test")
+        ui.playlistID = pl.id; ui.presentationID = songs[0].id; ui.itemIndex = 1; ui.playlistScroll = nil
+
+        let w = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 1000, height: 520), styleMask: [.titled], backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.contentView = NSHostingView(rootView: PlaylistSlides(playlistID: pl.id).frame(width: 1000, height: 520).preferredColorScheme(.dark))
+        w.orderFront(nil)
+        await wait(1)
+        if let sv = w.contentView.flatMap(scrollView) {
+            func y() -> CGFloat { sv.contentView.bounds.minY }
+            func room() -> CGFloat { (sv.documentView?.frame.height ?? 0) - sv.contentView.bounds.height }
+            var heights: Set<Int> = []
+            /// Wheel steps one way until the view stops; the number of steps that went the wrong way.
+            func sweep(_ by: Int32, editing: Bool = false) async -> Int {
+                var back = 0, still = 0
+                for n in 0..<400 where still < 10 {
+                    heights.insert(Int(room()))
+                    if editing, n % 5 == 0 {      // a change to the show redraws every song
+                        store.editShow { s in if let i = s.playlists.firstIndex(where: { $0.id == pl.id }) { s.playlists[i].name = "Scroll Test \(n)" } }
+                    }
+                    let a = y()
+                    if let c = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: by, wheel2: 0, wheel3: 0),
+                       let e = NSEvent(cgEvent: c) { sv.scrollWheel(with: e) }
+                    await wait(0.016)
+                    let moved = by < 0 ? y() - a : a - y()
+                    if moved < -1 { back += 1 }
+                    still = abs(moved) < 1 ? still + 1 : 0
+                }
+                return back
+            }
+            let down = await sweep(-100)
+            check("scroll.downToTheEnd", down == 0 && room() > 1000 && abs(y() - room()) < 2)
+            let up = await sweep(100)
+            check("scroll.backToTheTop", up == 0 && y() < 2)
+
+            // A jump from the sidebar lands on the section, and scrolling works from there.
+            ui.playlistScroll = pl.items[6].id
+            await wait(0.9)
+            func rowViews(_ v: NSView) -> [PlaylistRowAnchor.RowView] { ((v as? PlaylistRowAnchor.RowView).map { [$0] } ?? []) + v.subviews.flatMap(rowViews) }
+            func rowFrame(_ i: Int) -> CGRect? {
+                sv.documentView.flatMap { rowViews($0).first { $0.item == pl.items[i].id } }.flatMap(PlaylistRows.frame(of:))?.1
+            }
+            /// Whether an item is at the top of the view, or as near as the end of the list allows.
+            func atTop(_ i: Int) -> Bool {
+                guard let row = rowFrame(i) else { return false }
+                return abs(min(row.minY, room()) - y()) < 2 && y() > 100
+            }
+            check("scroll.jumpLands", atTop(6))
+            let after = await sweep(-100)
+            check("scroll.downAfterJump", after == 0 && abs(y() - room()) < 2)
+            ui.playlistScroll = pl.items[4].id
+            await wait(0.9)
+            check("scroll.jumpUpLands", atTop(4))
+            let upAfter = await sweep(100, editing: true)
+            check("scroll.upAfterJumpWhileEditing", upAfter == 0 && y() < 2)
+            let downAgain = await sweep(-100, editing: true)
+            check("scroll.downWhileEditing", downAgain == 0 && abs(y() - room()) < 2)
+            check("scroll.heightHoldsStill", heights.count == 1)
+            if heights.count > 1 { print("playlistScroll heights: \(heights.sorted())") }
+
+            // A slide show runs in the first song while the operator looks further down.
+            var show = songs[0]; show.advanceEvery = 0.5; show.loops = true
+            store.update(show)
+            live.perform(.triggerPlaylistItem(playlist: pl.id, item: 1, slide: 0), source: "test")
+            await wait(0.6)
+            _ = await sweep(-100)
+            NotificationCenter.default.post(name: NSScrollView.didLiveScrollNotification, object: sv)   // what a trackpad sends
+            await wait(0.1)
+            let at = y(), from = live.slide
+            await wait(1.6)
+            check("scroll.slideShowMoved", live.slide != from)
+            check("scroll.slideShowLeavesTheView", at > 1000 && abs(y() - at) < 2)
+            // Putting a slide up by hand follows it again.
+            live.perform(.triggerPlaylistItem(playlist: pl.id, item: 2, slide: 0), source: "test")
+            await wait(0.8)
+            check("scroll.clickFollowsAgain", y() < at - 500)
+            // A slide far down a long song that isn't drawn yet.
+            live.perform(.triggerPlaylistItem(playlist: pl.id, item: 5, slide: 29), source: "test")
+            await wait(0.8)
+            if let row = rowFrame(5) {
+                check("scroll.liveSlideInView", row.maxY - 40 > y() && row.maxY - 40 < y() + sv.contentView.bounds.height)
+            } else { check("scroll.liveSlideInView", false) }
+        } else { check("scroll.viewFound", false) }
+        live.perform(.clearAll, source: "test")
+        w.close()
+        store.editShow { $0.playlists.removeAll { $0.id == pl.id } }
+        for p in songs { store.delete(p.id) }
+        (ui.playlistID, ui.presentationID, ui.itemIndex) = was
     }
 
     /// A stage item's words sit where the editor puts them, plain or with chords, and change font.

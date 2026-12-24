@@ -17,6 +17,11 @@ struct SlideVideoBar: View {
         let media: MediaRef
     }
 
+    /// Whether the slide has a video the bar could work.
+    static func applies(to slide: Slide) -> Bool {
+        slide.media?.kind == .video || slide.elements.contains { $0.kind == .media && $0.media?.kind == .video }
+    }
+
     @MainActor static func playing(_ slide: Slide, live: Live) -> Playing? {
         if let m = slide.media, m.kind == .video, let on = live.media, on.kind == .video, m.showsSame(as: on),
            let slot = MediaDeck.shared.slotIfShowing(on) {

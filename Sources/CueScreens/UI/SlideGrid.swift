@@ -225,6 +225,8 @@ struct SlideGrid: View {
     /// it scrolls with the others instead of on its own, and fires as that item.
     var playlistID: UUID? = nil
     var item: Int? = nil
+    /// The playlist's width, once measured: it sets the exact height of the slides (`SlideGridSize`).
+    var width: CGFloat? = nil
     @State private var arranging = false
     @State private var timing = false
     @Bindable var ui = UIState.shared
@@ -269,6 +271,7 @@ struct SlideGrid: View {
                 ScrollView {
                     cells(p, slides, times)
                     .padding(14)
+                    .background { HandScrollWatch() }
                 }
                 .confirmationDialog("Delete this slide?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
                                     presenting: confirmDelete) { ps in
@@ -281,7 +284,7 @@ struct SlideGrid: View {
                     // The live cell keeps itself in view; this only covers a cell not drawn yet.
                     // Only the slide still live, and by the cell's own id (playlist cells carry
                     // their item), or fast Next presses threw the view back to the top of the song.
-                    if let cue, cue.presentationID == presentationID, slides.indices.contains(cue.index) {
+                    if let cue, cue.presentationID == presentationID, slides.indices.contains(cue.index), LiveFollow.follows(cue) {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                             if Live.shared.slide == cue, LiveFollow.handled != cue { withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(cellID(slides[cue.index]), anchor: .center) } }
                         }
@@ -293,12 +296,16 @@ struct SlideGrid: View {
 
     /// The slides as cells, for the grid on its own or a playlist section.
     private func cells(_ p: Presentation, _ slides: [PlaySlide], _ times: [Int: Double]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: ui.thumbSize), spacing: 14)], spacing: 16) {
+        // The live slide's play bar makes its cell taller, so a song showing one keeps its natural height.
+        let hasBar = slides.contains { isLive(p, $0) && SlideVideoBar.applies(to: $0.slide) }
+        let size = hasBar ? nil : width.flatMap { SlideGridSize(width: $0 - 28, minimum: ui.thumbSize, count: slides.count) }
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: ui.thumbSize), spacing: SlideGridSize.across)], spacing: SlideGridSize.down) {
             ForEach(slides) { ps in
                 SlideThumb(ps: ps, theme: store.theme(for: p),
                            isLive: isLive(p, ps), isAnnouncement: p.kind == .announcement,
                            isNext: false /* only the live slide is highlighted */, cueTime: times[ps.index], presentationID: p.id,
                            isSelected: ui.selectedSlideID == ps.slide.id, takesCommands: false)
+                    .frame(height: size?.cell, alignment: .top)
                     .id(cellID(ps))
                     .followsLive(p.kind != .announcement && isLive(p, ps) ? live.slide : nil)
                     // Drag onto another slide to move it there; a song moves its whole section.
@@ -352,6 +359,7 @@ struct SlideGrid: View {
             }
             // No New slide tile in the grid; Edit mode has a + beside Edit in the header instead.
         }
+        .frame(height: size?.total, alignment: .top)
     }
 
     /// Unique across a playlist, where a song can appear twice.
@@ -628,6 +636,24 @@ struct SlideGrid: View {
     }
 }
 
+/// How tall a song's slides are at a given width, worked out rather than measured. A lazy grid
+/// guesses the height of cells it hasn't drawn, and in a playlist every wrong guess moved the songs below it.
+struct SlideGridSize: Equatable {
+    static let across: CGFloat = 14, down: CGFloat = 16
+    let columns: Int, cell: CGFloat, total: CGFloat
+
+    init?(width: CGFloat, minimum: CGFloat, count: Int) {
+        guard width > 0, count > 0 else { return nil }
+        // As an adaptive grid column does: as many as fit, sharing the width evenly.
+        let across = max(1, ((width + Self.across) / (minimum + Self.across)).rounded(.down))
+        columns = Int(across)
+        let picture = (width - (across - 1) * Self.across) / across * 9 / 16
+        cell = picture.rounded(.up) + 5 + 16       // the picture, the gap and the line of text under it
+        let rows = (CGFloat(count) / across).rounded(.up)
+        total = rows * cell + (rows - 1) * Self.down
+    }
+}
+
 struct SlideThumb: View {
     var ps: PlaySlide
     var theme: Theme
@@ -678,7 +704,8 @@ struct SlideThumb: View {
                     .stroke(isLive ? Signal.program : (isNext ? Signal.preview : (isSelected ? Signal.accentStrong : (hovering ? Signal.lineStrong : Signal.line))),
                             lineWidth: isLive || isSelected ? 2 : 1)
                     .padding(-2))
-            if isLive { SlideVideoBar(slide: ps.slide) }
+            // Its clock redraws the cell four times a second, so only where there is a video to show.
+            if isLive, SlideVideoBar.applies(to: ps.slide) { SlideVideoBar(slide: ps.slide) }
             HStack(spacing: 6) {
                 Text("\(ps.index + 1)").font(Signal.mono(11, .medium)).foregroundStyle(isLive ? Signal.program : Signal.inkSubtle)
                 Circle().fill(ps.group.color.color).frame(width: 6, height: 6)
@@ -730,6 +757,17 @@ enum LiveFollow {
     /// The cue the anchor last brought into view, so a playlist can tell when
     /// the live cell isn't drawn yet and has to jump to its section first.
     @MainActor static var handled: Live.Cue?
+    /// The operator scrolled the slides by hand since they last put a slide up. A slide show
+    /// changing slides by itself then leaves the view alone, and a jump still settling stops.
+    @MainActor static var scrolledByHand = false
+
+    /// Whether the view should go to this newly live slide: always for one somebody put up, and
+    /// for one a slide show moved to by itself only while the operator hasn't scrolled away.
+    @MainActor static func follows(_ cue: Live.Cue) -> Bool {
+        if Live.shared.selfAdvanced != cue { scrolledByHand = false }
+        return !scrolledByHand
+    }
+
     /// Whether the live cell was in view after the last step, for the self-test.
     @MainActor static var lastInView: Bool?
 
@@ -765,11 +803,78 @@ private struct LiveAnchor: NSViewRepresentable {
         let fresh = context.coordinator.cue == nil
         context.coordinator.cue = cue
         if fresh, LiveFollow.handled == cue { return }
+        // Left alone counts as seen to, so scrolling back near the live slide doesn't grab the view.
+        guard LiveFollow.follows(cue) else { LiveFollow.handled = cue; return }
         // After this render's layout, so the cell is where it will be.
         DispatchQueue.main.async { if LiveFollow.bringIntoView(v) { LiveFollow.handled = cue } }
     }
     func makeCoordinator() -> Box { Box() }
     final class Box { var cue: Live.Cue? }
+}
+
+/// Where each item of a playlist sits, so a jump can move the scroll view itself. SwiftUI's own
+/// `scrollTo` does nothing for a second or two after a mouse wheel turns, which left a sidebar click unanswered.
+/// Each playlist view keeps its own.
+@MainActor final class PlaylistRows {
+    private let views = NSMapTable<NSUUID, NSView>.strongToWeakObjects()
+
+    func place(_ v: NSView, _ id: UUID) { views.setObject(v, forKey: id as NSUUID) }
+
+    /// The item's frame in its scroll view, once it is in a window.
+    func frame(_ id: UUID) -> (NSScrollView, CGRect)? { views.object(forKey: id as NSUUID).flatMap(Self.frame(of:)) }
+
+    static func frame(of v: NSView) -> (NSScrollView, CGRect)? {
+        guard v.window != nil, let sv = v.enclosingScrollView else { return nil }
+        return (sv, v.convert(v.bounds, to: sv.contentView))
+    }
+
+    /// Scrolls so `y` (in the scroll view's content) is at the top, or as near as the content allows.
+    static func scroll(_ sv: NSScrollView, to y: CGFloat, animated: Bool) {
+        let clip = sv.contentView
+        let end = max(0, (sv.documentView?.frame.height ?? 0) - clip.bounds.height)
+        let to = NSPoint(x: clip.bounds.minX, y: max(0, min(end, y)))
+        guard abs(to.y - clip.bounds.minY) > 0.5 else { return }
+        if animated {
+            NSAnimationContext.runAnimationGroup { c in
+                c.duration = 0.2
+                c.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                clip.animator().setBoundsOrigin(to)
+            }
+        } else {
+            clip.scroll(to: to)
+        }
+        sv.reflectScrolledClipView(clip)
+    }
+}
+
+/// Sits behind a playlist item and tells `PlaylistRows` where it is.
+struct PlaylistRowAnchor: NSViewRepresentable {
+    var id: UUID
+    var rows: PlaylistRows
+    func makeNSView(context: Context) -> RowView { RowView() }
+    func updateNSView(_ v: RowView, context: Context) { v.item = id; rows.place(v, id) }
+    final class RowView: NSView { var item: UUID? }
+}
+
+/// Notes when the operator scrolls the slides this sits behind (trackpad, wheel or scroll bar).
+/// Scrolls the app makes itself don't count.
+struct HandScrollWatch: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Watcher() }
+    func updateNSView(_ v: NSView, context: Context) {}
+
+    final class Watcher: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
+            guard window != nil else { return }
+            // Any scroll view, sorted out on arrival: this view can move to another one.
+            NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSScrollView.didLiveScrollNotification, object: nil)
+        }
+        @objc private func scrolled(_ n: Notification) {
+            guard let sv = n.object as? NSScrollView, sv === enclosingScrollView else { return }
+            LiveFollow.scrolledByHand = true
+        }
+    }
 }
 
 extension View {

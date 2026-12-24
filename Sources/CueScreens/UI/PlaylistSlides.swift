@@ -10,16 +10,21 @@ struct PlaylistSlides: View {
     @Bindable var ui = UIState.shared
     var store = Store.shared
     var live = Live.shared
+    @State private var width: CGFloat?
+    @State private var rows = PlaylistRows()
 
     var body: some View {
         if let pl = store.playlist(playlistID) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
+                    // Not lazy: a lazy stack guesses the height of songs it hasn't drawn. After a jump to a
+                    // section those guesses left it lost: it bounced off an edge that wasn't there and wouldn't
+                    // scroll. Each song's grid is lazy, so only the slides near the view are drawn either way.
+                    VStack(alignment: .leading, spacing: 0) {
                         // Placeholders stay in the sidebar and timeline, where they're
                         // filled; here they'd only be empty space.
                         ForEach(Array(pl.items.enumerated()).filter { !$0.element.isPlaceholder }, id: \.element.id) { i, item in
-                            row(pl, i, item).id(item.id)
+                            row(pl, i, item).id(item.id).background { PlaylistRowAnchor(id: item.id, rows: rows) }
                         }
                         if pl.items.isEmpty {
                             Text("This playlist is empty. Drag presentations onto it from the Library.")
@@ -27,20 +32,27 @@ struct PlaylistSlides: View {
                         }
                     }
                     .padding(.bottom, 24)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background { HandScrollWatch() }
+                    .background {
+                        GeometryReader { g in
+                            Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w }
+                        }
+                    }
                 }
                 .onAppear {
                     // Opening the playlist, or back from the editor: the item just picked
                     // (a click that closed the editor used to land on the live slide
                     // instead), else the live slide when it's in this playlist, else where
                     // the operator was.
-                    if let id = ui.playlistScroll, pl.items.contains(where: { $0.id == id }) { settle(proxy, id, .top) }
+                    if let id = ui.playlistScroll, pl.items.contains(where: { $0.id == id }) { settle(id) }
                     else if let c = liveCell(pl) { toCell(proxy, c) }
-                    else if let i = ui.itemIndex, pl.items.indices.contains(i) { settle(proxy, pl.items[i].id, .top) }
+                    else if let i = ui.itemIndex, pl.items.indices.contains(i) { settle(pl.items[i].id) }
                     ui.playlistScroll = nil
                 }
                 .onChange(of: ui.playlistScrollTick) { _, _ in
                     guard let id = ui.playlistScroll else { return }
-                    settle(proxy, id, .top)
+                    settle(id)
                     ui.playlistScroll = nil
                 }
                 .onChange(of: live.slide) { _, _ in
@@ -49,7 +61,7 @@ struct PlaylistSlides: View {
                     // Only for the slide that is still live. Fast Next presses left these
                     // checks a step behind: the anchor had handled the newer slide, so the stale
                     // one jumped the view back to the top of the song (first Sunday).
-                    guard let cue = live.slide, liveCell(pl) != nil else { return }
+                    guard let cue = live.slide, liveCell(pl) != nil, LiveFollow.follows(cue) else { return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                         guard live.slide == cue, LiveFollow.handled != cue, let c = liveCell(pl) else { return }
                         toCell(proxy, c)
@@ -61,42 +73,59 @@ struct PlaylistSlides: View {
 
     /// The live slide, when it went live from this playlist: its item's row
     /// and its own cell inside that row.
-    private func liveCell(_ pl: Playlist) -> (row: UUID, cell: String)? {
+    private func liveCell(_ pl: Playlist) -> (row: UUID, cell: String, at: Int, of: Int)? {
         guard let cue = live.slide, cue.playlistID == pl.id, let i = cue.itemIndex, pl.items.indices.contains(i),
               let p = store.presentation(cue.presentationID) else { return nil }
         let order = p.ordered()
-        return order.indices.contains(cue.index) ? (pl.items[i].id, "\(i)-\(order[cue.index].id)") : nil
+        return order.indices.contains(cue.index) ? (pl.items[i].id, "\(i)-\(order[cue.index].id)", cue.index, order.count) : nil
     }
 
     /// A slide's cell only exists once its section is drawn, so go to the
     /// section first, then to the slide.
-    private func toCell(_ proxy: ScrollViewProxy, _ c: (row: UUID, cell: String)) {
+    private func toCell(_ proxy: ScrollViewProxy, _ c: (row: UUID, cell: String, at: Int, of: Int)) {
         let cue = live.slide
-        proxy.scrollTo(c.row, anchor: .top)
+        LiveFollow.scrolledByHand = false
+        if let (sv, y) = middle(c) { PlaylistRows.scroll(sv, to: y - sv.contentView.bounds.height / 2, animated: false) }
+        else { proxy.scrollTo(c.row, anchor: .top) }
         // Once the section is drawn, center the slide; a second pass only if
         // the first landed short (rows above settled their heights). Both skip
         // once another slide has gone live, which follows itself.
         for delay in [0.1, 0.35] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                if live.slide == cue { proxy.scrollTo(c.cell, anchor: .center) }
+                guard live.slide == cue, !LiveFollow.scrolledByHand else { return }
+                if let (sv, y) = middle(c) { PlaylistRows.scroll(sv, to: y - sv.contentView.bounds.height / 2, animated: false) }
+                else { proxy.scrollTo(c.cell, anchor: .center) }
             }
         }
     }
 
-    /// A lazy stack only knows the height of rows it has drawn, so a jump to a
-    /// far section lands short. Scrolling again once those rows are drawn
-    /// settles on the exact spot.
-    private func settle<ID: Hashable>(_ proxy: ScrollViewProxy, _ id: ID, _ anchor: UnitPoint) {
-        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: anchor) }
-        for delay in [0.15, 0.4] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { proxy.scrollTo(id, anchor: anchor) }
+    /// The middle of a slide in the scroll view, worked out from its place in the song, drawn or not.
+    /// Nil when the song keeps its natural height (a slide with a play bar).
+    private func middle(_ c: (row: UUID, cell: String, at: Int, of: Int)) -> (NSScrollView, CGFloat)? {
+        if let s = live.currentSlide?.slide, SlideVideoBar.applies(to: s) { return nil }
+        guard let (sv, row) = rows.frame(c.row), let width,
+              let size = SlideGridSize(width: width - 28, minimum: ui.thumbSize, count: c.of) else { return nil }
+        let top = row.maxY - 14 - size.total + CGFloat(c.at / size.columns) * (size.cell + SlideGridSize.down)
+        return (sv, top + size.cell / 2)
+    }
+
+    /// Puts an item at the top of the view. It checks again once new rows have settled their
+    /// heights, unless the operator has started scrolling by then.
+    private func settle(_ id: UUID) {
+        LiveFollow.scrolledByHand = false
+        if let (sv, row) = rows.frame(id) { PlaylistRows.scroll(sv, to: row.minY, animated: true) }
+        for delay in [0.25, 0.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                guard !LiveFollow.scrolledByHand, let (sv, row) = rows.frame(id) else { return }
+                PlaylistRows.scroll(sv, to: row.minY, animated: false)
+            }
         }
     }
 
     @ViewBuilder private func row(_ pl: Playlist, _ i: Int, _ item: PlaylistItem) -> some View {
         switch item.kind {
         case .presentation(let pid):
-            SlideGrid(presentationID: pid, playlistID: pl.id, item: i)
+            SlideGrid(presentationID: pid, playlistID: pl.id, item: i, width: width)
         case .header(let name):
             Text(name).font(Signal.sans(13, .bold))
                 .foregroundStyle(item.color?.textOn ?? Signal.inkMuted)
