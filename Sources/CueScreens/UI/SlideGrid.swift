@@ -812,8 +812,7 @@ private struct LiveAnchor: NSViewRepresentable {
     final class Box { var cue: Live.Cue? }
 }
 
-/// Where each item of a playlist sits, so a jump can move the scroll view itself. SwiftUI's own
-/// `scrollTo` does nothing for a second or two after a mouse wheel turns, which left a sidebar click unanswered.
+/// Where each item of a playlist sits, so a jump can move the scroll view straight to it.
 /// Each playlist view keeps its own.
 @MainActor final class PlaylistRows {
     private let views = NSMapTable<NSUUID, NSView>.strongToWeakObjects()
