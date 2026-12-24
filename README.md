@@ -111,6 +111,8 @@ All of these are off until the operator turns them on in Setup.
 - **Slide show timer:** the seconds in each presentation's header, left of its settings button, make its slides change
   by themselves. Click it, type 10, and every slide stays up 10 seconds and goes around until you click something else.
   0 turns it off. One slide can still have its own time (Edit mode, "Moves on by itself after").
+- **Scrolling a playlist:** the slides scroll freely through the whole playlist. The view follows the live slide when you
+  click one or press Next. If you scroll away while a slide show runs, it stays where you put it.
 - **Section macros:** right-click a playlist header to give its section a macro. It runs when you click an item in
   that section (or the header itself), and when the section's first slide goes live.
 - **Edit a slide's picture:** right-click a slide (or the picture in Edit mode) and choose Edit picture to size

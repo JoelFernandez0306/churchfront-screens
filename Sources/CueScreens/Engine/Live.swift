@@ -34,11 +34,14 @@ final class Live {
     var slide: Cue? = nil {
         didSet {
             guard slide != oldValue else { return }
+            selfAdvanced = nil
             // The slide that left, for the video outputs' build out.
             leftSlide = oldValue; leftSlideShownAt = slideShownAt; slideLeftAt = Date()
             slideShownAt = Date(); slideClicks = []
         }
     }
+    /// The live slide when a slide show's timer put it up; nil when somebody did.
+    @ObservationIgnored private(set) var selfAdvanced: Cue? = nil
     @ObservationIgnored var leftSlide: Cue? = nil
     @ObservationIgnored var leftSlideShownAt = Date.distantPast
     @ObservationIgnored var slideLeftAt = Date.distantPast
@@ -516,7 +519,10 @@ final class Live {
                 // A loop of one slide has nowhere to go: it stays up without starting over, and
                 // keeps time in case a slide is added.
                 if next == now { self.scheduleAdvance(seconds, announcements: announcements) }
-                else { self.trigger(next) }
+                else {
+                    self.trigger(next)
+                    if !announcements { self.selfAdvanced = self.slide }
+                }
             }
         }
         // Common modes, so the announcements keep moving while a menu is open.
