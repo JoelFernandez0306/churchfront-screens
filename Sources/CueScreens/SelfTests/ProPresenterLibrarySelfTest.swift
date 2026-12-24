@@ -131,6 +131,7 @@ extension BugfixSelfTest {
         let again = await ProPresenterLive.addProps(Array(theirs.prefix(2)), picture: answer)
         check("ppl.propsOnce", again.lines == ["Props: 0 added as overlays, 2 already here"] && store.show.props.count == keepProps.count + 2)
         await picture(ShowMultiview(), CGSize(width: 360, height: 900), pictures.appendingPathComponent("show-overlays.png"))
+        await picture(ShowMultiview(tab: .macros), CGSize(width: 360, height: 900), pictures.appendingPathComponent("show-macros.png"))
         store.editShow { $0.props = keepProps }
         if let still { try? fm.removeItem(atPath: still.path) }
 

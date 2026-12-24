@@ -3,25 +3,32 @@ import AppKit
 
 /// Show mode's right side. During a service the operator cues from the playlist and watches what
 /// goes out, so the whole column is a multiview: every screen stacked full width in the screen order,
-/// each at its own shape, with a red edge while it is on air. The macros sit open under the screens as part
-/// of the outputs (they fold away from their header; number keys fire them either way), with the overlays
-/// under them in a section that folds the same way, and the output meter
-/// runs across under the screens. Right-click a screen to edit how it looks, or to add another like it.
+/// each at its own shape, with a red edge while it is on air. The output meter runs across under the screens,
+/// then one section with two tabs, Overlays (first) and Macros. It folds away from its header; number keys fire
+/// the macros either way. Right-click a screen to edit how it looks, or to add another like it.
 struct ShowMultiview: View {
     var store = Store.shared
     var live = Live.shared
     var deck = AudioDeck.shared
     /// Screens left out of the multiview, by id.
     @AppStorage("multiviewHidden") private var hiddenRaw = ""
-    /// Open unless the operator folds them: hidden macros went unnoticed. A new key, so a drawer closed before starts open.
-    @AppStorage("outputsMacrosOpen") private var macrosOpen = true
-    @AppStorage("outputsOverlaysOpen") private var overlaysOpen = true
+    enum Tab { case overlays, macros }
+    /// Overlays each time Show mode opens.
+    @State private var tab: Tab
+    /// Open unless the operator folds it. A new key, so a section folded before the tabs starts open.
+    @AppStorage("outputsTabsOpen") private var drawerOpen = true
     @AppStorage("mixerOpen") private var mixerOpen = false
     /// Classic scroll bars (a mouse plugged in) take width; overlay ones don't (as in the Outputs grid).
     @State private var scrollerStyle = NSScroller.preferredScrollerStyle
     private var scrollerGutter: CGFloat {
         scrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
     }
+
+    init(tab: Tab = .overlays) { _tab = State(initialValue: tab) }
+
+    /// The tab that shows: Macros when Customize Show mode hides the overlays.
+    private var openTab: Tab { Self.shownTab(tab, overlays: UIState.shared.shows(.overlays)) }
+    nonisolated static func shownTab(_ picked: Tab, overlays: Bool) -> Tab { overlays ? picked : .macros }
 
     private var hidden: Set<String> { Set(hiddenRaw.split(separator: ",").map(String.init)) }
     private var screens: [ScreenConfig] { store.show.screens.filter(\.enabled) }
@@ -56,24 +63,21 @@ struct ShowMultiview: View {
                 meterBar
                 if mixerOpen { Hairline(); MixerPanel() }
                 Hairline()
-                // Open together, the two sections share the room one has alone, so the screens stay in view.
-                let both = macrosOpen && overlaysOpen && UIState.shared.shows(.overlays)
-                let section = both ? max(150, geo.size.height * 0.26) : max(220, geo.size.height * 0.45)
                 drawerHeader
-                if macrosOpen { OperatorPanel().frame(height: section) }
-                VStack(spacing: 0) {
-                    Hairline()
-                    overlaysHeader
-                    if overlaysOpen {
+                if drawerOpen {
+                    let height = max(220, geo.size.height * 0.45)
+                    switch openTab {
+                    case .macros: OperatorPanel().frame(height: height)
+                    case .overlays:
                         ScrollView {
                             VStack(alignment: .leading, spacing: 0) { PropsTool() }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 16)
                         }
-                        .frame(height: section)
+                        .frame(height: height)
+                        .showGate(.overlays)
                     }
                 }
-                .showGate(.overlays)
             }
         }
         .background(Brand.panel)
@@ -188,45 +192,50 @@ struct ShowMultiview: View {
         .help("Sound going out: music, slide audio and videos")
     }
 
-    private var overlaysHeader: some View {
-        Button { withAnimation(.easeOut(duration: 0.18)) { overlaysOpen.toggle() } } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "square.on.square").font(.system(size: 10))
-                Text("Overlays").font(Signal.sans(12, .semibold))
-                Spacer()
-                if !live.props.isEmpty {
-                    Text("\(live.props.count) on").font(Signal.sans(10, .semibold)).foregroundStyle(.white)
-                        .padding(.horizontal, 5).padding(.vertical, 1)
-                        .background(RoundedRectangle(cornerRadius: 3).fill(Signal.program))
-                }
-                Image(systemName: overlaysOpen ? "chevron.down" : "chevron.up").font(.system(size: 10, weight: .bold))
-            }
-            .foregroundStyle(Signal.inkMuted)
-            .padding(.horizontal, 14).frame(height: 34)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .background(Signal.surfaceHeader)
-        .help(overlaysOpen ? "Fold the overlays away" : "Show the overlays: pictures and videos over the screens")
-    }
-
+    /// The tabs across the top of the section, with a chevron that folds it.
     private var drawerHeader: some View {
-        Button { withAnimation(.easeOut(duration: 0.18)) { macrosOpen.toggle() } } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "bolt.fill").font(.system(size: 10))
-                Text("Macros").font(Signal.sans(12, .semibold))
-                Spacer()
+        HStack(spacing: 4) {
+            if UIState.shared.shows(.overlays) {
+                tabButton(.overlays, "Overlays", "square.on.square", help: "Overlays: pictures and videos over the screens") {
+                    if !live.props.isEmpty {
+                        Text("\(live.props.count) on").font(Signal.sans(10, .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(RoundedRectangle(cornerRadius: 3).fill(Signal.program))
+                    }
+                }
+            }
+            tabButton(.macros, "Macros", "bolt.fill", help: "Macros. Number keys 1 to 9 fire them whichever tab is open.") {
                 Text("1–9").font(Signal.mono(10)).foregroundStyle(Signal.inkSubtle)
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .background(RoundedRectangle(cornerRadius: 3).fill(Signal.surfaceRaised))
-                Image(systemName: macrosOpen ? "chevron.down" : "chevron.up").font(.system(size: 10, weight: .bold))
             }
-            .foregroundStyle(Signal.inkMuted)
-            .padding(.horizontal, 14).frame(height: 34)
+            Button { withAnimation(.easeOut(duration: 0.18)) { drawerOpen.toggle() } } label: {
+                Image(systemName: drawerOpen ? "chevron.down" : "chevron.up").font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Signal.inkMuted).frame(width: 28, height: 34).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).help(drawerOpen ? "Fold this away to give the screens more room" : "Open the overlays and macros")
+        }
+        .padding(.horizontal, 6).frame(height: 34)
+        .background(Signal.surfaceHeader)
+    }
+
+    /// One tab. Clicking it opens the section when it is folded.
+    private func tabButton(_ t: Tab, _ title: String, _ icon: String, help: String, @ViewBuilder badge: () -> some View) -> some View {
+        let on = drawerOpen && openTab == t
+        return Button {
+            tab = t
+            if !drawerOpen { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = true } }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 10))
+                Text(title).font(Signal.sans(12, .semibold)).lineLimit(1)
+                badge()
+            }
+            .foregroundStyle(on ? Signal.ink : Signal.inkMuted)
+            .frame(maxWidth: .infinity).frame(height: 34)
+            .overlay(alignment: .bottom) { Rectangle().fill(on ? Signal.accent : .clear).frame(height: 2) }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .background(Signal.surfaceHeader)
-        .help(macrosOpen ? "Fold the macros away. Number keys 1 to 9 still fire them." : "Show the macros. Number keys 1 to 9 fire them either way.")
+        .buttonStyle(.plain).help(help)
     }
 }

@@ -81,12 +81,12 @@ enum ClockModel {
         for (cue, layer) in [(live.announcement, "announcements"), (live.slide, "slides")] {
             guard let cue, let p = store.presentation(cue.presentationID) else { continue }
             let o = p.ordered()
-            guard o.contains(where: { $0.slide.autoAdvance != nil }) else { continue }
-            let each = o.compactMap(\.slide.autoAdvance)
+            guard o.contains(where: { p.advanceSeconds(for: $0.slide) != nil }) else { continue }
+            let each = o.compactMap { p.advanceSeconds(for: $0.slide) }
             let sameLength = Set(each).count == 1
             out.append(ClockItem(id: "l:\(p.id)", group: .running, kind: .loop,
                                  when: "\(cue.index + 1) of \(o.count)", whenNote: layer, title: p.name,
-                                 does: (sameLength ? "\(Int(each[0])) s a slide" : "Slides move on by themselves") + (p.loops ? ", looping" : ""),
+                                 does: (sameLength ? "\(Presentation.secondsText(each[0])) a slide" : "Slides move on by themselves") + (p.loops ? ", looping" : ""),
                                  progress: Double(cue.index + 1) / Double(max(1, o.count)),
                                  controls: [("Skip", .skipLoop)], opens: p.id))
         }
@@ -140,7 +140,8 @@ enum ClockModel {
         switch a {
         case .startTimer, .playAudioPlaylist: return true
         case .triggerSlide(let pid, _):
-            return Store.shared.presentation(pid)?.ordered().contains { $0.slide.autoAdvance != nil } == true
+            guard let p = Store.shared.presentation(pid) else { return false }
+            return p.ordered().contains { p.advanceSeconds(for: $0.slide) != nil }
         case .macro(let id):
             return Store.shared.show.macros.first { $0.id == id }?.actions.contains(where: startsSomethingTimed) == true
         default: return false

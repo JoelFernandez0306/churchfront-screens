@@ -442,6 +442,7 @@ struct Presentation: Codable, Hashable, Identifiable {
     var build: ElementBuild? = nil       // the build for every slide; nil or.theme follows the theme
     var ccli = CCLIInfo()
     var loops: Bool = false              // announcements loop back to the first slide
+    var advanceEvery: Double? = nil      // seconds each slide stays up before the next; a slide's own autoAdvance wins
     var modified = Date()
     var key: String? = nil               // the key the chord chart is written in
     var playKey: String? = nil           // the key the band plays it in; nil is the chart's key
@@ -490,6 +491,7 @@ struct Presentation: Codable, Hashable, Identifiable {
         themeID = try? c.decode(UUID.self, forKey: .themeID)
         ccli = (try? c.decode(CCLIInfo.self, forKey: .ccli)) ?? CCLIInfo()
         loops = (try? c.decode(Bool.self, forKey: .loops)) ?? false
+        advanceEvery = try? c.decode(Double.self, forKey: .advanceEvery)
         modified = (try? c.decode(Date.self, forKey: .modified)) ?? Date()
         key = try? c.decode(String.self, forKey: .key)
         playKey = try? c.decode(String.self, forKey: .playKey)
@@ -503,6 +505,46 @@ struct Presentation: Codable, Hashable, Identifiable {
         otherTimings = (try? c.decode([String: StoredTiming].self, forKey: .otherTimings)) ?? [:]
         slideTransition = try? c.decode(Transition.self, forKey: .slideTransition)
         mediaTransition = try? c.decode(Transition.self, forKey: .mediaTransition)
+    }
+}
+
+// Moving on by itself: one time for the whole presentation, and slides that have their own.
+extension Presentation {
+    /// How long a slide stays up before the next one; nil waits for the operator.
+    func advanceSeconds(for s: Slide) -> Double? { s.autoAdvance ?? advanceEvery }
+
+    /// The one time every slide has, nil when none moves on by itself or when they differ (`advanceMixed`).
+    var advanceShared: Double? {
+        if let advanceEvery { return advanceEvery }
+        let own = Set(groups.flatMap(\.slides).map(\.autoAdvance))
+        return own.count == 1 ? own.first ?? nil : nil
+    }
+
+    /// No time for the whole presentation, and the slides don't agree on one.
+    var advanceMixed: Bool {
+        advanceEvery == nil && Set(groups.flatMap(\.slides).map(\.autoAdvance)).count > 1
+    }
+
+    /// Slides that keep a time of their own while the presentation has one.
+    var advanceOwnCount: Int {
+        advanceEvery == nil ? 0 : groups.flatMap(\.slides).filter { $0.autoAdvance != nil }.count
+    }
+
+    /// Rotates every slide, around and around, each up for `seconds`; nil or 0 stops it. Times set slide by slide
+    /// are cleared, so this one number is what every slide does. New slides follow it too.
+    mutating func rotate(every seconds: Double?) {
+        let wasTimed = advanceEvery != nil || groups.contains { $0.slides.contains { $0.autoAdvance != nil } }
+        let on = seconds.flatMap { $0.isFinite && $0 > 0 ? min(3600, max(0.5, $0)) : nil }
+        advanceEvery = on
+        for g in groups.indices { for i in groups[g].slides.indices { groups[g].slides[i].autoAdvance = nil } }
+        if on != nil { loops = true }
+        // Without a time, a song or message that still looped would hold Next at its end.
+        else if wasTimed, kind != .announcement { loops = false }
+    }
+
+    /// "10 s", or "7.5 s".
+    static func secondsText(_ s: Double) -> String {
+        s == s.rounded() ? "\(Int(s)) s" : String(format: "%.1f s", s)
     }
 }
 

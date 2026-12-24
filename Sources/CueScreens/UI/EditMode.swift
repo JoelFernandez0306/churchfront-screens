@@ -154,6 +154,10 @@ struct SlidePanel: View {
                 }
             }
             .help("The slide after it goes up on its own, as in an announcement loop")
+            if let every = p.advanceEvery, ps.slide.autoAdvance == nil {
+                Text("It moves on after \(Presentation.secondsText(every)), like every slide here. Tick this to give it its own time.")
+                    .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
+            }
         }
     }
 

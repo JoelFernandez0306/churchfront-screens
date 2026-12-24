@@ -82,7 +82,7 @@ All of these are off until the operator turns them on in Setup.
   ProPresenter folder, such as one on a USB drive. ProPresenter's files are only read, a backup of this library is made
   first, and running it again adds only what is new. Themes, looks, stage layouts and macros are not brought over.
 - **Overlays:** pictures, videos or designs that sit over what a screen shows, such as a middle screen's cross or logo.
-  They have a section under Macros in Show mode and a tab in Edit mode. Press Add for a picture or video, a blank
+  They have a tab beside Macros under the screens in Show mode (Overlays opens first) and a tab in Edit mode. Press Add for a picture or video, a blank
   overlay, or the props from ProPresenter (open on this Mac with Network on); click one to show it and again to take it
   off. The "Shows on" line picks the screens. A prop named like a file in the media bin uses that file; any other comes
   over as a still picture.
@@ -98,7 +98,7 @@ All of these are off until the operator turns them on in Setup.
 - **Stream layouts:** the stream can show scripture in its own panel and a sermon slide's picture in a framed box
   beside the speaker, set per screen in a look so a room theme change never moves them.
 - **Outputs:** right-click any screen's picture to edit how it looks, or add a screen like it (for two side screens
-  that match while the middle one differs). Macros stay open under the screens in Show mode. Right-click one there
+  that match while the middle one differs). Macros have a tab under the screens in Show mode. Right-click one there
   and choose Edit macro to change it.
 - **Show on:** right-click a video to show it on all screens or only some, such as just the stage TV.
 - **Slide editing:** drag a picture or video from Finder or the media bin onto a slide in Edit mode and it lands
@@ -108,6 +108,9 @@ All of these are off until the operator turns them on in Setup.
   change key, or copy one verse's chords to the others. Changes save as you go; Done closes it.
 - **Playlist headers:** drag a header in Service to move it with everything under it. Right-click the empty space
   below the playlist to add a header or placeholder, then type its name; drag a new header above the items it is for.
+- **Slide show timer:** the seconds in each presentation's header, left of its settings button, make its slides change
+  by themselves. Click it, type 10, and every slide stays up 10 seconds and goes around until you click something else.
+  0 turns it off. One slide can still have its own time (Edit mode, "Moves on by itself after").
 - **Section macros:** right-click a playlist header to give its section a macro. It runs when you click an item in
   that section (or the header itself), and when the section's first slide goes live.
 - **Edit a slide's picture:** right-click a slide (or the picture in Edit mode) and choose Edit picture to size

@@ -520,6 +520,7 @@ struct SlideGrid: View {
                         .padding(.top, 13)
                 }
                 Spacer(minLength: 8)
+                RotateButton(presentation: p)
                 Button {
                     withAnimation(.easeOut(duration: 0.15)) {
                         if open { ui.openSettings.remove(p.id) } else { ui.openSettings.insert(p.id) }

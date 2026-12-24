@@ -360,6 +360,41 @@ enum BugfixSelfTest {
             check("15.announcement.up", false)
         }
 
+        // One time for the whole presentation: every slide follows it, around and around.
+        var rotating = Presentation(name: "Made-up slide show", kind: .other,
+                                groups: [SlideGroup(name: "Group", color: SlideGroup.defaultColor(for: ""), slides: [.text("One"), .text("Two")])])
+        rotating.groups[0].slides[0].autoAdvance = 3
+        check("rotate.mixed", rotating.advanceMixed && rotating.advanceShared == nil)
+        rotating.rotate(every: 10)
+        check("rotate.everySlide", rotating.loops && !rotating.advanceMixed && rotating.advanceShared == 10
+              && rotating.ordered().allSatisfy { rotating.advanceSeconds(for: $0.slide) == 10 })
+        let kept = (try? JSONEncoder().encode(rotating)).flatMap { try? JSONDecoder().decode(Presentation.self, from: $0) }
+        check("rotate.saved", kept?.advanceEvery == 10 && kept?.loops == true)
+        var ownTime = rotating; ownTime.groups[0].slides[1].autoAdvance = 4
+        check("rotate.ownTimeWins", ownTime.advanceSeconds(for: ownTime.groups[0].slides[1]) == 4 && ownTime.advanceOwnCount == 1)
+        rotating.rotate(every: 0)
+        check("rotate.off", !rotating.loops && rotating.advanceEvery == nil && rotating.advanceShared == nil)
+        check("rotate.typed", RotateButton.seconds(from: "10 s") == 10 && RotateButton.seconds(from: "7,5") == 7.5
+              && RotateButton.seconds(from: "ten") == nil && RotateButton.seconds(from: "-1") == nil)
+        store.update(rotating)
+        live.perform(.clearAll, source: "test")
+        live.perform(.triggerSlide(presentation: rotating.id, index: 0), source: "test")
+        check("rotate.waitsWhenOff", !live.slideWillAdvance)
+        rotating.rotate(every: 0.5)
+        store.update(rotating)                                   // set while its slide is live: starts right away
+        check("rotate.startsLive", live.slideWillAdvance)
+        var seen: [Int] = []
+        for _ in 0..<60 where seen.count < 3 {
+            if let i = live.slide?.index, seen.last != i { seen.append(i) }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        check("rotate.goesAround", seen == [0, 1, 0])
+        rotating.rotate(every: nil)
+        store.update(rotating)
+        check("rotate.stopsLive", !live.slideWillAdvance && live.slide?.presentationID == rotating.id)
+        live.perform(.clearAll, source: "test")
+        store.delete(rotating.id)
+
         // Reopen Output Windows brings back a window closed with its close button.
         if let i = store.show.screens.firstIndex(where: { $0.role == .audience }) {
             let sid = store.show.screens[i].id, name = store.show.screens[i].name, before = store.show.screens[i].output
@@ -1338,6 +1373,8 @@ enum BugfixSelfTest {
         OverlayTools.add([added], collection: set.id, to: &overlayShow)
         check("overlays.addedToCollection", overlayShow.props.contains { $0.id == added.id } && overlayShow.propCollections[0].items == [added.id])
         check("overlays.inShowMode", ShowGate.overlays.standard == .open)
+        check("overlays.tabHidden", ShowMultiview.shownTab(.overlays, overlays: true) == .overlays
+              && ShowMultiview.shownTab(.macros, overlays: true) == .macros && ShowMultiview.shownTab(.overlays, overlays: false) == .macros)
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }

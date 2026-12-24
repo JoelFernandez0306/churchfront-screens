@@ -242,7 +242,7 @@ struct EditorView: View {
             Toggle("Loop", isOn: p.loops).toggleStyle(.checkbox).fixedSize()
                 .help("Go back to the first slide after the last one")
         }
-        if p.wrappedValue.kind == .announcement { AdvanceMenu(presentation: p) }
+        if p.wrappedValue.kind == .announcement || p.wrappedValue.advanceEvery != nil { AdvanceMenu(presentation: p) }
         PresentationBuildButton(presentation: p, open: $wholeBuildOpen, preview: { previewStart = Date() }).fixedSize()
         PresentationTransitionsButton(presentation: p).fixedSize()
     }
@@ -1072,26 +1072,19 @@ struct ThemePicker: View {
     }
 }
 
-/// How long each announcement slide stays up before the next.
+/// How long each slide stays up before the next, for the whole presentation.
 struct AdvanceMenu: View {
     @Binding var presentation: Presentation
 
     var body: some View {
-        let all = presentation.groups.flatMap(\.slides).map(\.autoAdvance)
-        let same = Set(all.map { $0 ?? 0 }).count == 1 ? all.first ?? nil : nil
         Menu {
-            Button("Off") { setAll(nil) }
-            ForEach([5.0, 8, 10, 15, 20, 30], id: \.self) { s in Button("Every \(Int(s)) seconds") { setAll(s) } }
+            Button("Off") { presentation.rotate(every: nil) }
+            ForEach(RotateButton.presets, id: \.self) { s in Button("Every \(Int(s)) seconds") { presentation.rotate(every: s) } }
         } label: {
-            Text(same.map { "Every \(Int($0)) s" } ?? (all.allSatisfy { $0 == nil } ? "Advance off" : "Advance mixed"))
+            Text(presentation.advanceMixed ? "Advance mixed"
+                 : presentation.advanceShared.map { "Every \(Presentation.secondsText($0))" } ?? "Advance off")
         }
         .menuStyle(.borderlessButton).fixedSize()
         .help("How long each slide stays up before the next one")
-    }
-
-    private func setAll(_ s: Double?) {
-        for g in presentation.groups.indices {
-            for i in presentation.groups[g].slides.indices { presentation.groups[g].slides[i].autoAdvance = s }
-        }
     }
 }
