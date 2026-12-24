@@ -50,6 +50,7 @@ enum BugfixSelfTest {
             screenMenu(check)
             await cameraCues(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await chordEditor(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
+            await settingsBelowTitleBar(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await stageText(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
@@ -1541,6 +1542,38 @@ enum BugfixSelfTest {
         check("chords.copySection", full.groups[1].slides[0].chords == "[D]Windows full of evening\n[G]waiting for the [C]light")
         ui.presentationID = was.1; ui.selectedSlideID = was.2; ui.itemIndex = was.3; ui.mode = was.4; ui.editing = was.0
         store.delete(full.id)
+    }
+
+    /// The macro editor's fields sit below the Settings window's title bar. Measured in a window whose content
+    /// runs under the title bar, as SwiftUI makes the Settings window.
+    private static func settingsBelowTitleBar(_ check: (String, Bool) -> Void, pictures: URL) async {
+        let store = Store.shared
+        let macro = Macro(name: "Title Bar Test")
+        store.editShow { $0.macros.append(macro) }
+        let defaults = UserDefaults.standard
+        let was = (defaults.string(forKey: "settingsPage"), UIState.shared.macroToEdit)
+        EditMacroMenu.pick(macro.id)    // what right-clicking the macro in Show mode does
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 680),
+                         styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.contentView = NSHostingView(rootView: SettingsView().preferredColorScheme(.dark))
+        w.setContentSize(NSSize(width: 1120, height: 680))
+        w.orderFront(nil)
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        func fields(_ v: NSView) -> [NSTextField] {
+            ((v as? NSTextField).map { $0.isEditable ? [$0] : [] } ?? []) + v.subviews.flatMap(fields)
+        }
+        let found = w.contentView.map(fields) ?? []
+        let top = w.contentLayoutRect.maxY
+        check("macros.editorFieldsFound", found.contains { $0.stringValue == macro.name } && found.count >= 2)
+        check("macros.editorBelowTitleBar", top < w.frame.height && found.allSatisfy { $0.convert($0.bounds, to: nil).maxY <= top })
+        if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+            v.cacheDisplay(in: v.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: pictures.appendingPathComponent("macro_editor.png"))
+        }
+        w.close()
+        defaults.set(was.0, forKey: "settingsPage"); UIState.shared.macroToEdit = was.1
+        store.editShow { $0.macros.removeAll { $0.id == macro.id } }
     }
 
     /// A stage item's words sit where the editor puts them, plain or with chords, and change font.

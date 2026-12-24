@@ -12,6 +12,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- The macro editor in Settings no longer starts under the window's title bar, which cut off the search field, the
+  macro's name, color and Run it now, and the top of the list of steps to add.
 - Words with chords above them follow the stage item's text position; they always sat at the top left.
 - A lower third with no accent or no word build, and a picture box with no border, stay that way after a relaunch;
   they came back with the default ones.
@@ -41,6 +43,7 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   Media is copied without holding up the app and never fills the disk. Timers, messages and playlist arrangements come
   from ProPresenter's published network API when it is open. A folder copied from another computer works too.
 - Importing a folder also reads ProPresenter 6 files in it.
+- Right-click a macro in Show mode and choose Edit macro to open it in the macro editor.
 - A full-size chord editor. Right-click a song (its slides, or its name in Service or the Library) and choose Edit
   chords: the song's slides move to the left and the whole song opens as one chord sheet in the middle. Click the
   words to add a chord, drag chords to move them, pick a chord once and place it many times, copy a verse's chords
