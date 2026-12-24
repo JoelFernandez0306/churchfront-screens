@@ -1373,6 +1373,8 @@ enum BugfixSelfTest {
         OverlayTools.add([added], collection: set.id, to: &overlayShow)
         check("overlays.addedToCollection", overlayShow.props.contains { $0.id == added.id } && overlayShow.propCollections[0].items == [added.id])
         check("overlays.inShowMode", ShowGate.overlays.standard == .open)
+        check("overlays.tabHidden", ShowMultiview.shownTab(.overlays, overlays: true) == .overlays
+              && ShowMultiview.shownTab(.macros, overlays: true) == .macros && ShowMultiview.shownTab(.overlays, overlays: false) == .macros)
         let side = LowerThird.starters.first { $0.name == "Scripture, left side" }
         check("screens.scriptureLeft", side?.position == .left && (side?.height ?? 0) > 500 && (side?.width ?? 2000) < 960)
     }

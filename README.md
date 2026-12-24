@@ -82,7 +82,7 @@ All of these are off until the operator turns them on in Setup.
   ProPresenter folder, such as one on a USB drive. ProPresenter's files are only read, a backup of this library is made
   first, and running it again adds only what is new. Themes, looks, stage layouts and macros are not brought over.
 - **Overlays:** pictures, videos or designs that sit over what a screen shows, such as a middle screen's cross or logo.
-  They have a section under Macros in Show mode and a tab in Edit mode. Press Add for a picture or video, a blank
+  They have a tab beside Macros under the screens in Show mode (Overlays opens first) and a tab in Edit mode. Press Add for a picture or video, a blank
   overlay, or the props from ProPresenter (open on this Mac with Network on); click one to show it and again to take it
   off. The "Shows on" line picks the screens. A prop named like a file in the media bin uses that file; any other comes
   over as a still picture.
@@ -98,7 +98,7 @@ All of these are off until the operator turns them on in Setup.
 - **Stream layouts:** the stream can show scripture in its own panel and a sermon slide's picture in a framed box
   beside the speaker, set per screen in a look so a room theme change never moves them.
 - **Outputs:** right-click any screen's picture to edit how it looks, or add a screen like it (for two side screens
-  that match while the middle one differs). Macros stay open under the screens in Show mode. Right-click one there
+  that match while the middle one differs). Macros have a tab under the screens in Show mode. Right-click one there
   and choose Edit macro to change it.
 - **Show on:** right-click a video to show it on all screens or only some, such as just the stage TV.
 - **Slide editing:** drag a picture or video from Finder or the media bin onto a slide in Edit mode and it lands
