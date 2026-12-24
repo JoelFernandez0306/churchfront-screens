@@ -12,6 +12,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- Every screen moves to the slide that was clicked. Now and then a screen (the stream, the stage or a side screen)
+  stayed on the last slide's words.
 - Scrolling a playlist's slides no longer springs back or gets stuck partway, which left the sidebar as the only way
   to move to another section.
 - A slide show changing slides by itself no longer pulls the view back while you scroll through other songs. Clicking
