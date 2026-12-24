@@ -30,6 +30,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   use the Documents folder), the app says so instead of quietly starting on the starting looks and themes.
 
 ### Added
+- A self-test that plays Innovation Lyrics' side of Churchfront Sync over a real connection to the sync port and
+  checks that the song's slides follow its playhead, jumps and stop.
 - ProPresenter's props come over as what they are made of: videos play (trimmed and looped as in ProPresenter), and
   pictures keep their place, size and see-through background. They are read from the workspace's own props file, so
   ProPresenter needn't be open. Importing props again replaces the still pictures an earlier import made; overlays
