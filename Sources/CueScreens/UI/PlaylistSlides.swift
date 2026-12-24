@@ -63,7 +63,7 @@ struct PlaylistSlides: View {
                     // one jumped the view back to the top of the song (first Sunday).
                     guard let cue = live.slide, liveCell(pl) != nil, LiveFollow.follows(cue) else { return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        guard live.slide == cue, LiveFollow.handled != cue, let c = liveCell(pl) else { return }
+                        guard live.slide == cue, let c = liveCell(pl), LiveFollow.handled != cue || !inView(c) else { return }
                         toCell(proxy, c)
                     }
                 }
@@ -107,6 +107,12 @@ struct PlaylistSlides: View {
               let size = SlideGridSize(width: width - 28, minimum: ui.thumbSize, count: c.of) else { return nil }
         let top = row.maxY - 14 - size.total + CGFloat(c.at / size.columns) * (size.cell + SlideGridSize.down)
         return (sv, top + size.cell / 2)
+    }
+
+    /// Whether a slide's middle is on screen. A slide whose place can't be worked out counts as there.
+    private func inView(_ c: (row: UUID, cell: String, at: Int, of: Int)) -> Bool {
+        guard let (sv, y) = middle(c) else { return true }
+        return sv.contentView.bounds.minY < y && y < sv.contentView.bounds.maxY
     }
 
     /// Puts an item at the top of the view. It checks again once new rows have settled their

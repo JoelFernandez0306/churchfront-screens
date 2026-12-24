@@ -16,7 +16,6 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   stayed on the last slide's words.
 - Scrolling a playlist's slides no longer springs back or gets stuck partway, which left the sidebar as the only way
   to move to another section.
-- Clicking an item in the sidebar goes to it even right after a mouse-wheel scroll, when the click used to be ignored.
 - A slide show changing slides by itself no longer pulls the view back while you scroll through other songs. Clicking
   a slide, pressing Next or picking an item in the sidebar follows the live slide again.
 - The macro editor in Settings no longer starts under the window's title bar, which cut off the search field, the
