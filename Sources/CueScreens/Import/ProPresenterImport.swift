@@ -186,29 +186,12 @@ enum ProPresenterImport {
         struct Found { var text: String; var box: Box; var style: TextStyle? }
         var found: [Found] = []
         for e in base.messages(1) {
-            guard let g = e.message(1), let t = g.message(13), let rtf = t.data(5) else { continue }
-            let attributed = RTF.attributed(rtf)
-            let text = attributed.map { RTF.text($0) } ?? RTF.plainText(rtf)
-            guard !text.isEmpty else { continue }
+            guard let g = e.message(1), let t = g.message(13), let (text, style) = words(t, scale: scale) else { continue }
             let b = g.message(3)
             let box = Box(x: (b?.message(1)?.double(1) ?? 0) * sx,
                           y: (b?.message(1)?.double(2) ?? 0) * sy,
                           w: (positive(b?.message(2)?.double(1)) ?? sw) * sx,
                           h: (positive(b?.message(2)?.double(2)) ?? sh) * sy)
-            var style = attributed.flatMap { RTF.style($0, scale: scale) }
-            if style != nil {
-                // ProPresenter's own attributes name the font even when this Mac lacks it.
-                if let font = t.message(3)?.message(1) {
-                    if let fam = nonEmpty(font.string(9)) { style!.font = fam }
-                    else if let n = nonEmpty(font.string(1)), style!.font == "Helvetica" { style!.font = n }
-                    if let n = font.string(1), style!.weight == 400 { style!.weight = RTF.weight(named: n) }
-                }
-                switch t.int(6) ?? 0 {
-                case 0: style!.vAlign = .top
-                case 2: style!.vAlign = .bottom
-                default: style!.vAlign = .middle
-                }
-            }
             found.append(Found(text: text, box: box, style: style))
         }
         if found.count == 1 {
@@ -216,6 +199,29 @@ enum ProPresenterImport {
             return [SlideElement(text: found[0].text, box: .safe)]
         }
         return found.map { SlideElement(text: $0.text, box: $0.box, style: $0.style) }
+    }
+
+    /// An object's words and how they look, from its text; nil when it has none.
+    static func words(_ t: PBMessage, scale: Double) -> (text: String, style: TextStyle?)? {
+        guard let rtf = t.data(5) else { return nil }
+        let attributed = RTF.attributed(rtf)
+        let text = attributed.map { RTF.text($0) } ?? RTF.plainText(rtf)
+        guard !text.isEmpty else { return nil }
+        var style = attributed.flatMap { RTF.style($0, scale: scale) }
+        if style != nil {
+            // ProPresenter's own attributes name the font even when this Mac lacks it.
+            if let font = t.message(3)?.message(1) {
+                if let fam = nonEmpty(font.string(9)) { style!.font = fam }
+                else if let n = nonEmpty(font.string(1)), style!.font == "Helvetica" { style!.font = n }
+                if let n = font.string(1), style!.weight == 400 { style!.weight = RTF.weight(named: n) }
+            }
+            switch t.int(6) ?? 0 {
+            case 0: style!.vAlign = .top
+            case 2: style!.vAlign = .bottom
+            default: style!.vAlign = .middle
+            }
+        }
+        return (text, style)
     }
 
     /// The chords ProPresenter keeps on a slide's words (MultiTracks charts):
@@ -354,8 +360,10 @@ struct MediaResolver {
         roots = r
     }
 
-    func resolve(_ action: PBMessage?) -> MediaRef? {
-        guard let media = action?.message(5), let u = media.message(2) else { return nil }
+    func resolve(_ action: PBMessage?) -> MediaRef? { action?.message(5).flatMap(resolve(media:)) }
+
+    func resolve(media: PBMessage) -> MediaRef? {
+        guard let u = media.message(2) else { return nil }
         let fm = FileManager.default
         var candidates: [String] = []
         if let abs = u.string(1) {

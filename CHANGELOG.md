@@ -24,6 +24,10 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   use the Documents folder), the app says so instead of quietly starting on the starting looks and themes.
 
 ### Added
+- ProPresenter's props come over as what they are made of: videos play (trimmed and looped as in ProPresenter), and
+  pictures keep their place, size and see-through background. They are read from the workspace's own props file, so
+  ProPresenter needn't be open. Importing props again replaces the still pictures an earlier import made; overlays
+  changed since are left alone.
 - Slide show timer: the seconds in every presentation's header, left of its settings button, rotate all its slides
   without setting each one. It starts counting right away when the presentation is live, and 0 turns it off.
 - Dragging a playlist header moves its whole section, and it lands between other sections. A header with nothing under

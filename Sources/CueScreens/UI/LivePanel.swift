@@ -105,7 +105,7 @@ struct PropsTool: View {
         importing = true; note = ""
         Task { @MainActor in
             do {
-                let r = try await ProPresenterLive.importProps()
+                let r = try await ProPresenterLive.importProps(workspace: ProPresenterLibrary.here?.workspace)
                 note = (r.lines.map { $0 + "." } + r.check).joined(separator: "\n")
                 if !r.lines.isEmpty { collection = nil }
             } catch { note = error.localizedDescription }
