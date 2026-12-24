@@ -13,12 +13,22 @@ import SwiftUI
 @MainActor
 enum BugfixSelfTest {
     static func runIfAsked() {
-        guard let arg = ProcessInfo.processInfo.environment["CUESCREENS_BUGFIXTEST"] else { return }
+        let env = ProcessInfo.processInfo.environment
+        // CUESCREENS_SCROLLTEST=<report.json> runs the playlist scrolling checks on their own, in under a minute.
+        let scrollOnly = env["CUESCREENS_SCROLLTEST"] != nil
+        guard let arg = env["CUESCREENS_SCROLLTEST"] ?? env["CUESCREENS_BUGFIXTEST"] else { return }
         let out = arg == "1" ? Store.shared.root.appendingPathComponent("bugfix-report.json").path : arg
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             var r: [String: Any] = [:]
             func check(_ name: String, _ ok: Bool) { r[name] = ok }
+            if scrollOnly {
+                await playlistScroll(check)
+                r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
+                if let d = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) { try? d.write(to: URL(fileURLWithPath: out)) }
+                NSApp.terminate(nil)
+                return
+            }
             await cuesFollowEdits(check)
             await playlistReorder(check)
             await clearStopsRuns(check)
@@ -1589,7 +1599,7 @@ enum BugfixSelfTest {
             for c in v.subviews { if let s = scrollView(c) { return s } }
             return nil
         }
-        let was = (ui.playlistID, ui.presentationID, ui.itemIndex)
+        let was = (ui.playlistID, ui.presentationID, ui.itemIndex, ui.editing)
         var songs: [Presentation] = []
         for (n, count) in [6, 22, 3, 14, 30, 1, 9, 26].enumerated() {
             songs.append(Presentation(name: "Scroll Test \(n)", kind: .song, groups: (0..<count).map {
@@ -1601,6 +1611,9 @@ enum BugfixSelfTest {
         store.editShow { $0.playlists.append(pl) }
         live.perform(.clearAll, source: "test")
         ui.playlistID = pl.id; ui.presentationID = songs[0].id; ui.itemIndex = 1; ui.playlistScroll = nil
+        // The app's own window goes to the editor: showing this playlist too, it could take a jump meant for the
+        // test's window, since the first view to answer clears the request.
+        ui.editing = true
 
         let w = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 1000, height: 520), styleMask: [.titled], backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false
@@ -1646,17 +1659,22 @@ enum BugfixSelfTest {
                 guard let row = rowFrame(i) else { return false }
                 return abs(min(row.minY, room()) - y()) < 2 && y() > 100
             }
+            var landings = [Int(y())]
             check("scroll.jumpLands", atTop(6))
             let after = await sweep(-100)
             check("scroll.downAfterJump", after == 0 && abs(y() - room()) < 2)
             ui.playlistScroll = pl.items[4].id
             await wait(0.9)
+            landings.append(Int(y()))
             check("scroll.jumpUpLands", atTop(4))
             let upAfter = await sweep(100, editing: true)
             check("scroll.upAfterJumpWhileEditing", upAfter == 0 && y() < 2)
             let downAgain = await sweep(-100, editing: true)
             check("scroll.downWhileEditing", downAgain == 0 && abs(y() - room()) < 2)
             check("scroll.heightHoldsStill", heights.count == 1)
+            if ProcessInfo.processInfo.environment["CUESCREENS_SCROLLTEST"] != nil {
+                print("SCROLL landed: \(landings) steps back: \([down, up, after, upAfter, downAgain]) heights: \(heights.sorted().prefix(12))")
+            }
             if heights.count > 1 { print("playlistScroll heights: \(heights.sorted())") }
 
             // A slide show runs in the first song while the operator looks further down.
@@ -1679,6 +1697,9 @@ enum BugfixSelfTest {
             live.perform(.triggerPlaylistItem(playlist: pl.id, item: 5, slide: 29), source: "test")
             await wait(0.8)
             if let row = rowFrame(5) {
+                if ProcessInfo.processInfo.environment["CUESCREENS_SCROLLTEST"] != nil {
+                    print("SCROLL far slide: view \(Int(y())) row \(Int(row.minY)) to \(Int(row.maxY)) live \(live.slide?.itemIndex ?? -1):\(live.slide?.index ?? -1) handled \(LiveFollow.handled == live.slide) by hand \(LiveFollow.scrolledByHand)")
+                }
                 check("scroll.liveSlideInView", row.maxY - 40 > y() && row.maxY - 40 < y() + sv.contentView.bounds.height)
             } else { check("scroll.liveSlideInView", false) }
         } else { check("scroll.viewFound", false) }
@@ -1686,7 +1707,7 @@ enum BugfixSelfTest {
         w.close()
         store.editShow { $0.playlists.removeAll { $0.id == pl.id } }
         for p in songs { store.delete(p.id) }
-        (ui.playlistID, ui.presentationID, ui.itemIndex) = was
+        (ui.playlistID, ui.presentationID, ui.itemIndex, ui.editing) = was
     }
 
     /// A stage item's words sit where the editor puts them, plain or with chords, and change font.
