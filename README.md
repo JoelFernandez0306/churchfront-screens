@@ -377,6 +377,8 @@ Press the plus beside **Lower thirds** and pick a starting style. Then design th
 2. In **Screen setup**, set the screen's output to **NDI** and type a name. Keep **Alpha** on if OBS should show only the words, with the camera behind them.
 3. The line beside the name changes to "Appears as" and the name to pick in OBS. If the runtime is missing, a warning and a download button show there instead. NDI starts by itself once the installer is done.
 
+**Taking over from ProPresenter without changing OBS:** OBS lists each NDI source as the computer's name with the source's name in brackets, such as `BOOTH-MAC (Stream)`. Type the part inside the brackets as the NDI name and turn on **Use this name exactly**. Turn off that NDI output in ProPresenter first, because two sources with one name on the same Mac get mixed up. OBS finds it by itself only if Screens runs on the same Mac as ProPresenter did; from another Mac, pick the source again in OBS.
+
 ### Canvases
 
 A canvas spreads one picture across several screens, such as three LED walls. Make one in Edit mode, under **Canvases**, and list its screens from left to right.

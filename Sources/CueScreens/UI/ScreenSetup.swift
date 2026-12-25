@@ -90,7 +90,7 @@ struct ScreenSetupView: View {
                     HStack(spacing: 10) {
                         Circle().fill(deckLinkProblem(s) ? Signal.warning : Signal.success).frame(width: 7, height: 7)
                         Text(s.name).font(Signal.sans(13, .semibold)).frame(width: 150, alignment: .leading).lineLimit(1)
-                        Text(outputLabel(s.output)).font(Signal.mono(12)).foregroundStyle(Signal.inkMuted).lineLimit(1)
+                        Text(outputLabel(s)).font(Signal.mono(12)).foregroundStyle(Signal.inkMuted).lineLimit(1)
                         Spacer(minLength: 0)
                     }
                 }
@@ -451,8 +451,8 @@ struct ScreenSetupView: View {
         OutputWindows.shared.sync()
     }
 
-    func outputLabel(_ t: OutputTarget) -> String {
-        switch t {
+    func outputLabel(_ screen: ScreenConfig) -> String {
+        switch screen.output {
         case .none: "nothing"
         case .window: "a window on this Mac"
         case .display(let s): DisplayInfo.find(s)?.name ?? "\(DisplayInfo.name(of: s)) (not connected)"
@@ -460,7 +460,7 @@ struct ScreenSetupView: View {
             (deckLink.devices.first { $0.index == i }?.name ?? "Blackmagic \(i + 1)") + " \(mode)" + (key ? ", fill and key" : "")
         case .decklinkFillKey(let f, let k, let mode):
             "fill on \(deckLink.name(f)), key on \(deckLink.name(k)) \(mode)"
-        case .ndi(let name, let alpha): "NDI as \"\(NDIOutputs.prefix)\(name)\"" + (alpha ? " with alpha" : "")
+        case .ndi(let name, let alpha): "NDI as \"\(NDIOutputs.sourceName(of: screen) ?? name)\"" + (alpha ? " with alpha" : "")
         case .decklinkGroup(let t): t.map { deckLink.name($0.device) }.joined(separator: " + ")
         }
     }
@@ -558,12 +558,16 @@ struct ScreenRow: View {
                         Text("NDI NAME").font(Signal.label).tracking(12 * 0.09).foregroundStyle(Signal.inkMuted).frame(width: 70, alignment: .leading)
                         TextField("", text: Binding(get: { n }, set: { screen.output = .ndi(name: $0, alpha: a) })).frame(width: 180)
                         Toggle("Alpha", isOn: Binding(get: { a }, set: { screen.output = .ndi(name: n, alpha: $0) })).toggleStyle(.checkbox)
-                        Text(ndiMissing ? "Not sending yet" : "Appears as \"\(NDIOutputs.prefix)\(n)\"")
+                        Text(ndiMissing ? "Not sending yet" : "Appears as \"\(NDIOutputs.sourceName(of: screen) ?? n)\"")
                             .font(Signal.mono(11)).foregroundStyle(Signal.inkSubtle)
                         // NDI's license asks for a link to ndi.video wherever NDI is offered.
                         Link("NDI® at ndi.video", destination: URL(string: "https://ndi.video")!)
                             .font(Signal.mono(11))
                     }
+                    Toggle("Use this name exactly, without \"Innovation Screens\" in front",
+                           isOn: Binding(get: { screen.ndiExactName == true }, set: { screen.ndiExactName = $0 ? true : nil }))
+                        .toggleStyle(.checkbox)
+                        .help("Type the name another app sends, turn that app's NDI off, and OBS picks this screen up without a change. Two sources with one name on the same Mac get mixed up.")
                     if ndiMissing { NDIMissingNotice { ndiMissing = false } }
                 }
                 // Every screen goes to CueLights on this Mac unless turned off here.
@@ -614,6 +618,7 @@ struct ScreenRow: View {
         }
         .padding(16)
         .onChange(of: screen.output) { OutputWindows.shared.sync() }
+        .onChange(of: screen.ndiExactName) { OutputWindows.shared.sync() }
         .onChange(of: screen.enabled) { OutputWindows.shared.sync() }
     }
 

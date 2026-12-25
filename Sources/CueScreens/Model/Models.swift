@@ -704,6 +704,7 @@ struct ScreenConfig: Codable, Hashable, Identifiable {
     var enabled: Bool = true
     var shape: ScreenShape? = nil        // region, mask and edge blend
     var lightsShare: String? = nil       // "words", or "off"; nil or "full" the whole picture (every screen is shared unless turned off)
+    var ndiExactName: Bool? = nil        // true: the NDI name goes out just as typed, without the app's name in front
     var canvasID: UUID? = nil            // the canvas this screen's media layer comes from; nil: the screen's own
     var canvasPart: CanvasPart? = nil    // which part of that canvas; nil is all of it
     var slideTransition: Transition? = nil   // this screen's own words fade (slide and announcement layers); wins over the show, presentation and slide

@@ -173,7 +173,7 @@ struct VideoInPage: View {
         if let s = sources.first(where: { $0.ref.path == ref.path }), let busy = busyAsOutput(s.name) { return busy }
         if store.show.media.contains(where: { $0.path == ref.path }) { uses.append("the media bin") }
         if broadcast.enabled && broadcast.input?.path == ref.path { uses.append("the stream") }
-        if ref.kind == .ndi, store.show.screens.contains(where: { if case .ndi(let n, _) = $0.output { return ref.path.hasSuffix(n) } else { return false } }) { uses.append("this Mac's own send") }
+        if ref.kind == .ndi, store.show.screens.contains(where: { NDIOutputs.sourceName(of: $0).map { ref.path.hasSuffix("(\($0))") } ?? false }) { uses.append("this Mac's own send") }
         return uses.isEmpty ? "Nothing yet" : uses.joined(separator: ", ")
     }
 

@@ -10,8 +10,15 @@ import NDIBridge
 final class NDIOutputs {
     static let shared = NDIOutputs()
 
-    /// Every NDI output's source name starts with the app's name: "Innovation Screens Front".
+    /// An NDI output's source name starts with the app's name, "Innovation Screens Front", unless its screen
+    /// sends the name just as typed (to take over from another app without changing the receiver).
     nonisolated static let prefix = "Innovation Screens "
+
+    /// The source name this screen sends, or nil when its output isn't NDI.
+    nonisolated static func sourceName(of s: ScreenConfig) -> String? {
+        guard case .ndi(let typed, _) = s.output else { return nil }
+        return (s.ndiExactName == true ? "" : prefix) + (typed.isEmpty ? s.name : typed)
+    }
 
     private struct Config: Equatable { var name: String; var alpha: Bool }
     private final class Output {
@@ -25,14 +32,14 @@ final class NDIOutputs {
     func sync(screens: [ScreenConfig]) {
         var wanted: [UUID: Config] = [:]
         for s in screens where s.enabled {
-            if case .ndi(let name, let alpha) = s.output { wanted[s.id] = Config(name: name.isEmpty ? s.name : name, alpha: alpha) }
+            if case .ndi(_, let alpha) = s.output, let name = Self.sourceName(of: s) { wanted[s.id] = Config(name: name, alpha: alpha) }
         }
         for (id, out) in outputs where wanted[id] != out.config {
             out.compositor.stop(); out.compositor.remove(out.sink); out.sink.close()
             outputs[id] = nil; running[id] = nil
         }
         for (id, config) in wanted where outputs[id] == nil {
-            guard NDIFeed.runtime != nil, let handle = (Self.prefix + config.name).withCString({ ndi_send_open($0) }) else {
+            guard NDIFeed.runtime != nil, let handle = config.name.withCString({ ndi_send_open($0) }) else {
                 lastError = NDIRuntime.missingWithLink
                 continue
             }

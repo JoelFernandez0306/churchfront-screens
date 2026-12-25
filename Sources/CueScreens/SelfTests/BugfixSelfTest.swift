@@ -822,6 +822,11 @@ enum BugfixSelfTest {
               : NDIOutputs.shared.lastError == nil && NDIOutputs.shared.running[ndiScreen.id] != nil)
         NDIOutputs.shared.sync(screens: [])
         NDIOutputs.shared.lastError = nil
+        // The name as typed, to take over from another app; a library saved before the switch keeps the prefix.
+        var exact = ndiScreen; exact.ndiExactName = true
+        check("ndi.exactName", NDIOutputs.sourceName(of: exact) == "NDI check")
+        check("ndi.prefixedName", NDIOutputs.sourceName(of: ndiScreen) == "Innovation Screens NDI check")
+        check("ndi.exactNameSaved", (try? JSONDecoder().decode(ScreenConfig.self, from: JSONEncoder().encode(exact)))?.ndiExactName == true)
         // The rename from Churchfront Screens: an older library folder stays in use, and only an old-named app moves.
         let names = FileManager.default.temporaryDirectory.appendingPathComponent("names-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: names, withIntermediateDirectories: true)

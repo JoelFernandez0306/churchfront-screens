@@ -115,6 +115,7 @@ enum AssistantTools {
                   "width": ["type": "integer", "description": "The screen's size in pixels (default 1920 by 1080), such as 2064 by 1032 for a 2:1 LED wall"],
                   "height": ["type": "integer"],
                   "group": ["type": "array", "description": "Send this screen across several Blackmagic outputs (an LED wall fed by two or more): each part is a region of the screen in its pixels from the top left, sent at its own size in the top left corner of that output's signal. Give parts, or outputs alone to split the screen into equal slices across. [] clears it.", "items": ["type": "object", "properties": ["output": ["type": "integer", "description": "Blackmagic output number from get_show"], "x": ["type": "integer"], "y": ["type": "integer"], "w": ["type": "integer"], "h": ["type": "integer"], "mode": ["type": "string", "description": "Such as 1080p5994 (the default)"]], "required": ["output"]]],
+                  "ndi_exact_name": ["type": "boolean", "description": "For an NDI output: send the name exactly as given, without \"Innovation Screens\" in front, so a receiver set up for another app's source finds this one"],
                   "cuelights": ["type": "string", "enum": ["full", "words", "off"], "description": "How this screen is shared with Churchfront Lights on this Mac (its room view shows the picture, and lights can follow its colours). Every screen is shared, full picture, unless set: the full picture, the words only, or off"],
                   "shape": ["type": "object", "description": "Masks and edge blending. shows: whole, left or right (of two projectors, with overlap px); corner_radius; mask (PNG path, white shows); blend_left/right/top/bottom px; gamma. {} clears it.",
                             "properties": ["shows": ["type": "string", "enum": ["whole", "left", "right"]], "overlap": ["type": "number"],
@@ -869,6 +870,7 @@ enum AssistantTools {
                 }
             }
         }
+        if let x = input["ndi_exact_name"] as? Bool { s.ndiExactName = x ? true : nil }
         if let c = input["cuelights"] as? String { s.lightsShare = c == "words" ? "words" : c == "off" ? "off" : nil }
         if let sh = input["shape"] as? [String: Any] {
             if sh.isEmpty { s.shape = nil } else {
@@ -1156,6 +1158,7 @@ enum AssistantTools {
                 case .ndi(let n, let a): out = "ndi \(n)" + (a ? " alpha" : "")
                 }
                 var d: [String: Any] = ["name": sc.name, "role": sc.role.rawValue, "output": out, "enabled": sc.enabled]
+                if let source = NDIOutputs.sourceName(of: sc) { d["ndi_source_name"] = source }
                 if let c = Store.shared.canvas(sc.canvasID) {
                     let p = sc.canvasPart ?? CanvasPart()
                     d["canvas"] = c.name; d["part"] = ["x": p.x, "y": p.y, "w": p.w, "h": p.h]

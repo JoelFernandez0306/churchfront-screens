@@ -8,6 +8,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 ### Added
 - A how-to guide with pictures of every part of the app, in the README and as a PDF in `guide`. The pictures and the PDF
   are made again with the scripts in `Tools/guide`.
+- An NDI output can use its name exactly as typed, without "Innovation Screens" in front, so OBS finds it under the name
+  another app used. It is a switch under the NDI name in Screen Setup, off unless turned on.
 
 ### Changed
 - One adjustment box everywhere: the theme editor, the slide and overlay editor, Edit media, stage layouts and canvas

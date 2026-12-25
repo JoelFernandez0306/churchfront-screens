@@ -83,7 +83,10 @@ struct CameraCueEditor: View {
     }
 
     private func findCameras() {
-        let ndi = NDIFeed.runtime == nil ? [] : NDIFeed.shared.sources().filter { !$0.contains("(" + NDIOutputs.prefix) }.map(NDIFeed.ref(for:))
+        // Not this app's own outputs, also those sent under a name of their own.
+        let own = store.show.screens.compactMap(NDIOutputs.sourceName(of:))
+        let ndi = NDIFeed.runtime == nil ? [] : NDIFeed.shared.sources()
+            .filter { s in !s.contains("(" + NDIOutputs.prefix) && !own.contains { s.hasSuffix("(\($0))") } }.map(NDIFeed.ref(for:))
         let found = ndi + CameraFeed.devices().map(CameraFeed.ref(for:))
         if found.map(\.path) != nearby.map(\.path) { nearby = found }
     }
