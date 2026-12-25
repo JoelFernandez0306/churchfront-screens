@@ -1,0 +1,39 @@
+sh | python3 Tools/guide/prepare.py lyrics /tmp/lyrics
+display | 1920 | 1200
+launch | $LYRICS | BOOTH_TRACKS_LIBRARY=/tmp/lyrics
+wait | 5
+place | Innovation Lyrics | 40 | 40 | 1440 | 900
+wait | 3
+nodialog | 901 | 384
+wait | 1
+nodialog | 901 | 384
+shot | playback
+key | space
+wait | 14
+press | Loop forever#3
+shot | playing
+press | Loop forever#3
+key | cmd+.
+press | Edit
+shot | edit-mode
+press | Edit
+press | AXButton:Sunday
+wait | 1.5
+shot | set-lists
+press | Planning Center
+shot | set-lists-pco
+press | Done
+press | Outputs
+shot | outputs
+press | Tracks
+click | Amazing Grace
+wait | 2
+press | AXRadioButton:Triggers
+wait | 2
+shot | triggers
+press | AXRadioButton:Playback
+key | cmd+,
+wait | 2
+windows
+shot | settings
+key | escape

@@ -1,0 +1,208 @@
+display | 1920 | 1200
+launch | $SCREENS | CUESCREENS_LIBRARY=/tmp/screens
+quit
+sh | python3 Tools/guide/prepare.py screens /tmp/screens
+launch | $SCREENS | CUESCREENS_LIBRARY=/tmp/screens
+place | Innovation Screens | 20 | 30 | 1560 | 940
+wait | 3
+nodialog | 901 | 384
+shot | dialog | screen
+# Edit mode: media, sound and macros along the bottom
+press | Edit: slides, macros, looks and canvases (Control-Command-2)
+wait | 2
+press | AXButton:MEDIA
+wait | 2
+click | Blue Sunrise.png
+wait | 1
+click | AXStaticText:Holy, holy, holy! Merciful
+wait | 2
+shot | media
+rclick | Blue Sunrise.png
+wait | 1
+shot | media-menu
+press | AXMenuItem:Edit…
+wait | 2
+shot | edit-media
+press | AXButton:Cancel
+press | AXButton:AUDIO
+wait | 1
+shot | audio
+press | AXButton:BY THE CLOCK
+wait | 1
+shot | clock
+press | AXButton:MACROS
+wait | 1
+press | AXButton:Service, 3
+wait | 1
+shot | macros
+press | AXButton:SLIDE
+click | AXStaticText:Holy, holy, holy! All the saints
+wait | 1
+shot | edit
+press | AXButton:LOOKS
+wait | 1
+shot | edit-looks
+press | AXButton:CANVASES
+wait | 1
+shot | canvases
+press | AXButton:LIBRARY
+wait | 1
+shot | library
+press | AXButton:SERVICE
+press | AXButton:TOOLS
+press | AXButton:Timers
+wait | 1
+shot | timers
+press | AXButton:Messages
+wait | 1
+shot | messages
+press | AXButton:Stage
+wait | 1
+shot | stage-tool
+press | AXButton:Record
+wait | 1
+shot | record
+# one song: settings, arrangement, slide show seconds, chords, editor
+press | Slide show: set the seconds each slide stays up. 0 is off.
+wait | 1
+shot | rotate
+key | escape
+press | Show the settings: arrangement, theme, chords, intro, timing#2
+wait | 1
+shot | song-settings
+press | Arrangements: the order the sections are sung
+wait | 1
+shot | arrangement
+key | escape
+press | Hide the settings
+press | Open this presentation in the editor#2
+wait | 2
+shot | editor
+press | AXButton:More
+wait | 1
+shot | editor-more
+press | AXButton:Done
+wait | 1
+rclick | AXStaticText:Holy, holy, holy! Merciful
+wait | 1
+shot | slide-menu
+press | AXMenuItem:Edit chords
+wait | 2
+shot | chords-empty
+press | AXButton:G
+wait | 0.5
+click | AXStaticText:Holy
+press | AXButton:D
+shot | chords
+press | AXButton:Done
+# windows that open over the main one
+key | shift+cmd+n
+wait | 1.5
+type | Doxology
+shot | new-song
+press | AXButton:Cancel
+key | cmd+i
+wait | 1.5
+shot | import
+press | AXButton:Done
+key | shift+cmd+b
+wait | 1.5
+type | John 3:16
+wait | 2
+shot | bible
+press | AXButton:Close
+rclick | AXButton:BAPTISM CUE
+wait | 1
+press | AXMenuItem:Edit the look…
+wait | 2
+windows
+shot | camera-cue
+close | Camera cue
+raise | Innovation Screens
+# Setup
+press | Setup: video, audio, MIDI and network ins and outs (Control-Command-4)
+wait | 2
+press | AXButton:Video out,
+wait | 1
+shot | setup-video-out | Innovation Screens
+press | AXButton:Video in,
+wait | 1
+shot | setup-video-in | Innovation Screens
+press | AXButton:Audio,
+wait | 5
+shot | setup-audio | Innovation Screens
+press | AXButton:MIDI,
+wait | 1
+shot | setup-midi | Innovation Screens
+press | AXButton:Network,
+wait | 1
+shot | setup-network | Innovation Screens
+press | AXButton:Sync and timecode,
+wait | 1
+shot | setup-sync | Innovation Screens
+# Show mode
+press | Show: run the service (Control-Command-1)
+wait | 2
+click | AXStaticText:Holy, holy, holy! Merciful
+wait | 2
+shot | show | Innovation Screens
+key | right
+wait | 2
+shot | live | Innovation Screens
+press | Macros. Number keys 1 to 9 fire them whichever tab is open.
+wait | 1
+shot | show-macros | Innovation Screens
+press | Overlays: pictures and videos over the screens
+press | Show this overlay on the screens
+wait | 1
+shot | overlays | Innovation Screens
+rclick | AXStaticText:Front Screens
+wait | 1
+shot | screen-menu | Innovation Screens
+key | escape
+press | Show the playlists (Option Command 0)
+wait | 1
+shot | service | Innovation Screens
+press | Hide the playlists (Option Command 0)
+press | Show the mixer
+wait | 1
+shot | mixer | Innovation Screens
+press | Hide the mixer
+menu | View | Customize Show Mode...
+wait | 1
+shot | customize | Innovation Screens
+press | Finish customizing (Escape)
+# other windows
+key | shift+cmd+l
+wait | 2
+click | AXStaticText:Service
+wait | 1
+shot | looks | Looks, Themes and Stage
+click | AXStaticText:Worship Lyrics
+wait | 1
+shot | themes | Looks, Themes and Stage
+click | AXStaticText:Band
+wait | 1
+shot | stage | Looks, Themes and Stage
+press | New, from a starting design
+wait | 1
+press | AXMenuItem:Name and title
+wait | 1
+shot | lower-thirds | Looks, Themes and Stage
+close | Looks, Themes and Stage
+menu | Window | Screen Setup
+wait | 2
+shot | screen-setup | Screen Setup
+close | Screen Setup
+key | cmd+,
+wait | 2
+shot | settings | Innovation Screens Settings
+press | AXButton:Library and Backups
+wait | 1
+shot | settings-library | Innovation Screens Settings
+press | AXButton:General
+wait | 1
+shot | settings-general | Innovation Screens Settings
+press | AXButton:Connections
+wait | 1
+shot | settings-connections | Innovation Screens Settings
