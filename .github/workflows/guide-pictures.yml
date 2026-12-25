@@ -13,9 +13,6 @@ jobs:
       matrix:
         include:
           # these two also run on Intel, where machines are easier to get
-          - { app: lights, os: macos-15-intel }
-          - { app: lyrics, os: macos-15-intel }
-          - { app: screens, os: macos-14 }
           - { app: screens, os: macos-15 }
     steps:
       - uses: actions/checkout@v4

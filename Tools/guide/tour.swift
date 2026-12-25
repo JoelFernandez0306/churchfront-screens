@@ -108,6 +108,20 @@ for line in steps {
     case "sh":       // sh | command: anything the tour needs from the shell between steps
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/bash"); p.arguments = ["-c", arg(1)]
         try? p.run(); p.waitUntilExit(); ok = p.terminationStatus == 0
+    case "nodialog": // nodialog | x | y: answers macOS's local network question with Don't Allow; the button's place if it can't be found
+        let owners = NSWorkspace.shared.runningApplications.filter { ["com.apple.UserNotificationCenter", "com.apple.coreservices.uiagent"].contains($0.bundleIdentifier ?? "") }
+        var done = false
+        for o in owners {
+            for w in (attr(AXUIElementCreateApplication(o.processIdentifier), "AXWindows") as? [AXUIElement]) ?? [] {
+                _ = walk(w) { e, _ in
+                    guard str(e, "AXRole") == "AXButton", str(e, "AXTitle").hasPrefix("Don") else { return false }
+                    done = AXUIElementPerformAction(e, "AXPress" as CFString) == .success; return true
+                }
+            }
+        }
+        print("dialog closed through accessibility: \(done)")
+        if !done && num(1) > 0 { click(CGPoint(x: num(1), y: num(2))) }
+        rest(0.5); NSRunningApplication(processIdentifier: pid)?.activate(options: [])
     case "display":  // display | w | h: the main display's size, or the largest one that fits in it
         let id = CGMainDisplayID(), modes = (CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode]) ?? []
         print("modes \(Set(modes.map { "\($0.width)x\($0.height)" }).sorted())")
