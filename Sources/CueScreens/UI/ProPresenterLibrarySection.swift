@@ -10,7 +10,7 @@ struct ProPresenterLibrarySection: View {
         let here = ProPresenterLibrary.here
         VStack(alignment: .leading, spacing: 6) {
             Text("Switching from ProPresenter").font(Brand.font(13, .semibold))
-            Text("Brings over every presentation, playlist, prop (as an overlay), picture and video. Open ProPresenter with Network turned on in its settings first, and its timers, messages and playlist arrangements come too. ProPresenter is not changed, and importing again adds only what is new.")
+            Text("Brings over every presentation, playlist, prop (as an overlay), picture and video. Open ProPresenter with Network turned on in its settings first, and its timers, messages and playlist arrangements come too. ProPresenter is not changed, and importing again brings what is new or changed there and keeps what you changed here.")
                 .font(Brand.font(11)).foregroundStyle(Brand.dim).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Import everything") { if let here { problem = ""; library.start(here, mediaFolder: mediaFolder) } }
@@ -26,6 +26,10 @@ struct ProPresenterLibrarySection: View {
             if here == nil && !library.working && library.report == nil {
                 Text("ProPresenter's library was not found on this Mac. Choose a folder to bring one from another computer.")
                     .font(Brand.font(11)).foregroundStyle(Brand.dim)
+            }
+            if let here, !library.working, library.report == nil {
+                Text("Reads \((here.workspace.path as NSString).abbreviatingWithTildeInPath)")
+                    .font(Brand.font(11)).foregroundStyle(Brand.dim).lineLimit(1).truncationMode(.middle)
             }
             if library.working {
                 HStack(spacing: 6) {
@@ -43,6 +47,9 @@ struct ProPresenterLibrarySection: View {
                             ForEach(Array(r.check.enumerated()), id: \.offset) { Text($0.element).font(Brand.font(11)).textSelection(.enabled) }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.frame(maxHeight: 120)
+                }
+                if let file = r.file {
+                    Button("Show the full report in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
                 }
             }
         }

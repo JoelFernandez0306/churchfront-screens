@@ -277,9 +277,10 @@ final class Store {
         }
     }
 
-    func update(_ p: Presentation) {
+    /// `modified` is for a file brought in again, which keeps its own date.
+    func update(_ p: Presentation, modified: Date = Date()) {
         var p = p
-        p.modified = Date()
+        p.modified = modified
         if let i = presentations.firstIndex(where: { $0.id == p.id }) {
             let old = presentations[i]
             if undoPaused == 0 { Self.stampCues(&p, from: old) }
