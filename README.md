@@ -371,6 +371,24 @@ Press the plus beside **Lower thirds** and pick a starting style. Then design th
 - Right-click any screen's picture to edit how it looks, open its settings, or **add a screen like it** (useful for two matching side screens).
 - If a display is unplugged, the app says so and uses it again when it comes back.
 
+### A projector that is off
+
+A Mac only sees displays that are turned on. The app remembers the ones it has seen, so you can set up a screen while the projectors are off:
+
+1. In **Screen setup**, open the screen's **output** and look under **Displays that are off**.
+2. If the projector isn't there yet, pick **Type a display's name** and type it exactly as the Mac or ProPresenter shows it, such as **PT-VMZ51 (2)**.
+3. The output says **not connected** until the projector is on. Then the picture goes there by itself.
+
+> With two projectors of the same model, turn both on the first time. The Mac only numbers them **(1)** and **(2)** while both are on. Then press **Identify displays** to check which is which.
+
+### A Blackmagic UltraStudio or DeckLink
+
+1. Install **Desktop Video** from [blackmagicdesign.com/support](https://www.blackmagicdesign.com/support) if the Mac doesn't have it. Plug the device in, then open Innovation Screens.
+2. In **Screen setup**, open the screen's **output** and pick the device under **Blackmagic**, such as **UltraStudio Monitor 3G**.
+3. Set **Format** to what the screen accepts, such as **1080p 60**.
+
+> Only one app at a time can use the device. While ProPresenter is sending to it, Innovation Screens waits, and takes over within about ten seconds of ProPresenter letting go.
+
 ### Canvases
 
 A canvas spreads one picture across several screens, such as three LED walls. Make one in Edit mode, under **Canvases**, and list its screens from left to right.
@@ -482,6 +500,9 @@ A copy of your slides and settings is saved every day. **Back up now** makes one
 | Problem | Try this |
 |---|---|
 | Nothing on a screen | Press Command 1 in case outputs are hidden. Check the screen's output in Screen setup and the cable. |
+| A projector isn't in the output list | It is off, or the Mac mirrors it. Turn it on, or pick it under **Displays that are off**. |
+| The UltraStudio isn't in the output list | Open Blackmagic Desktop Video Setup and check that it sees the device. Then open Innovation Screens again. |
+| The UltraStudio shows nothing | Quit ProPresenter, which may still be using it. Check the **Format** in Screen setup. |
 | The words don't show on one screen | Check the look: does that screen show the Slide layer? |
 | Something is stuck on the screens | F1 clears everything. Check Overlays and Messages. |
 | Slides move by themselves | A follower or the slide show seconds is on. Look at Setup, Sync and timecode, and the seconds in the header. |
@@ -541,9 +562,8 @@ swift build                      # debug build, self-tests included
 Tools/make_app.sh release        # makes "Release/Innovation Screens.app"
 ```
 
-Blackmagic DeckLink output needs Blackmagic's Desktop Video SDK headers, which are not included. See
-[`Vendor/DeckLinkSDK/README.md`](Vendor/DeckLinkSDK/README.md). Without them the app builds and runs, and DeckLink
-screens report that output is not built in. NDI is loaded at run time from the shared NDI runtime when it is installed ([ndi.video](https://ndi.video)).
+Blackmagic DeckLink and UltraStudio output is part of every build; the Mac with the device needs Blackmagic's Desktop
+Video driver (see [`Vendor/DeckLinkSDK/README.md`](Vendor/DeckLinkSDK/README.md)). NDI is loaded at run time from the shared NDI runtime when it is installed ([ndi.video](https://ndi.video)).
 
 When developing, point the app at a throwaway library so it never touches a real one:
 
@@ -648,7 +668,7 @@ All of these are off until the operator turns them on in Setup.
 | `Sources/CueScreens/SelfTests` | Development self-tests, compiled into debug builds only. |
 | `Sources/CueScreensMCP` | The Claude connector, a stdio MCP server that forwards to the app. |
 | `Sources/NDIBridge` | NDI in and out, loaded at run time. |
-| `Sources/DeckLinkBridge` | Blackmagic output, built when the SDK headers are present. |
+| `Sources/DeckLinkBridge` | Blackmagic output, built with the interface files in `Vendor/DeckLinkSDK`. |
 | `Tools` | Build and packaging scripts, with developer helpers in `Tools/dev`. See [Tools/README.md](Tools/README.md). |
 
 The module and executable are still named `CueScreens`, the app's working name during development.

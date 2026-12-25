@@ -15,8 +15,10 @@ NDI is a registered trademark of Vizrt NDI AB (https://ndi.video). The NDI
 runtime is not included; Churchfront Screens loads the shared NDI runtime at
 run time when it is installed.
 
-Blackmagic, DeckLink and Desktop Video are trademarks of Blackmagic Design. The
-Desktop Video SDK is not included; see Vendor/DeckLinkSDK/README.md.
+Blackmagic, DeckLink, UltraStudio and Desktop Video are trademarks of Blackmagic
+Design. Vendor/DeckLinkSDK/include holds interface files from the Desktop Video
+SDK 12.0, Copyright (c) 2009-2021 Blackmagic Design, under the license at the top
+of each file. The Desktop Video driver is not included.
 
 ProPresenter is a registered trademark of Renewed Vision, LLC. Churchfront
 Screens is not affiliated with, endorsed by or sponsored by Renewed Vision. It
