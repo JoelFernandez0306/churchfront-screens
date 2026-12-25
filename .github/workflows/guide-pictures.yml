@@ -12,8 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # these two also run on Intel, where machines are easier to get
-          - { app: screens, os: macos-15 }
+          - { app: lights, os: macos-15 }
+          - { app: lyrics, os: macos-15 }
     steps:
       - uses: actions/checkout@v4
       - name: Get the released app
