@@ -1,12 +1,12 @@
 display | 1920 | 1200
+# dark, like a booth; the app's cue panel is also easier to read this way
+sh | defaults write -g AppleInterfaceStyle Dark
 launch | $LIGHTS | BOOTH_LIGHTS_LIBRARY=/tmp/lights
 place | Innovation Lighting | 40 | 40 | 1440 | 900
 nodialog | 901 | 384
 close | Live
 raise | Innovation Lighting
 # a show to look at: the lights, looks, page and presets the app can add by itself
-press | Show Sidebar
-wait | 1.5
 click | AXStaticText:Fixtures
 wait | 1.5
 press | Add the Church's Whole Setup
@@ -33,39 +33,48 @@ wait | 1
 shot | cues
 click | AXStaticText:Live
 wait | 1.5
+press | AXPopUpButton:Sunday
+wait | 1
+press | Sunday Looks
+wait | 1
 key | cmd+return
 wait | 1
 key | cmd+return
 wait | 5
 shot | live-page
+key | shift+cmd+l
+wait | 1.5
+shot | cue-window | Cues
+close | Cues
+key | shift+cmd+r
+wait | 1
+click | AXStaticText:MEGA
+wait | 4
 # program: the top movers in a color, then an effect and a sequence
 click | AXStaticText:Program
 wait | 1.5
 press | Top movers
 wait | 1
 shot | program
-press | New Sequence...
+click | AXStaticText:Crosses 100%
+click | AXStaticText:Crosses Pink
 wait | 1
-type | Song build
-press | Save
+press | New Sequence...
+wait | 1.5
+key | return
+wait | 1.5
+press | Add Program as a Step
+press | Add Program as a Step
 wait | 1
 shot | sequence
-dclick | Song build
-wait | 1.5
-shot | sequence-2
 press | Done
-press | Close
-menu | Window | Projects
+key | cmd+k
 key | shift+cmd+o
 wait | 1.5
 press | Save to Projects
 wait | 1
 shot | projects | Projects
 close | Projects
-key | shift+cmd+l
-wait | 1.5
-shot | cue-window | Cues
-close | Cues
 menu | Window | DMX Monitor
 wait | 1.5
 shot | dmx-monitor | DMX Monitor
@@ -77,35 +86,48 @@ close | Control Log
 # two windows, the way the app opens
 key | cmd+l
 wait | 2
-place | Live | 60 | 60 | 1200 | 800
+place | Live | 60 | 28 | 1100 | 1045
 raise | Live
 wait | 1
 shot | live-window | Live
+rclick | AXStaticText:White/BLUE
+wait | 1
+press | Get Info
+wait | 1.5
+shot | cue-info | Live
+key | escape
 press | AXCheckBox:Edit
+wait | 1
+click | AXStaticText:Sermon
 wait | 1
 shot | live-edit | Live
-clickat | 180 | 200
-wait | 1
-shot | live-edit-2 | Live
-press | AXCheckBox:Edit
+press | Done
 close | Live
 raise | Innovation Lighting
 click | AXStaticText:Design
-wait | 2
+wait | 1
+key | escape
+wait | 1
 shot | design
 press | Pick
 wait | 1
 press | Top movers
 wait | 1
-key | escape
+press | Full
+wait | 1
 shot | design-picked
 click | AXRadioButton:Effects
+wait | 1
+press | Add Effect
+wait | 1
+press | Rainbow
 wait | 1
 shot | effects
 click | AXRadioButton:Save Cue
 wait | 1
 shot | save-cue
 click | AXRadioButton:Design
+key | cmd+k
 press | AXCheckBox:Edit Stage
 wait | 1
 shot | stage-plan
