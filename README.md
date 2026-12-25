@@ -240,7 +240,7 @@ Switch to **Edit** mode and open a presentation. Click a slide to see its words 
 ![The slide editor](guide/editor.jpg)
 
 - Double-click words to type on the slide.
-- Drag an object to move it and its handles to size it. Hold **Shift** to keep its shape.
+- Drag an object to move it. Drag one of the eight dots around it to size it: the side you pull moves and the opposite side stays put. Hold **Shift** on a corner to keep its shape, or **Command** to turn off snapping.
 - **Add** puts in a text box, a shape, or a picture or video. You can also drag a file straight onto the slide.
 - The bar above the slide sets font, size, color, alignment and readability (outline, bar behind the words, shadow).
 - **Edit as text** shows all the words as plain text. Change them and press **Apply**.
@@ -361,7 +361,7 @@ Switch looks from the menu in the top bar, or with a macro.
 
 ![Themes](guide/themes.jpg)
 
-A theme sets the font, size, color, alignment, text box and background. Choose which kinds of presentation use it by default. Changing a theme changes every slide that uses it.
+A theme sets the font, size, color, alignment, text box and background. Drag the text box on the preview to move it, or any of the eight dots around it to size it. Choose which kinds of presentation use it by default. Changing a theme changes every slide that uses it.
 
 ### Stage layouts
 
@@ -369,7 +369,7 @@ A theme sets the font, size, color, alignment, text box and background. Choose w
 
 What the band and pastor see: current and next words, notes, chords, clock, timers and stage messages.
 
-- **Add item**, then drag it and size it by its corner.
+- **Add item**, then drag it to move it. Click it and drag any of the dots around it to size it.
 - Right-click an item for its font, size, color and where its words sit.
 - **Show on stage now** puts it up. Drag a layout onto a slide to switch when that slide goes live.
 
@@ -648,8 +648,9 @@ All of these are off until the operator turns them on in Setup.
   buttons) to see what it does and its key.
 - **Overlays for a middle screen:** drag pictures or videos onto the Overlays panel; a look that shows the Overlays
   layer only on the middle screen puts them there while the side screens keep the lyrics.
-- **Sizing box:** Edit media shows the picture's outline with eight handles. Drag a corner to size it (it keeps
-  its shape and grows from the opposite corner) or a side to stretch it; it stays on the slide.
+- **Sizing box:** everything sized by hand has the same box with eight dots: a theme's text box, objects on a slide,
+  overlays, pictures in Edit media, stage items and screens on a canvas. Pull a side or corner and the opposite one
+  stays put. In Edit media a corner keeps the picture's shape, a side stretches it, and it stays on the slide.
 - **Baptism Cue:** a switch in the left column, right under Churchfront Cues, that puts a phone's NDI camera on
   the side screens, with the live lyrics in a bar at the bottom. Press it again for back to normal: the slides, look
   and media underneath are never changed. Right-click it to pick the camera and screens, turn the words off, or change

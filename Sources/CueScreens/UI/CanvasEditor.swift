@@ -122,6 +122,9 @@ struct SlideCanvasEditor: View {
     var onEditMedia: ((UUID?) -> Void)? = nil
 
     @State private var dragStart: [UUID: Box] = [:]
+    /// The slide as it looks while something is dragged. Saved once, when the drag ends: every save redraws the
+    /// app and its screens, which made the box lag behind the pointer.
+    @State private var draft: Slide?
     /// The box was already the only one picked when this press began, so a plain click types into it.
     @State private var pressedPicked = false
     @State private var pressMoved = false
@@ -138,13 +141,28 @@ struct SlideCanvasEditor: View {
     /// Where an object is drawn: text that follows the theme sits in the theme's box.
     private func box(_ e: SlideElement) -> Box { (e.kind == .text && e.box == .safe) ? theme.textBox : e.box }
 
+    private var shown: Slide { draft ?? slide }
+
+    /// Saves what the drag did: only the dragged objects' boxes (and how a stretched picture fills its own).
+    private func commitDrag() {
+        guard let d = draft else { return }
+        var s = slide
+        for i in s.elements.indices where dragStart[s.elements[i].id] != nil {
+            guard let e = d.elements.first(where: { $0.id == s.elements[i].id }) else { continue }
+            s.elements[i].box = e.box
+            s.elements[i].media = e.media
+        }
+        draft = nil
+        if s != slide { slide = s }
+    }
+
     var body: some View {
         GeometryReader { geo in
             let s = min(geo.size.width / canvasSize.width, geo.size.height / canvasSize.height)
             let w = canvasSize.width * s, h = canvasSize.height * s
             ZStack(alignment: .topLeading) {
                 CanvasFit(transparent: true) {
-                    SlideCanvas(slide: slide, theme: theme, showsSlideMedia: true).environment(\.buildStart, previewStart)
+                    SlideCanvas(slide: shown, theme: theme, showsSlideMedia: true).environment(\.buildStart, previewStart)
                 }
                 .frame(width: w, height: h)
                 .allowsHitTesting(false)
@@ -188,7 +206,7 @@ struct SlideCanvasEditor: View {
                         })
 
                 // Each object's hit area, top object last so it wins.
-                ForEach(slide.elements.filter { $0.opacity > 0.001 }) { e in
+                ForEach(shown.elements.filter { $0.opacity > 0.001 }) { e in
                     let b = box(e)
                     Rectangle().fill(Color.white.opacity(0.001))
                         .frame(width: max(8, b.w * s), height: max(8, b.h * s))
@@ -201,7 +219,7 @@ struct SlideCanvasEditor: View {
                 }
 
                 // A build mark on every box that builds, so builds can be found without opening anything.
-                ForEach(slide.elements.filter { $0.kind == .text && $0.textStyle(theme.text).animation != nil }) { e in
+                ForEach(shown.elements.filter { $0.kind == .text && $0.textStyle(theme.text).animation != nil }) { e in
                     let b = box(e)
                     Label("Build", systemImage: "sparkles").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                         .padding(.horizontal, 6).padding(.vertical, 3).background(Capsule().fill(Signal.accent))
@@ -212,25 +230,20 @@ struct SlideCanvasEditor: View {
                 }
 
                 // Selection outlines and handles.
-                ForEach(slide.elements.filter { selection.contains($0.id) }) { e in
+                ForEach(shown.elements.filter { selection.contains($0.id) }) { e in
                     let b = box(e)
-                    Rectangle()
-                        .stroke(e.locked ? Color.orange : Signal.accent, style: StrokeStyle(lineWidth: 1.5, dash: e.locked ? [4, 3] : []))
-                        .frame(width: b.w * s, height: b.h * s)
-                        .rotationEffect(.degrees(e.rotation))
-                        .position(x: (b.x + b.w / 2) * s, y: (b.y + b.h / 2) * s)
-                        .allowsHitTesting(false)
                     if selection.count == 1, !e.locked, editingText != e.id {
-                        ForEach(Handle.allCases, id: \.self) { hd in
-                            let p = hd.point(in: b)
-                            RoundedRectangle(cornerRadius: 2).fill(Color.white)
-                                .overlay(RoundedRectangle(cornerRadius: 2).stroke(Signal.accent, lineWidth: 1.5))
-                                .frame(width: 9, height: 9)
-                                .contentShape(Rectangle().inset(by: -3))
-                                .gesture(sizeGesture(e.id, handle: hd, scale: s))
-                                .onHover { inside in (inside ? hd.cursor : NSCursor.arrow).set() }
-                                .position(x: p.x * s, y: p.y * s)
-                        }
+                        AdjustBox(box: b, scale: CGSize(width: s, height: s), area: CGSize(width: w, height: h), rotation: e.rotation,
+                                  rules: { _ in sizeRules(e, scale: s) },
+                                  onResize: { size(e.id, to: $0) },
+                                  onEnd: { commitDrag(); dragStart = [:]; guidesX = []; guidesY = [] })
+                    } else {
+                        Rectangle()
+                            .stroke(e.locked ? Color.orange : Signal.accent, style: StrokeStyle(lineWidth: 1.5, dash: e.locked ? [4, 3] : []))
+                            .frame(width: b.w * s, height: b.h * s)
+                            .rotationEffect(.degrees(e.rotation))
+                            .position(x: (b.x + b.w / 2) * s, y: (b.y + b.h / 2) * s)
+                            .allowsHitTesting(false)
                     }
                 }
 
@@ -253,12 +266,7 @@ struct SlideCanvasEditor: View {
                 }
 
                 // Guides while moving, and the selecting box.
-                ForEach(guidesX, id: \.self) { x in
-                    Rectangle().fill(Color.pink).frame(width: 1, height: h).position(x: x * s, y: h / 2).allowsHitTesting(false)
-                }
-                ForEach(guidesY, id: \.self) { y in
-                    Rectangle().fill(Color.pink).frame(width: w, height: 1).position(x: w / 2, y: y * s).allowsHitTesting(false)
-                }
+                SnapGuides(xs: guidesX, ys: guidesY, scale: CGSize(width: s, height: s), area: CGSize(width: w, height: h))
                 if let m = marquee {
                     Rectangle().fill(Signal.accent.opacity(0.12)).overlay(Rectangle().stroke(Signal.accent, lineWidth: 1))
                         .frame(width: m.width * s, height: m.height * s).position(x: m.midX * s, y: m.midY * s).allowsHitTesting(false)
@@ -282,7 +290,7 @@ struct SlideCanvasEditor: View {
             .onDisappear { if let m = keyMonitor { NSEvent.removeMonitor(m); keyMonitor = nil } }
         }
         .aspectRatio(16 / 9, contentMode: .fit)
-        .onChange(of: slide.id) { _, _ in editingText = nil }
+        .onChange(of: slide.id) { _, _ in editingText = nil; draft = nil; dragStart = [:]; guidesX = []; guidesY = [] }
         .onChange(of: selection) { _, sel in if let id = editingText, !sel.contains(id) { editingText = nil } }
         .background { let _ = (keys.handler = handleKey); Color.clear }
     }
@@ -339,18 +347,21 @@ struct SlideCanvasEditor: View {
                 guard let first = starts.first else { return }
                 let bounds = starts.reduce(first) { $0.union($1) }.offsetBy(dx: dx, dy: dy)
                 guidesX = []; guidesY = []
-                if snapping && !NSEvent.modifierFlags.contains(.command) {
+                if snapping && !Snapper.off {
                     let snap = Snapper(others: slide.elements.filter { !selection.contains($0.id) }.map(box))
                     let within = 7 / s
                     if let m = Snapper.nearest([bounds.minX, bounds.midX, bounds.maxX], snap.xs, within: within) { dx += m.delta; guidesX = [m.guide] }
                     if let m = Snapper.nearest([bounds.minY, bounds.midY, bounds.maxY], snap.ys, within: within) { dy += m.delta; guidesY = [m.guide] }
                 }
-                for i in slide.elements.indices {
-                    guard let start = dragStart[slide.elements[i].id], !slide.elements[i].locked else { continue }
-                    slide.elements[i].box = Box(x: (start.x + dx).rounded(), y: (start.y + dy).rounded(), w: start.w, h: start.h)
+                var d = shown
+                for i in d.elements.indices {
+                    guard let start = dragStart[d.elements[i].id], !d.elements[i].locked else { continue }
+                    d.elements[i].box = Box(x: (start.x + dx).rounded(), y: (start.y + dy).rounded(), w: start.w, h: start.h)
                 }
+                draft = d
             }
             .onEnded { _ in
+                commitDrag()
                 dragStart = [:]; guidesX = []; guidesY = []
                 // Click a picked text box again (without moving it) to type in it.
                 let double = (NSApp.currentEvent?.clickCount ?? 1) >= 2
@@ -361,32 +372,27 @@ struct SlideCanvasEditor: View {
             }
     }
 
-    private func sizeGesture(_ id: UUID, handle: Handle, scale s: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 1, coordinateSpace: .named("slideCanvas"))
-            .onChanged { v in
-                guard let i = slide.elements.firstIndex(where: { $0.id == id }) else { return }
-                if dragStart[id] == nil { dragStart[id] = box(slide.elements[i]) }
-                guard let o = dragStart[id] else { return }
-                // Pictures and videos resize freely like any box (Shift or the lock keeps their shape); the picture
-                // then stretches to the box, so the width and height can be set apart.
-                let keep = NSEvent.modifierFlags.contains(.shift) || slide.elements[i].keepsShape
-                var b = handle.resize(o, dx: v.translation.width / s, dy: v.translation.height / s, keepShape: keep)
-                if !keep, slide.elements[i].kind == .media, var m = slide.elements[i].media, (m.adjust?.scaling ?? .fill) == .fill {
-                    var a = m.adjust ?? MediaAdjust(); a.scaling = .stretch; m.adjust = a
-                    slide.elements[i].media = m
-                }
-                guidesX = []; guidesY = []
-                if snapping && !NSEvent.modifierFlags.contains(.command) {
-                    let snap = Snapper(others: slide.elements.filter { $0.id != id }.map(box))
-                    let within = 7 / s
-                    if handle.movesRight, let m = Snapper.nearest([b.x + b.w], snap.xs, within: within) { b.w += m.delta; guidesX = [m.guide] }
-                    if handle.movesLeft, let m = Snapper.nearest([b.x], snap.xs, within: within) { b.x += m.delta; b.w -= m.delta; guidesX = [m.guide] }
-                    if handle.movesBottom, let m = Snapper.nearest([b.y + b.h], snap.ys, within: within) { b.h += m.delta; guidesY = [m.guide] }
-                    if handle.movesTop, let m = Snapper.nearest([b.y], snap.ys, within: within) { b.y += m.delta; b.h -= m.delta; guidesY = [m.guide] }
-                }
-                slide.elements[i].box = b.rounded
-            }
-            .onEnded { _ in dragStart = [:]; guidesX = []; guidesY = [] }
+    /// Pictures and videos size freely like any box; Shift or the lock keeps their shape.
+    private func keepsShape(_ e: SlideElement) -> Bool { NSEvent.modifierFlags.contains(.shift) || e.keepsShape }
+
+    private func sizeRules(_ e: SlideElement, scale s: CGFloat) -> BoxHandle.Rules {
+        BoxHandle.Rules(keepShape: keepsShape(e),
+                        snapper: snapping && !Snapper.off ? Snapper(others: slide.elements.filter { $0.id != e.id }.map(box)) : nil,
+                        within: AdjustBox.snapDistance / s, rotation: e.rotation)
+    }
+
+    private func size(_ id: UUID, to r: BoxHandle.Result) {
+        var d = shown
+        guard let i = d.elements.firstIndex(where: { $0.id == id }) else { return }
+        if dragStart[id] == nil { dragStart[id] = box(d.elements[i]) }
+        // Sized freely, the picture stretches to the box, so the width and height can be set apart.
+        if !keepsShape(d.elements[i]), d.elements[i].kind == .media, var m = d.elements[i].media, (m.adjust?.scaling ?? .fill) == .fill {
+            var a = m.adjust ?? MediaAdjust(); a.scaling = .stretch; m.adjust = a
+            d.elements[i].media = m
+        }
+        d.elements[i].box = r.box
+        guidesX = r.guidesX; guidesY = r.guidesY
+        draft = d
     }
 
     // MARK: Commands
@@ -487,7 +493,7 @@ struct SlideCanvasEditor: View {
             let what = m.kind == .video ? "video" : "picture"
             if let onEditMedia { Button("Edit \(what)…") { onEditMedia(nil) } }
             Button("Make the \(what) movable") { if let id = Self.detachBackground(&slide) { selection = [id] } }
-                .help("Turns it into an object on the slide, so it can be moved and sized by its corners")
+                .help("Turns it into an object on the slide, so it can be moved and sized by its handles")
             Button("Remove the \(what)", role: .destructive) { slide.media = nil }
         }
     }
@@ -524,49 +530,7 @@ struct SlideCanvasEditor: View {
         Button(locked ? "Unlock" : "Lock") { for i in slide.elements.indices where ids.contains(slide.elements[i].id) { slide.elements[i].locked = !locked } }
         Button("Delete", role: .destructive) { slide.elements.removeAll { ids.contains($0.id) }; selection.subtract(ids) }
     }
-
-    /// The eight sizing handles.
-    enum Handle: CaseIterable {
-        case topLeft, top, topRight, right, bottomRight, bottom, bottomLeft, left
-        var movesLeft: Bool { [.topLeft, .left, .bottomLeft].contains(self) }
-        var movesRight: Bool { [.topRight, .right, .bottomRight].contains(self) }
-        var movesTop: Bool { [.topLeft, .top, .topRight].contains(self) }
-        var movesBottom: Bool { [.bottomLeft, .bottom, .bottomRight].contains(self) }
-
-        func point(in b: Box) -> CGPoint {
-            let x = movesLeft ? b.x : movesRight ? b.x + b.w : b.x + b.w / 2
-            let y = movesTop ? b.y : movesBottom ? b.y + b.h : b.y + b.h / 2
-            return CGPoint(x: x, y: y)
-        }
-
-        var cursor: NSCursor {
-            switch self {
-            case .left, .right: .resizeLeftRight
-            case .top, .bottom: .resizeUpDown
-            default: .crosshair
-            }
-        }
-
-        func resize(_ o: Box, dx: Double, dy: Double, keepShape: Bool) -> Box {
-            var b = o
-            if movesLeft { b.x = o.x + dx; b.w = o.w - dx }
-            if movesRight { b.w = o.w + dx }
-            if movesTop { b.y = o.y + dy; b.h = o.h - dy }
-            if movesBottom { b.h = o.h + dy }
-            let minSide = 20.0
-            if b.w < minSide { if movesLeft { b.x = o.x + o.w - minSide }; b.w = minSide }
-            if b.h < minSide { if movesTop { b.y = o.y + o.h - minSide }; b.h = minSide }
-            // Corners keep the shape when asked (and pictures always do).
-            if keepShape, (movesLeft || movesRight), (movesTop || movesBottom), o.h > 0 {
-                let aspect = o.w / o.h
-                if abs(b.w - o.w) / o.w > abs(b.h - o.h) / o.h { let nh = b.w / aspect; if movesTop { b.y += b.h - nh }; b.h = nh }
-                else { let nw = b.h * aspect; if movesLeft { b.x += b.w - nw }; b.w = nw }
-            }
-            return b
-        }
-    }
 }
-
 
 /// Lets a long-lived key monitor reach the editor as it is now, not as it was when the monitor was made.
 final class KeyRelay {
