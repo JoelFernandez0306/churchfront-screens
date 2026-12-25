@@ -114,7 +114,9 @@ You need a Mac with Apple silicon (M1 or later) and macOS 14 or later.
 | Audio browser | Option Command 3 |
 | Program and Next monitors | Option Command P |
 
-![The media browser open along the bottom](guide/media.jpg)
+The service strip, media and audio panels are kept out of **Show** mode in a new library, so volunteers see only what they need. Open them in **Edit** mode, or allow them in Show mode with **Customize** (section 5).
+
+![Edit mode with the media browser open along the bottom](guide/media.jpg)
 
 ## 5. Running a service
 
