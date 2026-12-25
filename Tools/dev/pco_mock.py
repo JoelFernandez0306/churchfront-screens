@@ -5,7 +5,7 @@
   CUESCREENS_PCO_BASE=http://127.0.0.1:57190 <app>
 
 Answers in Planning Center's JSON:API shape (data, attributes, relationships,
-included) for one service type with one upcoming plan. The test song's words
+included) for one service type with one upcoming plan and one past one. The test song's words
 are invented for this test. Every request must carry Basic auth.
 """
 import json, base64
@@ -14,6 +14,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 ST = {"type": "ServiceType", "id": "111", "attributes": {"name": "Sunday Morning"}}
 PLAN = {"type": "Plan", "id": "9001", "attributes": {"title": "Mary and Martha", "dates": "October 4, 2026",
         "sort_date": "2026-10-04T09:00:00Z", "series_title": None}}
+PAST = {"type": "Plan", "id": "8990", "attributes": {"title": "", "dates": "September 27, 2026",
+        "sort_date": "2026-09-27T09:00:00Z", "series_title": None}}
 
 def item(i, seq, title, kind, song=None, arr=None, key=None):
     rel = {}
@@ -52,7 +54,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(401, {"errors": [{"title": "Unauthorized"}]})
         p = self.path.split("?")[0]
         if p == "/services/v2/service_types": return self.send(200, {"data": [ST]})
-        if p == "/services/v2/service_types/111/plans": return self.send(200, {"data": [PLAN]})
+        if p == "/services/v2/service_types/111/plans": return self.send(200, {"data": [PAST if "filter=past" in self.path else PLAN]})
         if p == "/services/v2/service_types/111/plans/9001/items": return self.send(200, {"data": ITEMS, "included": INCLUDED})
         self.send(404, {"errors": [{"title": "Not found"}]})
     def send(self, code, obj):

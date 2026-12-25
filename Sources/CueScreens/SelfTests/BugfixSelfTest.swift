@@ -53,6 +53,7 @@ enum BugfixSelfTest {
             await securityGuards(check)
             await compatibility(check)
             churchPlan(check)
+            await playlistsTab(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await proPresenterLibrary(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             streamLayout(check)
             markedNotes(check)

@@ -9,6 +9,11 @@ BIN=$(swift build --show-bin-path)/CueScreens
 WORK=$(mktemp -d -t screens-selftests)
 suites=(${@:-BUGFIX})
 fail=0
+# A stand-in Planning Center for the import checks; the app's debug build talks to it instead of the real one.
+python3 Tools/dev/pco_mock.py >"$WORK/pco.log" 2>&1 &
+mock=$!
+trap 'kill $mock 2>/dev/null' EXIT
+export CUESCREENS_PCO_BASE=http://127.0.0.1:57190 CUESCREENS_PCO_TOKEN=test:test
 for s in $suites; do
   lib="$WORK/$s-library"; out="$WORK/$s.json"; mkdir -p "$lib"
   env CUESCREENS_LIBRARY="$lib" "CUESCREENS_${s}TEST=$out" "$BIN" >"$WORK/$s.log" 2>&1 &

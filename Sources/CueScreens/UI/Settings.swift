@@ -929,6 +929,8 @@ struct ServiceTimesEditor: View {
 
 /// Planning Center: a Personal Access Token, kept in the keychain.
 struct PlanningCenterSettings: View {
+    /// Run once a new token has been saved and works.
+    var saved: () -> Void = {}
     @State private var appID = ""
     @State private var secret = ""
     @State private var status = PlanningCenter.signedIn ? "Connected" : "Not connected"
@@ -960,6 +962,7 @@ struct PlanningCenterSettings: View {
             do {
                 let types = try await PlanningCenter.serviceTypes()
                 status = "Connected: " + types.map(\.name).joined(separator: ", ")
+                saved()
             } catch { status = error.localizedDescription }
             working = false
         }
