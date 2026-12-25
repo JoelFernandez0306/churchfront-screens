@@ -13,6 +13,9 @@ jobs:
       matrix:
         include:
           - { app: lights, os: macos-15 }
+          - { app: lights, os: macos-14 }
+          - { app: screens, os: macos-15 }
+          - { app: screens, os: macos-14 }
           - { app: lyrics, os: macos-15 }
     steps:
       - uses: actions/checkout@v4

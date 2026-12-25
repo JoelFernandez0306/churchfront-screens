@@ -120,7 +120,10 @@ for line in steps {
             }
         }
         print("dialog closed through accessibility: \(done)")
-        if !done && num(1) > 0 { click(CGPoint(x: num(1), y: num(2))) }
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let showing = info.contains { ["UserNotificationCenter", "CoreServicesUIAgent"].contains(($0[kCGWindowOwnerName as String] as? String ?? "").replacingOccurrences(of: " ", with: "")) }
+        print("question on screen: \(showing)")
+        if !done && showing && num(1) > 0 { click(CGPoint(x: num(1), y: num(2))) }
         rest(0.5); NSRunningApplication(processIdentifier: pid)?.activate(options: [])
     case "display":  // display | w | h: the main display's size, or the largest one that fits in it
         let id = CGMainDisplayID(), modes = (CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode]) ?? []
