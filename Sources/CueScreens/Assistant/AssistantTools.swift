@@ -110,7 +110,7 @@ enum AssistantTools {
                  ["name": str, "kind": ["type": "string", "enum": ["countdown", "countdownToTime", "elapsed", "toNextService"]],
                   "minutes": ["type": "number"], "time": ["type": "string", "description": "HH:MM, 24 hour, for countdownToTime"]],
                  ["name", "kind"]),
-            tool("set_screen", "Add or change an output screen. Output is none, window, the name of a display, or blackmagic <n> (a DeckLink output by its number in get_show; add key to use that card's hardware keyer, fill on its first connector and key on its second), or blackmagic fill <n> key <m> (fill and key on two outputs, such as two connectors of a DeckLink Duo 2 or Quad 2; for lower thirds into an ATEM, set the ATEM's key to pre-multiplied), with an optional mode such as 1080p5994 (default 1080p2997), or ndi [name] (optionally with alpha), which sends the screen to the network as an NDI source. An NDI source or camera on the media layer is the live command \"ndi <source>\" or \"camera <name>\".",
+            tool("set_screen", "Add or change an output screen. Output is none, window, the name of a display (one from displays_off starts once it is turned on), or blackmagic <n> (a DeckLink output by its number in get_show; add key to use that card's hardware keyer, fill on its first connector and key on its second), or blackmagic fill <n> key <m> (fill and key on two outputs, such as two connectors of a DeckLink Duo 2 or Quad 2; for lower thirds into an ATEM, set the ATEM's key to pre-multiplied), with an optional mode such as 1080p5994 (default 1080p2997), or ndi [name] (optionally with alpha), which sends the screen to the network as an NDI source. An NDI source or camera on the media layer is the live command \"ndi <source>\" or \"camera <name>\".",
                  ["name": str, "role": ["type": "string", "enum": ["audience", "stage"]], "output": str, "enabled": bool,
                   "width": ["type": "integer", "description": "The screen's size in pixels (default 1920 by 1080), such as 2064 by 1032 for a 2:1 LED wall"],
                   "height": ["type": "integer"],
@@ -913,6 +913,8 @@ enum AssistantTools {
                 }
             } else if let d = DisplayInfo.all().first(where: { $0.name.caseInsensitiveCompare(o) == .orderedSame || "\($0.number)" == o }) {
                 s.output = d.target
+            } else if let d = SeenDisplay.off(connected: DisplayInfo.all()).first(where: { $0.name.caseInsensitiveCompare(o) == .orderedSame }) {
+                s.output = .display(d.stored)       // off now: the picture goes there once it is on
             } else {
                 return Outcome(text: "No display called \(o). Displays: \(OutputWindows.displayNames.joined(separator: ", ")).", isError: true)
             }
@@ -1172,6 +1174,7 @@ enum AssistantTools {
                  "playing": Live.shared.media(onCanvas: c)?.name ?? ""] as [String: Any]
             },
             "displays": DisplayInfo.all().map { "\($0.number): \($0.name) \(Int($0.pixels.width))x\(Int($0.pixels.height))" + ($0.id == OutputWindows.operatorDisplay?.id ? " (operator)" : "") },
+            "displays_off": SeenDisplay.off(connected: DisplayInfo.all()).map(\.name),
             "blackmagic_devices": DeckLinkOutputs.shared.devices.map { d -> [String: Any] in
                 ["number": d.index, "name": d.name, "keyer": d.supportsKeying, "keying_profile": d.keyingProfile ?? ""] as [String: Any]
             },
