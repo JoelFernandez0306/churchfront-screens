@@ -116,6 +116,16 @@ struct PBMessage {
 
     func float(_ n: Int) -> Float? { double(n).map { Float($0) } }
 
+    /// Every file address anywhere inside, as the message that holds it (1 the address, 4.2 the relative path).
+    func fileURLs(depth: Int = 0) -> [PBMessage] {
+        if let s = string(1), s.hasPrefix("file:") { return [self] }
+        guard depth < 16 else { return [] }
+        return fields.flatMap { f -> [PBMessage] in
+            guard case .bytes(let b) = f.value, b.count > 8 else { return [] }
+            return PBMessage(bytes: b).fileURLs(depth: depth + 1)
+        }
+    }
+
     /// A path of nested messages: `m.at(23, 2, 1)` is field 23, its field 2, its field 1.
     func at(_ path: Int...) -> PBMessage? {
         var m: PBMessage? = self
