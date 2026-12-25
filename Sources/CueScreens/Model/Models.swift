@@ -157,7 +157,7 @@ struct MediaRef: Codable, Hashable, Identifiable {
 
     static func from(url: URL) -> MediaRef? {
         let ext = url.pathExtension.lowercased()
-        let images = ["jpg", "jpeg", "png", "heic", "tif", "tiff", "gif", "bmp", "webp"]
+        let images = ["jpg", "jpeg", "jpe", "jfif", "png", "heic", "heif", "avif", "tif", "tiff", "gif", "bmp", "webp"]
         let videos = ["mov", "mp4", "m4v", "avi", "mxf"]
         let audio = ["mp3", "m4a", "wav", "aif", "aiff", "caf", "aac"]
         if images.contains(ext) { return MediaRef(path: url.path, kind: .image, loop: false) }

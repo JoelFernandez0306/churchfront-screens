@@ -52,18 +52,46 @@ enum ProPresenterProps {
     }
 
     private static func read(_ base: PBMessage, into e: inout Entry, workspace: URL?) {
+        let lost = MissingMedia()
+        let found = ProPresenterObjects.read(base, media: MediaResolver(presentationURL: nil, workspace: workspace, missing: lost), silent: true)
+        if let color = found.background {
+            var back = SlideElement(kind: .shape, box: .full, fill: color)
+            back.name = "Background"
+            e.objects.append(back)
+        }
+        e.objects += found.elements
+        e.hasVideo = found.hasVideo
+        e.exact = found.exact
+        e.missing = lost.paths + lost.unsupported
+    }
+}
+
+/// The objects on a ProPresenter slide or prop, which share one layout (see `ProPresenterProps`).
+enum ProPresenterObjects {
+    struct Found {
+        var elements: [SlideElement] = []    // back to front, as this app draws them
+        var background: RGBA?                // the color behind them, when it is drawn
+        var hasVideo = false
+        var hasMedia = false
+        var exact = true                     // see `ProPresenterProps.Entry`
+    }
+
+    /// Everything on a slide that has a picture or video placed on it; nil for a slide of words alone, which
+    /// follows its theme instead, and when none of its pictures can be found.
+    static func pictures(_ base: PBMessage, media: MediaResolver) -> Found? {
+        guard base.messages(1).contains(where: { $0.at(1, 9)?.bool(4) == true && $0.at(1, 9, 3) != nil }) else { return nil }
+        let found = read(base, media: media, silent: false)
+        return found.hasMedia ? found : nil
+    }
+
+    static func read(_ base: PBMessage, media resolver: MediaResolver, silent: Bool) -> Found {
+        var e = Found()
         let size = base.message(6)
         let sx = canvasSize.width / (ProPresenterImport.positive(size?.double(1)) ?? canvasSize.width)
         let sy = canvasSize.height / (ProPresenterImport.positive(size?.double(2)) ?? canvasSize.height)
         let canvas = CGRect(origin: .zero, size: canvasSize)
-        let lost = MissingMedia()
-        let resolver = MediaResolver(presentationURL: nil, workspace: workspace, missing: lost)
+        if base.bool(4) == true { e.background = base.message(5).flatMap(ProPresenterImport.color(from:)) ?? .black }
 
-        if base.bool(4) == true {
-            var back = SlideElement(kind: .shape, box: .full, fill: base.message(5).flatMap(ProPresenterImport.color(from:)) ?? .black)
-            back.name = "Background"
-            e.objects.append(back)
-        }
         for g in base.messages(1).reversed().compactMap({ $0.message(1) }) {
             let b = g.message(3)
             let box = Box(x: (b?.message(1)?.double(1) ?? 0) * sx, y: (b?.message(1)?.double(2) ?? 0) * sy,
@@ -76,7 +104,8 @@ enum ProPresenterProps {
             let color = filled ? fill?.message(1).flatMap(ProPresenterImport.color(from:)) : nil
             var media: MediaRef?
             if filled, let m = fill?.message(3) {
-                media = resolver.resolve(media: m).map { adjusted($0, m, box: box, exact: &e.exact) }
+                media = resolver.resolve(media: m).map { adjusted($0, m, box: box, silent: silent, exact: &e.exact) }
+                if media != nil { e.hasMedia = true }
                 if media?.kind == .video { e.hasVideo = true }
             }
 
@@ -92,13 +121,13 @@ enum ProPresenterProps {
             } else { continue }
             o.rotation = (g.double(4) ?? 0).truncatingRemainder(dividingBy: 360)
             o.opacity = ProPresenterImport.clamp(g.double(5) ?? 1)
-            e.objects.append(o)
+            e.elements.append(o)
         }
-        e.missing = lost.paths
+        return e
     }
 
-    /// The file as the prop plays it: how it fits its box, and a video's trim and loop. Overlays are silent.
-    private static func adjusted(_ ref: MediaRef, _ m: PBMessage, box: Box, exact: inout Bool) -> MediaRef {
+    /// The file as ProPresenter plays it: how it fits its box, and a video's trim and loop. Overlays are silent.
+    private static func adjusted(_ ref: MediaRef, _ m: PBMessage, box: Box, silent: Bool, exact: inout Bool) -> MediaRef {
         var ref = ref
         var a = MediaAdjust()
         let detail = m.message(ref.kind == .video ? 6 : 5)
@@ -113,7 +142,7 @@ enum ProPresenterProps {
         }
         if drawing?.messages(12).contains(where: { $0.bool(2) == true }) == true { exact = false }
         if ref.kind == .video, let play = detail?.message(3) {
-            ref.muted = true
+            if silent { ref.muted = true }
             ref.loop = play.bool(12) == true
             a.inPoint = max(0, play.double(2) ?? 0)
             if let out = play.double(3), let length = play.double(11), out > a.inPoint, out < length - 0.05 { a.outPoint = out }

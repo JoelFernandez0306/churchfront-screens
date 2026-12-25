@@ -9,7 +9,7 @@ import PDFKit
 /// so the deck no longer depends on Downloads; a PDF's pages are drawn to PNGs
 /// there. The pictures sit on the slide layer, fitted to the canvas.
 enum ImageImport {
-    static let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "heic", "tif", "tiff", "gif", "bmp", "webp"]
+    static let imageExtensions: Set<String> = ["jpg", "jpeg", "jpe", "jfif", "png", "heic", "heif", "avif", "tif", "tiff", "gif", "bmp", "webp"]
 
     static func isImage(_ url: URL) -> Bool { imageExtensions.contains(url.pathExtension.lowercased()) }
 

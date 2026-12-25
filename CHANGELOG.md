@@ -27,6 +27,13 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 - A Mac without the shared NDI runtime no longer just reads "NDI isn't installed", which was confusing where another app
   already sends NDI from its own copy. Screen Setup, camera cues and Video in now say why it is needed and link straight
   to NDI's installer, and NDI outputs start by themselves once it is installed.
+- "Import everything" from ProPresenter brings over what it used to miss. Importing again now updates presentations that
+  changed in ProPresenter (new before-service pictures, for example) and keeps the ones changed here. Pictures and
+  videos placed on a slide come over, as do those put straight in a playlist, those kept only in ProPresenter's media
+  bins, and library folders that are links to another place. A playlist already here gets the songs and media it
+  lacked. With two ProPresenter libraries on a Mac, the one used last is read, the Import window says which it is, and
+  the report names the other. HEIF, AVIF and JFIF pictures come in. The whole report is saved in the library folder as
+  "ProPresenter import report.txt", with any presentation ProPresenter lists that is not here.
 - Every screen moves to the slide that was clicked. Now and then a screen (the stream, the stage or a side screen)
   stayed on the last slide's words.
 - Scrolling a playlist's slides no longer springs back or gets stuck partway, which left the sidebar as the only way

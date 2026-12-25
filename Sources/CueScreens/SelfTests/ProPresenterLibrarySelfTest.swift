@@ -205,5 +205,125 @@ extension BugfixSelfTest {
         store.editShow { $0.playlists = keepPlaylists; $0.media = keepMedia; $0.props = keepOverlays }
         try? fm.removeItem(at: usb)
     }
+
+    /// A second import: what is new or changed in ProPresenter comes in, and what was changed here stays.
+    static func proPresenterUpdates(_ check: (String, Bool) -> Void) async {
+        let store = Store.shared, fm = FileManager.default
+        let keepShow = store.show, before = Set(store.presentations.map(\.id))
+        let recordFile = ProPresenterUpdate.Record.file(in: store.root)
+        let ws = fm.temporaryDirectory.appendingPathComponent("ppu-\(UUID().uuidString)")
+        var day = Date(timeIntervalSince1970: 1_700_000_000)
+        func put(_ path: String, _ d: Data) {
+            let u = ws.appendingPathComponent(path)
+            try? fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? d.write(to: u)
+            day += 60
+            try? fm.setAttributes([.modificationDate: day], ofItemAtPath: u.path)
+        }
+        func ref(_ s: String) -> PBOut { PBOut().string(1, s) }
+        func file(_ name: String) -> PBOut {
+            PBOut().string(1, "file:///nowhere/\(name)").message(4, PBOut().string(2, "Media/Assets/\(name)"))
+        }
+        func full(_ parts: PBOut) -> PBOut {
+            PBOut().message(1, parts.message(3, PBOut().message(1, PBOut().double(1, 0).double(2, 0)).message(2, PBOut().double(1, 1920).double(2, 1080))).double(5, 1))
+        }
+        /// One slide of words and one that is only a picture placed on it.
+        let first = UUID().uuidString, second = UUID().uuidString, group = UUID().uuidString
+        func deck(_ words: String, picture: String) -> Data {
+            func cue(_ id: String, _ base: PBOut) -> PBOut {
+                PBOut().message(1, ref(id)).message(10, PBOut().int(9, 11).message(23, PBOut().message(2, PBOut().message(1, base)))).int(12, 1)
+            }
+            let text = PBOut().message(1, full(PBOut().message(13, PBOut().bytes(5, Data("{\\rtf1\\ansi \(words)}".utf8)))))
+            let fill = PBOut().message(3, PBOut().message(2, file(picture)).message(5, PBOut())).int(4, 1)
+            let shown = PBOut().message(1, full(PBOut().message(9, fill)))
+            return PBOut().message(2, ref(UUID().uuidString))
+                .message(12, PBOut().message(1, PBOut().message(1, ref(group)).string(2, "Before service")).message(2, ref(first)).message(2, ref(second)))
+                .message(13, cue(first, text)).message(13, cue(second, shown)).data
+        }
+        let song = "Libraries/Main/PPU Welcome.pro"
+        put("Media/Assets/ppu-one.png", Data([1, 1, 1]))
+        put("Media/Assets/ppu-two.png", Data([2, 2, 2]))
+        put("Media/Assets/ppu-odd.xyz", Data([3]))
+        put(song, deck("Welcome in", picture: "ppu-one.png"))
+        put("Libraries/Main/PPU Odd.pro", deck("Odd file", picture: "ppu-odd.xyz"))
+        let elsewhere = fm.temporaryDirectory.appendingPathComponent("ppu-elsewhere-\(UUID().uuidString).png")
+        try? Data([5, 5]).write(to: elsewhere)
+        let item = PBOut().string(2, "PPU Welcome").message(4, PBOut().message(1, PBOut().string(1, "file:///nowhere/x.pro").message(4, PBOut().string(2, song))))
+        let loop = PBOut().string(2, "Loop").message(5, PBOut().message(10, PBOut().message(20, PBOut().message(5, PBOut().message(2, file("ppu-two.png"))))))
+        put("Playlists/Library", PBOut().message(3, PBOut().message(12, PBOut().message(1, PBOut().string(2, "PPU Before Service")
+            .message(13, PBOut().message(1, loop).message(1, item))))).data)
+        put("Playlists/Media", PBOut().message(3, PBOut().message(1, PBOut().string(1, elsewhere.absoluteString))).data)
+        let source = ProPresenterLibrary.Source(workspace: ws, libraries: ws.appendingPathComponent("Libraries"))
+        func welcome() -> Presentation? { store.presentations.first { $0.name == "PPU Welcome" } }
+        func list() -> [PlaylistItem] { store.show.playlists.first { $0.name == "PPU Before Service" }?.items ?? [] }
+        func picture(_ p: Presentation?) -> MediaRef? { p?.groups.first?.slides.last?.elements.first?.media }
+
+        var r = await ProPresenterLibrary.run(source, mediaFolder: true)
+        let inside = store.mediaDir.standardizedFileURL.path + "/"
+        check("ppu.pictureOnSlide", picture(welcome())?.name == "ppu-one.png" && picture(welcome())?.path.hasPrefix(inside) == true
+              && welcome()?.groups.first?.slides.last?.elements.first?.box == .full)
+        check("ppu.wordsFollowTheme", welcome()?.groups.first?.slides.first?.elements.first?.style == nil)
+        check("ppu.playlistMedia", list().compactMap(ProPresenterUpdate.key).first == "m:ppu-two.png" && list().count == 2)
+        check("ppu.binFromElsewhere", store.show.media.contains { $0.name == elsewhere.lastPathComponent && $0.path.hasPrefix(inside) })
+        check("ppu.oddFileTold", r.check.contains { $0.contains("ppu-odd.xyz") && $0.contains("can't show") })
+        check("ppu.reportSaved", r.file.flatMap { try? String(contentsOf: $0, encoding: .utf8) }?.contains("PPU Welcome") == true)
+
+        // As the first version of the import left it: no picture on the slide, none in the playlist, no record.
+        guard var old = welcome(), old.groups.first?.slides.count == 2 else { check("ppu.pictureAdded", false); return }
+        old.groups[0].slides[1].elements = []
+        old.groups[0].slides[0].actions = [.clearAll]
+        store.update(old, modified: old.modified)
+        store.editShow { s in for i in s.playlists.indices where s.playlists[i].name == "PPU Before Service" { s.playlists[i].items.removeFirst() } }
+        try? fm.removeItem(at: recordFile)
+        r = await ProPresenterLibrary.run(source, mediaFolder: true)
+        check("ppu.pictureAdded", welcome()?.id == old.id && picture(welcome())?.name == "ppu-one.png" && r.lines.contains { $0.contains("1 updated") })
+        check("ppu.actionsKept", welcome()?.groups[0].slides[0].actions == [.clearAll])
+        check("ppu.playlistFilled", list().compactMap(ProPresenterUpdate.key) == ["m:ppu-two.png", "p:" + old.id.uuidString])
+
+        // Nothing new: nothing changes. Something taken out of a playlist here stays out.
+        store.editShow { s in for i in s.playlists.indices where s.playlists[i].name == "PPU Before Service" { s.playlists[i].items.removeFirst() } }
+        let still = welcome()
+        r = await ProPresenterLibrary.run(source, mediaFolder: true)
+        check("ppu.nothingNew", welcome() == still && list().count == 1 && !r.lines.contains { $0.contains("updated") })
+
+        // The picture swapped in ProPresenter, then a new one saved under the same file name.
+        put(song, deck("Welcome in", picture: "ppu-two.png"))
+        _ = await ProPresenterLibrary.run(source, mediaFolder: true)
+        check("ppu.pictureSwapped", welcome()?.id == old.id && picture(welcome())?.name == "ppu-two.png")
+        put("Media/Assets/ppu-two.png", Data([9, 9, 9, 9]))
+        _ = await ProPresenterLibrary.run(source, mediaFolder: true)
+        check("ppu.sameNameNewPicture", picture(welcome()).flatMap { try? Data(contentsOf: $0.url) } == Data([9, 9, 9, 9]))
+
+        // Changed on both sides: this one stays, and the report says so.
+        if var mine = welcome() {
+            mine.groups[0].slides[0].elements[0].text = "Changed here"
+            store.update(mine)
+            put(song, deck("Changed there", picture: "ppu-one.png"))
+            r = await ProPresenterLibrary.run(source, mediaFolder: true)
+            check("ppu.mineKept", welcome()?.groups[0].slides[0].elements[0].text == "Changed here" && r.check.contains { $0.hasPrefix("PPU Welcome is different") })
+        } else { check("ppu.mineKept", false) }
+
+        // A presentation that only shares the name is never replaced.
+        let stranger = Presentation(name: "x", groups: [SlideGroup(name: "Verse 1", color: .black, slides: [.text("Other words")])])
+        if let theirs = try? ProPresenterImport.presentation(from: deck("Welcome in", picture: "none.png")) {
+            var newer = theirs
+            newer.modified = Date().addingTimeInterval(1000)
+            let step = ProPresenterUpdate.step(existing: stranger, incoming: newer, stamp: nil, lossy: false)
+            check("ppu.strangerKept", step != .update && step != .same)
+        } else { check("ppu.strangerKept", false) }
+
+        // The library used last is the newer of two.
+        let other = ws.appendingPathComponent("Other")
+        try? fm.createDirectory(at: other.appendingPathComponent("Libraries/Main"), withIntermediateDirectories: true)
+        for path in ["Libraries", "Libraries/Main"] {
+            try? fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000_000)], ofItemAtPath: other.appendingPathComponent(path).path)
+        }
+        check("ppu.newerLibrary", ProPresenterPlaylists.lastUsed(ws) > ProPresenterPlaylists.lastUsed(other))
+        check("ppu.namesNotHere", ProPresenterLibrary.notHere(["PPU Welcome", "PPU Nowhere"]) == ["PPU Nowhere"])
+
+        for p in store.presentations where !before.contains(p.id) { store.delete(p.id) }
+        store.editShow { $0 = keepShow }
+        for u in [recordFile, ws, elsewhere, store.root.appendingPathComponent("ProPresenter import report.txt")] { try? fm.removeItem(at: u) }
+    }
 }
 #endif
