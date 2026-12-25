@@ -166,10 +166,24 @@ The clock strip shows what will happen with nobody pressing anything: countdowns
 
 ![A service with headers](guide/service.jpg)
 
-1. Open the playlists at the top left and press **+**, then **New playlist**.
-2. Name it for the day.
+1. Open the **Playlists** tab on the left and press **+** at the bottom. The new playlist opens in the **Service** tab.
+2. Name it for the day: right-click it in the Playlists tab and choose **Rename**.
 3. Open the **Library** tab and drag songs into the service, or right-click a song and choose **Add to playlist**.
 4. Drag items to put them in order.
+
+### Find and order your playlists
+
+![The Playlists tab](guide/playlists.jpg)
+
+The **Playlists** tab lists every playlist. Double-click one to open it in the **Service** tab.
+
+- **Drag** a playlist up or down to move it. Put the ones you use most at the top.
+- Or click a playlist and press the **Up** and **Down** arrow keys. Click anywhere else and the arrows change slides again.
+- Right-click for **Move to top**, **Rename**, **Duplicate**, **Export** and **Delete**.
+
+A new playlist goes above last week's, below the ones you moved to the top. Moving playlists doesn't change their MIDI and remote numbers.
+
+When you close the app and open it again, the service you had open comes back.
 
 ### Headers and placeholders
 
@@ -180,13 +194,23 @@ Right-click the empty space below the playlist:
 
 Right-click a header to give it a color or a **Macro**. The macro runs when that part of the service starts, so the look can change by itself.
 
-### Bring in a plan
+### Add the songs from Planning Center
+
+![Importing a service's songs](guide/planning-center.jpg)
+
+1. Right-click a playlist and choose **Import from Planning Center**.
+2. The first time, paste the Application ID and Secret from [Planning Center](https://api.planningcenteronline.com/oauth/applications) (make a Personal Access Token there) and press **Save and test**.
+3. Find the service and press **Import songs**.
+
+Only the worship songs come in, at the end of the playlist, in that week's keys. Importing the same service again adds only the new songs. A song with no slides yet comes in as a placeholder with its name. Bring that song into the Library and import again, and it takes the placeholder's place.
+
+### Bring in a whole plan
 
 In **Settings, General** connect **Planning Center** or the **church website** once. Then open **Import...** (Command I), find the service and make its playlist. Songs are matched to your library by CCLI number and then by title.
 
 ### Take a service to another Mac
 
-Select playlists or presentations in the Library, then right-click and choose **Export**. The file includes their media. Drop it on the Library of the other Mac.
+Select playlists in the Playlists tab, or presentations in the Library, then right-click and choose **Export**. The file includes their media. Drop it on the Library of the other Mac.
 
 ## 7. Songs and slides
 
@@ -624,6 +648,8 @@ All of these are off until the operator turns them on in Setup.
 - **Chord editor:** right-click a song and choose Edit chords (or Open full editor in the slide editor's chord
   section) for a full-size chord sheet with the slides on the left. Click the words to add a chord, drag to move it,
   change key, or copy one verse's chords to the others. Changes save as you go; Done closes it.
+- **Playlists tab:** every playlist, beside Service and Library. Drag one, or click it and press Up or Down, to reorder;
+  right-click to import a Planning Center service's worship songs into it. The app reopens on the last service used.
 - **Playlist headers:** drag a header in Service to move it with everything under it. Right-click the empty space
   below the playlist to add a header or placeholder, then type its name; drag a new header above the items it is for.
 - **Slide show timer:** the seconds in each presentation's header, left of its settings button, make its slides change

@@ -48,6 +48,9 @@ shot | canvases
 press | AXButton:LIBRARY
 wait | 1
 shot | library
+press | AXButton:PLAYLISTS
+wait | 1
+shot | playlists
 press | AXButton:SERVICE
 press | AXButton:TOOLS
 press | AXButton:Timers

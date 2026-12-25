@@ -10,10 +10,7 @@ struct Sidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Segments(items: UIState.SidebarMode.visible.map { ($0, $0.rawValue) }, selection: $ui.sidebar,
-                     spacing: UIState.SidebarMode.visible.count > 2 ? 10 : 20, size: UIState.SidebarMode.visible.count > 2 ? 10 : 11)
-                .padding(.horizontal, UIState.SidebarMode.visible.count > 2 ? 12 : 16).padding(.top, 4)
-                .background(Signal.surfaceHeader)
+            SidebarTabs(selection: $ui.sidebar)
             GateChips(gates: [.serviceTab, .libraryTab])
 
             // The CueStack panel shares the column, below a switch.
@@ -84,6 +81,8 @@ struct Sidebar: View {
     @ViewBuilder private var content: some View {
         switch ui.sidebar {
         case .library: library
+        case .lists:
+            PlaylistsTab(run: runPlaylist, export: export, delete: { if ui.allows(.editLibrary) { bulkDelete = $0 } }) { pickMenu($0) }
         case .playlists: playlists
         case .looks: LooksSidebar()
         case .canvases: CanvasSidebar()
@@ -101,12 +100,6 @@ struct Sidebar: View {
         }
     }
 
-    private var filteredPlaylists: [Playlist] {
-        let q = ui.search.trimmingCharacters(in: .whitespaces)
-        let all = store.numberedPlaylists                       // newest first, numbered
-        return q.isEmpty ? all : all.filter { $0.name.localizedCaseInsensitiveContains(q) }
-    }
-
     /// A Library section folds away; which are folded is kept between launches.
     private func expanded(_ key: String) -> Binding<Bool> {
         Binding(get: { !ui.collapsed.contains(key) || !ui.search.isEmpty },
@@ -119,7 +112,7 @@ struct Sidebar: View {
         VStack(spacing: 0) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(Brand.dim)
-                TextField("Search playlists, songs and text", text: $ui.search).textFieldStyle(.plain)
+                TextField("Search songs and text", text: $ui.search).textFieldStyle(.plain)
                     .focused($searchFocused)
                     .onChange(of: ui.focusSearch) { searchFocused = true }
                     .onAppear { if ui.focusSearch > 0 { DispatchQueue.main.async { searchFocused = true } } }
@@ -132,30 +125,15 @@ struct Sidebar: View {
             .padding(16)
 
             // Several can be picked with Command or Shift, to export, delete
-            // or change them together. A click on a presentation opens it; a click on a
-            // playlist only selects it, and a double-click or Return runs it.
+            // or change them together. A click opens one.
             List(selection: Binding<Set<Pick>>(
                 get: { picks },
                 set: { new in
                     picks = new
                     guard new.count == 1, let only = new.first,
                           NSEvent.modifierFlags.intersection([.command, .shift]).isEmpty else { return }
-                    switch only {
-                    case .presentation(let id): select(id, playlist: nil, item: nil)
-                    case .playlist: break
-                    }
+                    if case .presentation(let id) = only { select(id, playlist: nil, item: nil) }
                 })) {
-                // Every playlist built, so any of them can be looked at or run.
-                let playlists = filteredPlaylists
-                if !playlists.isEmpty || ui.search.isEmpty {
-                    Section(isExpanded: expanded("playlists")) {
-                        ForEach(playlists) { pl in
-                            playlistLibraryRow(pl).tag(Pick.playlist(pl.id))
-                        }
-                    } header: {
-                        sectionHeader("Playlists", count: ui.search.isEmpty ? store.show.playlists.count : playlists.count, kind: nil)
-                    }
-                }
                 ForEach(PresentationKind.allCases, id: \.self) { kind in
                     let items = filtered.filter { $0.kind == kind }
                     if !items.isEmpty || ui.search.isEmpty {
@@ -170,7 +148,7 @@ struct Sidebar: View {
                     }
                 }
                 // A search that finds nothing says so, instead of an empty pane.
-                if !ui.search.trimmingCharacters(in: .whitespaces).isEmpty, playlists.isEmpty, filtered.isEmpty {
+                if !ui.search.trimmingCharacters(in: .whitespaces).isEmpty, filtered.isEmpty {
                     Text("No matches for \"\(ui.search.trimmingCharacters(in: .whitespaces))\"")
                         .font(Signal.sans(12)).foregroundStyle(Signal.inkMuted)
                         .padding(.vertical, 8)
@@ -179,7 +157,6 @@ struct Sidebar: View {
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
             .contextMenu(forSelectionType: Pick.self) { items in pickMenu(items) } primaryAction: { items in
-                if items.count == 1, case .playlist(let id) = items.first { runPlaylist(id) }
                 // A double-click on a song or presentation renames it in place.
                 if items.count == 1, case .presentation(let id) = items.first, ui.allows(.editLibrary) { renamingPresentation = id }
             }
@@ -189,7 +166,6 @@ struct Sidebar: View {
                 if picks.count <= 1 { picks = id.map { [.presentation($0)] } ?? [] }
             }
             .onChange(of: store.presentations.count) { prunePicks() }
-            .onChange(of: store.show.playlists.count) { prunePicks() }
             .dropDestination(for: URL.self) { urls, _ in
                 guard ui.allows(.editLibrary) else { return false }
                 Task { @MainActor in
@@ -211,16 +187,14 @@ struct Sidebar: View {
                     ForEach(PresentationKind.allCases, id: \.self) { k in
                         Button { newPresentation(k) } label: { Label("New \(k.title)", systemImage: k.icon) }
                     }
-                    Divider()
-                    Button("New playlist") { newPlaylist() }
                 } label: { Image(systemName: "plus") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                .help("New song, message, announcement, scripture, other or playlist")
+                .help("New song, message, announcement, scripture or other")
                 Button { if ui.allows(.editLibrary) { ui.showImport = true } } label: { Image(systemName: "square.and.arrow.down") }
                     .help("Import ProPresenter, text, ChordPro or OpenLyrics files, pictures, PDFs and exported playlists")
                 Button { export(picks) } label: { Image(systemName: "square.and.arrow.up") }
                     .disabled(picks.isEmpty)
-                    .help("Export the selected playlists and presentations, with their media, to open in Innovation Screens on another Mac")
+                    .help("Export the selected presentations, with their media, to open in Innovation Screens on another Mac")
                 Spacer()
                 Text("\(store.presentations.count)").font(Brand.font(11)).foregroundStyle(Brand.dim)
             }
@@ -230,30 +204,28 @@ struct Sidebar: View {
     }
 
     /// A section's name, its count, and for a type its theme and a + to make one.
-    private func sectionHeader(_ title: String, count: Int, kind: PresentationKind?) -> some View {
+    private func sectionHeader(_ title: String, count: Int, kind: PresentationKind) -> some View {
         HStack(spacing: 6) {
             Text(title)
             Text("\(count)").font(Signal.mono(10)).foregroundStyle(Signal.inkSubtle)
             Spacer()
-            if let kind {
-                Menu {
-                    Picker("Theme for \(kind.plural.lowercased())", selection: Binding(
-                        get: { store.show.typeThemes?[kind.rawValue] },
-                        set: { v in if ui.allows(.editLibrary) { store.setTypeTheme(kind, v) } })) {
-                        ForEach(store.show.themes) { Text($0.name).tag(Optional($0.id)) }
-                    }
-                    .pickerStyle(.inline)
-                    Divider()
-                    Button("Edit themes…") { DesignWindow.open(.themes(store.typeTheme(kind)?.id)) }
-                } label: {
-                    Text(store.typeTheme(kind)?.name ?? "No theme").font(Signal.sans(10)).foregroundStyle(Signal.inkSubtle).lineLimit(1)
+            Menu {
+                Picker("Theme for \(kind.plural.lowercased())", selection: Binding(
+                    get: { store.show.typeThemes?[kind.rawValue] },
+                    set: { v in if ui.allows(.editLibrary) { store.setTypeTheme(kind, v) } })) {
+                    ForEach(store.show.themes) { Text($0.name).tag(Optional($0.id)) }
                 }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                .help("\(kind.plural) show with this theme unless one picks its own")
+                .pickerStyle(.inline)
+                Divider()
+                Button("Edit themes…") { DesignWindow.open(.themes(store.typeTheme(kind)?.id)) }
+            } label: {
+                Text(store.typeTheme(kind)?.name ?? "No theme").font(Signal.sans(10)).foregroundStyle(Signal.inkSubtle).lineLimit(1)
             }
-            Button { kind.map(newPresentation) ?? newPlaylist() } label: { Image(systemName: "plus").font(.system(size: 10, weight: .semibold)) }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .help("\(kind.plural) show with this theme unless one picks its own")
+            Button { newPresentation(kind) } label: { Image(systemName: "plus").font(.system(size: 10, weight: .semibold)) }
                 .buttonStyle(.plain).foregroundStyle(Signal.inkMuted)
-                .help(kind.map { "New \($0.title.lowercased())" } ?? "New playlist")
+                .help("New \(kind.title.lowercased())")
         }
     }
 
@@ -275,24 +247,6 @@ struct Sidebar: View {
                     .help("Its own theme: \(store.theme(for: p).name)")
             }
         }
-    }
-
-    private func playlistLibraryRow(_ pl: Playlist) -> some View {
-        let running = (ui.playlistID ?? store.currentPlaylist?.id) == pl.id
-        let onAir = live.slide?.playlistID == pl.id
-        return HStack(spacing: 8) {
-            Circle().fill(onAir ? Signal.program : .clear).frame(width: 6, height: 6)
-            Text("\(store.playlistNumber(pl.id) ?? 0)").font(Signal.mono(10)).foregroundStyle(Signal.inkSubtle)
-                .frame(minWidth: 14, alignment: .trailing)
-                .help("Playlist \(store.playlistNumber(pl.id) ?? 0) for MIDI and remote control: the newest playlist is always 1")
-            Image(systemName: "list.bullet.rectangle").font(.system(size: 11)).foregroundStyle(running ? Signal.accent : Signal.inkSubtle)
-            Text(pl.name).font(Brand.font(13, running ? .semibold : .medium)).lineLimit(1)
-                .foregroundStyle(running ? Signal.accent : Signal.ink)
-            Spacer()
-            if let d = pl.date { Text(d, format: .dateTime.month(.abbreviated).day()).font(Signal.mono(10)).foregroundStyle(Signal.inkSubtle) }
-            Text("\(pl.items.filter { !$0.isHeader }.count)").font(Signal.mono(10)).foregroundStyle(Signal.inkSubtle)
-        }
-        .help(running ? "Running in Service" : "Double-click to run in Service")
     }
 
     /// Makes a playlist the one Service and the timeline run, and shows it.
@@ -321,8 +275,13 @@ struct Sidebar: View {
             c.items = c.items.map { var i = $0; i.id = UUID(); return i }
             store.editShow { $0.playlists.append(c) }
         }
-        Button("Export…") { export([.playlist(pl.id)]) }
+        PlanningCenterMenuItem(playlist: pl)
         Divider()
+        Button("Move to top") { if ui.allows(.editLibrary) { store.movePlaylistToTop(pl.id) } }
+        Button("Move up") { if ui.allows(.editLibrary) { store.stepPlaylist(pl.id, by: -1) } }
+        Button("Move down") { if ui.allows(.editLibrary) { store.stepPlaylist(pl.id, by: 1) } }
+        Divider()
+        Button("Export…") { export([.playlist(pl.id)]) }
         Button("Delete…", role: .destructive) { if ui.allows(.editLibrary) { deleting = pl } }
     }
 
@@ -421,7 +380,7 @@ struct Sidebar: View {
 
     private func combine(_ pls: [Playlist]) {
         guard ui.allows(.editLibrary) else { return }
-        picks = [.playlist(LibraryPicks.combine(pls))]
+        LibraryPicks.combine(pls)
     }
 
     private func deleteAll(_ items: Set<Pick>) {
@@ -487,7 +446,6 @@ struct Sidebar: View {
     }
 
     private func newPresentation(_ kind: PresentationKind) { NewItems.presentation(kind) }
-    private func newPlaylist() { NewItems.playlist() }
 
     func select(_ id: UUID?, playlist: UUID?, item: Int?) {
         if id != ui.presentationID { ui.editing = false }
@@ -585,7 +543,7 @@ struct Sidebar: View {
                 Spacer()
             }
         }
-        .onAppear { if ui.playlistID == nil { ui.playlistID = store.currentPlaylist?.id } }
+        .onAppear { ui.openLastService() }
     }
 
     /// The right-click menu of a playlist row.

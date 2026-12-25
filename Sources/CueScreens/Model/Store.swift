@@ -229,6 +229,58 @@ final class Store {
     /// A playlist's number in that order, 1 based.
     func playlistNumber(_ id: UUID?) -> Int? { numberedPlaylists.firstIndex { $0.id == id }.map { $0 + 1 } }
 
+    /// Playlists in the order the operator put them (the Playlists tab and the Service tab's pull-down). Apart from
+    /// their numbers, so moving one never changes which playlist a MIDI note or a remote's "playlist 1" picks.
+    var orderedPlaylists: [Playlist] {
+        let byID = Dictionary(show.playlists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return Self.playlistOrder(newestFirst: show.playlists.reversed().map(\.id), saved: show.playlistOrder).compactMap { byID[$0] }
+    }
+
+    /// The saved order with the playlists made since worked in: each goes right above the one made before it, so the
+    /// ones moved to the top stay there. With nothing saved, newest first.
+    static func playlistOrder(newestFirst all: [UUID], saved: [UUID]) -> [UUID] {
+        guard !saved.isEmpty else { return all }
+        let known = Set(all)
+        var placed = Set<UUID>()
+        var out = saved.filter { known.contains($0) && placed.insert($0).inserted }
+        for i in all.indices.reversed() where !placed.contains(all[i]) {
+            placed.insert(all[i])
+            if i + 1 < all.count, let below = out.firstIndex(of: all[i + 1]) { out.insert(all[i], at: below) } else { out.append(all[i]) }
+        }
+        return out
+    }
+
+    /// Moves playlists in that order, by the rows they are on, as a list's `onMove` gives them. Pass `among` when the
+    /// rows are only some of the playlists: the others keep their places.
+    func movePlaylists(from: IndexSet, to: Int, among: [UUID]? = nil) {
+        var all = orderedPlaylists.map(\.id)
+        guard let among else {
+            all.move(fromOffsets: from, toOffset: to)
+            editShow { $0.playlistOrder = all }
+            return
+        }
+        var rows = among
+        rows.move(fromOffsets: from, toOffset: to)
+        let slots = all.indices.filter { among.contains(all[$0]) }
+        for (slot, id) in zip(slots, rows) { all[slot] = id }
+        editShow { $0.playlistOrder = all }
+    }
+
+    /// One playlist up (-1) or down (1). False when it is already at that end.
+    @discardableResult func stepPlaylist(_ id: UUID, by: Int) -> Bool {
+        var all = orderedPlaylists.map(\.id)
+        guard let i = all.firstIndex(of: id), all.indices.contains(i + by) else { return false }
+        all.swapAt(i, i + by)
+        editShow { $0.playlistOrder = all }
+        return true
+    }
+
+    func movePlaylistToTop(_ id: UUID) {
+        let all = orderedPlaylists.map(\.id)
+        guard all.contains(id), all.first != id else { return }
+        editShow { $0.playlistOrder = [id] + all.filter { $0 != id } }
+    }
+
     /// The service to open on: the next one coming up, else the latest one.
     /// Undated playlists come last, so the starter never wins over a real Sunday.
     /// The service for the setlist selected in Churchfront Director, when Director is followed (ServiceSync).
