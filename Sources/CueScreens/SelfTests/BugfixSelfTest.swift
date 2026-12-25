@@ -54,6 +54,7 @@ enum BugfixSelfTest {
             await compatibility(check)
             churchPlan(check)
             await proPresenterLibrary(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
+            await proPresenterUpdates(check)
             streamLayout(check)
             markedNotes(check)
             churchUpdates(check)
