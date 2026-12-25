@@ -62,7 +62,7 @@ def lyrics(root):
                 "sections": [{"id": uid(), "name": s, "start": i * SECTION} for i, s in enumerate(NAMES)],
                 "length": float(SECTION * len(NAMES)), "sampleRate": float(RATE), "added": "2026-12-24T12:00:00Z"}
         if n == 0:
-            song["triggers"] = [{"id": uid(), "time": i * SECTION / 2 + 0.5, "slide": i + 1} for i in range(2, 14)]
+            song["triggers"] = [{"id": uid(), "time": i * SECTION / 2 + 0.5, "slide": i - 1} for i in range(2, 14)]
         songs.append(song)
     with Pool() as p: p.map(stem, jobs)
     sid = uid()

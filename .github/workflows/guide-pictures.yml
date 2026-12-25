@@ -13,10 +13,11 @@ jobs:
       matrix:
         include:
           - { app: lights, os: macos-15 }
-          - { app: lights, os: macos-14 }
+          - { app: lights, os: macos-26 }
           - { app: screens, os: macos-15 }
-          - { app: screens, os: macos-14 }
+          - { app: screens, os: macos-26 }
           - { app: lyrics, os: macos-15 }
+          - { app: lyrics, os: macos-26 }
     steps:
       - uses: actions/checkout@v4
       - name: Get the released app
