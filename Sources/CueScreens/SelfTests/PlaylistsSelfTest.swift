@@ -63,22 +63,39 @@ extension BugfixSelfTest {
         check("lists.otherKeyGivesBack", !key(124) && !key(125) && names() == "31254")
         click(260); click(515)          // in the list, then on the tabs above it
         check("lists.clickElsewhereGivesBack", !key(125) && names() == "31254")
-        ui.mode = .program
         w.close()
 
-        let sidebar = CGSize(width: 280, height: 420)
-        let shown = ["Sunday Worship", "Walk-in Slides", "Youth Night", "Communion", "Christmas Eve", "Baptism Sunday"].map { n in
-            Playlist(name: n, items: Array(repeating: 0, count: n.count / 3).map { _ in PlaylistItem(kind: .placeholder("Song")) })
+        // Pictures, taken in a window: a list outside one draws no rows.
+        func rows(_ v: NSView?) -> Int {
+            guard let v else { return 0 }
+            return max((v as? NSTableView)?.numberOfRows ?? 0, v.subviews.map { rows($0) }.max() ?? 0)
+        }
+        func photo(_ view: some View, _ size: CGSize, _ name: String) async -> Int {
+            let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: 60, y: 60), size: size), styleMask: [.titled], backing: .buffered, defer: false)
+            w.isReleasedWhenClosed = false
+            w.appearance = NSAppearance(named: .darkAqua)
+            w.contentView = NSHostingView(rootView: view.frame(width: size.width, height: size.height).background(Signal.surface).preferredColorScheme(.dark))
+            w.orderFront(nil)
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            defer { w.close() }
+            guard let v = w.contentView,
+                  let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2, bitsPerSample: 8,
+                                             samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return 0 }
+            rep.size = size
+            v.cacheDisplay(in: v.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: pictures.appendingPathComponent(name))
+            return rows(v)
+        }
+        let shown = [("Sunday Worship", 9), ("Walk-in Slides", 4), ("Youth Night", 7), ("Communion", 3), ("Christmas Eve", 11), ("Baptism Sunday", 6)].map { n, count in
+            Playlist(name: n, items: (0..<count).map { _ in PlaylistItem(kind: .placeholder("Song")) })
         }
         store.editShow { $0.playlists = shown.reversed(); $0.playlistOrder = [] }
         ui.playlistID = shown[0].id
         ui.mode = .operate; ui.sidebar = .lists
-        await picture(Sidebar().environment(\.colorScheme, .dark), sidebar, pictures.appendingPathComponent("playlists_show.png"))
+        check("lists.everyPlaylistShown", await photo(Sidebar(), CGSize(width: 300, height: 400), "playlists_show.png") == 6)
         ui.mode = .program; ui.sidebar = .lists
-        await picture(Sidebar().environment(\.colorScheme, .dark), sidebar, pictures.appendingPathComponent("playlists_edit.png"))
-        await picture(Sidebar().environment(\.colorScheme, .dark), CGSize(width: 460, height: 420), pictures.appendingPathComponent("playlists_edit_wide.png"))
-
-        // The last service comes back; one that was deleted gives the next service coming up.
+        _ = await photo(Sidebar(), CGSize(width: 280, height: 400), "playlists_edit.png")
+        _ = await photo(Sidebar(), CGSize(width: 460, height: 400), "playlists_edit_wide.png")
         store.editShow { $0.playlists = made }
         live.perform(.clearAll, source: "test")
         ui.playlistID = made[2].id
@@ -127,8 +144,7 @@ extension BugfixSelfTest {
             let count = kinds().count
             let got = try? await PlanningCenter.importSongs(serviceType: "111", plan: "9001", into: into)
             check("pco.importedFromServer", got?.count == 2 && kinds().count == count + 2)
-            await picture(PlanningCenterSheet(playlist: store.playlist(into)!).environment(\.colorScheme, .dark), CGSize(width: 480, height: 420),
-                          pictures.appendingPathComponent("planning_center.png"))
+            _ = await photo(PlanningCenterSheet(playlist: shown[0]), CGSize(width: 480, height: 420), "planning_center.png")
         }
     }
 }
