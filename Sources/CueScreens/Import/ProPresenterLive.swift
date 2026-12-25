@@ -286,6 +286,23 @@ enum ProPresenterLive {
         return out
     }
 
+    /// The name of every presentation ProPresenter itself lists, in all its libraries (GET /v1/libraries and
+    /// /v1/library/{id}, openapi.propresenter.com); empty when it isn't open with Network on.
+    static func presentationNames(port given: Int? = nil) async -> [String] {
+        guard let port = given ?? port, let list = try? await get("v1/libraries", port: port) as? [[String: Any]] else { return [] }
+        /// A name and id, given plainly or inside "id".
+        func named(_ d: [String: Any]) -> (id: String?, name: String?) {
+            let i = d["id"] as? [String: Any] ?? d
+            return (i["uuid"] as? String, i["name"] as? String)
+        }
+        var out: [String] = []
+        for l in list {
+            guard let id = named(l).id, let detail = try? await get("v1/library/\(id)", port: port) as? [String: Any] else { continue }
+            out += (detail["items"] as? [[String: Any]] ?? []).compactMap { named($0).name }
+        }
+        return out
+    }
+
     /// Playlists, including those inside playlist folders.
     private static func flatten(_ list: [[String: Any]]) -> [(id: String?, name: String)] {
         var out: [(String?, String)] = []

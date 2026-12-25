@@ -55,6 +55,7 @@ enum BugfixSelfTest {
             churchPlan(check)
             await playlistsTab(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await proPresenterLibrary(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
+            await proPresenterUpdates(check)
             streamLayout(check)
             markedNotes(check)
             churchUpdates(check)

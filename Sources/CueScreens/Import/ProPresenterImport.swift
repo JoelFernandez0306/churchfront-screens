@@ -54,10 +54,24 @@ enum ProPresenterImport {
     /// beside it is left out: they are the same song.
     static func files(under folder: URL) -> [URL] {
         let fm = FileManager.default
-        guard let e = fm.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey],
-                                    options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
         var urls: [URL] = []
-        for case let u as URL in e where ["pro", "pro6"].contains(u.pathExtension.lowercased()) { urls.append(u) }
+        var visited = Set<String>()
+        // A library folder can be a link to one kept elsewhere (a shared drive); links are followed once.
+        func walk(_ folder: URL) {
+            let real = folder.resolvingSymlinksInPath()
+            guard visited.insert(real.path).inserted,
+                  let e = fm.enumerator(at: real, includingPropertiesForKeys: [.isSymbolicLinkKey],
+                                        options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return }
+            for case let u as URL in e {
+                if ["pro", "pro6"].contains(u.pathExtension.lowercased()) {
+                    urls.append(u)
+                } else if (try? u.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
+                    var dir: ObjCBool = false
+                    if fm.fileExists(atPath: u.path, isDirectory: &dir), dir.boolValue { walk(u) }
+                }
+            }
+        }
+        walk(folder)
         let converted = Set(urls.filter { $0.pathExtension.lowercased() == "pro" }.map { $0.deletingPathExtension().path })
         urls.removeAll { $0.pathExtension.lowercased() == "pro6" && converted.contains($0.deletingPathExtension().path) }
         urls.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
@@ -161,14 +175,28 @@ enum ProPresenterImport {
             if let slide = a.message(23) {
                 if label.isEmpty { label = a.message(3)?.string(2) ?? "" }
                 if let ps = slide.message(2) {
-                    s.elements = elements(from: ps.message(1))
+                    if let base = ps.message(1), let seen = ProPresenterObjects.pictures(base, media: media) {
+                        s.elements = seen.elements
+                        s.background = seen.background
+                    } else {
+                        s.elements = elements(from: ps.message(1))
+                    }
                     s.chords = chords(from: ps.message(1))
                     if let n = ps.message(2)?.data(1) {
                         s.notes = RTF.plainText(n)
                     }
                 }
             } else if type == 2 || a.has(20) {
-                if s.media == nil, let ref = media.resolve(a.message(20)) { s.media = ref }
+                // A slide can start a sound and a picture together.
+                guard let ref = media.resolve(a.message(20)) else { continue }
+                if s.media == nil {
+                    s.media = ref
+                } else if ref.kind == .audio {
+                    if s.audio == nil, s.media?.kind != .audio { s.audio = ref }
+                } else if s.media?.kind == .audio {
+                    if s.audio == nil { s.audio = s.media }
+                    s.media = ref
+                }
             }
         }
         s.label = nonEmpty(label) ?? (s.elements.isEmpty ? cueName : "")
@@ -363,7 +391,11 @@ struct MediaResolver {
     func resolve(_ action: PBMessage?) -> MediaRef? { action?.message(5).flatMap(resolve(media:)) }
 
     func resolve(media: PBMessage) -> MediaRef? {
-        guard let u = media.message(2) else { return nil }
+        media.message(2).flatMap(resolve(url:))
+    }
+
+    /// The file an address names: 1 the whole address, 4.2 the path relative to one of ProPresenter's folders.
+    func resolve(url u: PBMessage) -> MediaRef? {
         let fm = FileManager.default
         var candidates: [String] = []
         if let abs = u.string(1) {
@@ -380,10 +412,10 @@ struct MediaResolver {
         }
         for c in candidates where !c.isEmpty {
             var dir: ObjCBool = false
-            if fm.fileExists(atPath: c, isDirectory: &dir), !dir.boolValue,
-               let ref = MediaRef.from(url: URL(fileURLWithPath: c)) {
-                return ref
-            }
+            guard fm.fileExists(atPath: c, isDirectory: &dir), !dir.boolValue else { continue }
+            if let ref = MediaRef.from(url: URL(fileURLWithPath: c)) { return ref }
+            missing?.unsupported.append(c)
+            return nil
         }
         if let wanted = candidates.first(where: { !$0.isEmpty }) { missing?.paths.append(wanted) }
         return nil
@@ -393,4 +425,5 @@ struct MediaResolver {
 /// The media files a presentation asks for that aren't on this Mac, noted as it is read.
 final class MissingMedia {
     var paths: [String] = []
+    var unsupported: [String] = []       // on this Mac, but a kind of file this app can't show
 }

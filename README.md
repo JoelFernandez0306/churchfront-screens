@@ -229,7 +229,7 @@ Select playlists in the Playlists tab, or presentations in the Library, then rig
 
 **Import...** (Command I) takes ProPresenter 6 and 7 files, Keynote, plain text, SongSelect lyrics, ChordPro and OpenLyrics. Pictures, a zip of pictures or a PDF come in as one presentation. Songs you already have are skipped.
 
-**Moving from ProPresenter:** press **Import everything**. It brings every library, playlist, prop, picture, video and sound over in one step. ProPresenter's files are only read, and your library is backed up first. Themes, looks, stage layouts and macros don't come over.
+**Moving from ProPresenter:** press **Import everything**. It brings every library, playlist, prop, picture, video and sound over in one step. ProPresenter's files are only read, and your library is backed up first. Press it again any time: new and changed presentations, pictures and playlist items come in, and anything you changed here stays. A list of what to check is shown at the end and saved in the library folder as "ProPresenter import report.txt". Themes, looks, stage layouts and macros don't come over.
 
 ### Edit slides
 
@@ -599,7 +599,8 @@ All of these are off until the operator turns them on in Setup.
   one step: every presentation in every library (lyrics, slides, notes, chords, arrangements, CCLI), every playlist,
   its props (as overlays), and the pictures, videos and sounds, copied into this library. Timers, messages and each playlist's arrangements come too when ProPresenter is open on this Mac with Network on. "Choose a folder" does the same from a copied
   ProPresenter folder, such as one on a USB drive. ProPresenter's files are only read, a backup of this library is made
-  first, and running it again adds only what is new. Themes, looks, stage layouts and macros are not brought over.
+  first. Running it again brings what is new or changed in ProPresenter, including pictures placed on slides and media
+  in playlists, and leaves alone what was changed here. The full report is saved in the library folder. Themes, looks, stage layouts and macros are not brought over.
 - **Overlays:** pictures, videos or designs that sit over what a screen shows, such as a middle screen's cross or logo.
   They have a tab beside Macros under the screens in Show mode (Overlays opens first) and a tab in Edit mode. Press Add for a picture or video, a blank
   overlay, or the props from ProPresenter; click one to show it and again to take it
