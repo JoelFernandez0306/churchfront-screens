@@ -8,6 +8,7 @@ struct ScreenSetupView: View {
     var live = Live.shared
     var deckLink = DeckLinkOutputs.shared
     @State private var displays = DisplayInfo.all()
+    @State private var off = SeenDisplay.off(connected: DisplayInfo.all())
     @State private var tick = 0
     @State private var showHidden = false
     @State private var keyHelp = false
@@ -30,9 +31,15 @@ struct ScreenSetupView: View {
         .background(Signal.bg)
         .foregroundStyle(Signal.ink)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
-            displays = DisplayInfo.all()
+            refreshDisplays()
         }
-        .onAppear { displays = DisplayInfo.all(); deckLink.refreshDevices() }
+        .onAppear { refreshDisplays(); deckLink.refreshDevices() }
+    }
+
+    private func refreshDisplays() {
+        displays = DisplayInfo.all()
+        SeenDisplay.remember(displays)
+        off = SeenDisplay.off(connected: displays)
     }
 
     // MARK: Header
@@ -229,6 +236,11 @@ struct ScreenSetupView: View {
             .overlay(RoundedRectangle(cornerRadius: Signal.rMD).stroke(Signal.line))
             Text("Click a display to choose what it shows. Displays are arranged as they are in System Settings, Displays.")
                 .font(Signal.bodySm).foregroundStyle(Signal.inkSubtle)
+            if !off.isEmpty {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], alignment: .leading, spacing: 12) {
+                    ForEach(off) { offTile($0) }
+                }
+            }
             // Identical displays can come up swapped after a restart.
             ForEach(Array(DisplayCheck.swappable.enumerated()), id: \.offset) { _, pair in
                 let (d1, s1, d2, s2) = pair
@@ -283,6 +295,34 @@ struct ScreenSetupView: View {
         .menuIndicator(.hidden)
     }
 
+    /// A display this Mac has used that is off or unplugged now.
+    private func offTile(_ d: SeenDisplay) -> some View {
+        let assigned = store.show.screens.filter { if case .display(let s) = $0.output { return DisplayInfo.savedID(s) == d.id }; return false }
+        return Menu {
+            ForEach(store.show.screens) { s in
+                Button((assigned.contains(s) ? "✓ " : "") + "Show \(s.name) here when it's on") { assign(s.id, toOff: d.stored) }
+            }
+            Divider()
+            Button("Don't use this display") { for s in assigned { setOutput(s.id, .none) } }.disabled(assigned.isEmpty)
+            Button("Remove from this list") { SeenDisplay.forget(d.id); refreshDisplays() }.disabled(!assigned.isEmpty)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(d.name).font(Signal.sans(13, .semibold)).foregroundStyle(Signal.inkMuted).lineLimit(1)
+                HStack(spacing: 4) {
+                    Badge(text: "Off")
+                    ForEach(assigned) { Badge(text: $0.name) }
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(RoundedRectangle(cornerRadius: Signal.rSM).strokeBorder(Signal.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+    }
+
     // MARK: Blackmagic
 
     private var blackmagic: some View {
@@ -302,8 +342,10 @@ struct ScreenSetupView: View {
                 Notice(tone: .neutral, title: "Blackmagic output is not set up on this Mac",
                        text: "Install Blackmagic Desktop Video, and build Innovation Screens with the Desktop Video SDK (see Vendor/DeckLinkSDK/README.md). Then DeckLink and UltraStudio outputs appear here.")
             } else if deckLink.devices.isEmpty {
-                Notice(tone: .neutral, title: "No Blackmagic devices found",
-                       text: "Connect a DeckLink or UltraStudio and make sure Desktop Video sees it. " + (deckLink.lastError ?? ""))
+                Notice(tone: .neutral, title: deckLink.available ? "No Blackmagic devices found" : "Blackmagic Desktop Video isn't installed",
+                       text: deckLink.available
+                           ? "Connect a DeckLink or UltraStudio and make sure Blackmagic Desktop Video Setup sees it. " + (deckLink.lastError ?? "")
+                           : "To use a DeckLink or UltraStudio, install Desktop Video from blackmagicdesign.com/support, then open Innovation Screens again.")
             } else {
                 // The card doesn't say which connector a hardware keyer sends its key on, so say it in words.
                 ForEach(store.show.screens.filter { s in s.enabled && { if case .decklink(_, _, true) = s.output { return true }; return false }() }) { s in
@@ -399,7 +441,8 @@ struct ScreenSetupView: View {
 
     @ViewBuilder private func screenCard(_ id: UUID) -> some View {
         if let i = store.show.screens.firstIndex(where: { $0.id == id }) {
-            ScreenRow(screen: store.showBinding.screens[i], displays: displays, onAssign: { assign(id, to: $0) }, onDelete: {
+            ScreenRow(screen: store.showBinding.screens[i], displays: displays, off: off, onAssign: { assign(id, to: $0) },
+                      onAssignOff: { assign(id, toOff: $0) }, onDelete: {
                 store.editShow { $0.screens.removeAll { $0.id == id } }
             })
             .background(RoundedRectangle(cornerRadius: Signal.rMD).fill(Signal.surface))
@@ -436,6 +479,23 @@ struct ScreenSetupView: View {
         OutputWindows.shared.sync()
     }
 
+    /// Sets a screen to a display that isn't on now, as "id|name" or a name alone. Its picture goes there once the
+    /// display is on; until then nothing opens, so nothing else changes in the room.
+    private func assign(_ screenID: UUID, toOff stored: String) {
+        store.editShow { s in
+            for i in s.screens.indices {
+                if case .display(let other) = s.screens[i].output, s.screens[i].id != screenID, DisplayInfo.same(other, stored) {
+                    s.screens[i].output = .none
+                }
+            }
+            if let i = s.screens.firstIndex(where: { $0.id == screenID }) {
+                s.screens[i].output = .display(stored)
+                s.screens[i].enabled = true
+            }
+        }
+        OutputWindows.shared.sync()
+    }
+
     private func switchProfile(_ dev: DeckLinkDevice) {
         let a = NSAlert()
         a.messageText = "Switch \(dev.name) to \(dev.keyingProfile ?? "its keying profile")?"
@@ -469,7 +529,9 @@ struct ScreenSetupView: View {
 struct ScreenRow: View {
     @Binding var screen: ScreenConfig
     var displays: [DisplayInfo]
+    var off: [SeenDisplay]
     var onAssign: (DisplayInfo) -> Void
+    var onAssignOff: (String) -> Void
     var onDelete: () -> Void
     var store = Store.shared
     var deckLink = DeckLinkOutputs.shared
@@ -497,6 +559,10 @@ struct ScreenRow: View {
                         Button("None") { screen.output = .none }
                         Section("Displays") {
                             ForEach(displays) { d in Button("\(d.number). \(d.name)") { onAssign(d) } }
+                        }
+                        Section("Displays that are off") {
+                            ForEach(off) { d in Button("\(d.name) (off)") { onAssignOff(d.stored) } }
+                            Button("Type a display's name…") { typeName() }
                         }
                         if !deckLink.devices.isEmpty {
                             Section("Blackmagic") {
@@ -620,6 +686,24 @@ struct ScreenRow: View {
         .onChange(of: screen.output) { OutputWindows.shared.sync() }
         .onChange(of: screen.ndiExactName) { OutputWindows.shared.sync() }
         .onChange(of: screen.enabled) { OutputWindows.shared.sync() }
+    }
+
+    /// A display this app has never seen on, by the name macOS will give it.
+    private func typeName() {
+        let a = NSAlert()
+        a.messageText = "Which display should \(screen.name) use?"
+        a.informativeText = "Type its name as another app or System Settings shows it, with its number if it has one. The picture goes there as soon as the display is on."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.placeholderString = "Projector (2)"
+        a.accessoryView = field
+        a.addButton(withTitle: "Use this display")
+        a.addButton(withTitle: "Cancel")
+        a.window.initialFirstResponder = field
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue.replacingOccurrences(of: "|", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        if let d = displays.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { onAssign(d); return }
+        onAssignOff(off.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.stored ?? name)
     }
 
     private var mode: String {

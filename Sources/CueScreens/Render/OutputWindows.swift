@@ -49,9 +49,15 @@ struct DisplayInfo: Identifiable, Hashable {
         let all = all()
         if parts.count == 2, let d = all.first(where: { $0.id == parts[0] }) { return d }
         let name = parts.count == 2 ? parts[1] : stored
-        let named = all.filter { $0.name == name }
+        let named = all.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }
         guard named.count == 1, let d = named.first, !savedIDs.contains(d.id) else { return nil }
         return d
+    }
+
+    /// True when two stored targets mean the same display: the same id, or the same name when either has no id.
+    static func same(_ a: String, _ b: String) -> Bool {
+        if let x = savedID(a), let y = savedID(b) { return x == y }
+        return name(of: a).caseInsensitiveCompare(name(of: b)) == .orderedSame
     }
 
     /// The id a stored target saved, if it saved one.
@@ -60,15 +66,66 @@ struct DisplayInfo: Identifiable, Hashable {
         return parts.count == 2 ? parts[0] : nil
     }
 
-    /// Connected displays the Mac can't tell apart well (the same model, so the same name):
+    /// Connected displays the Mac can't tell apart well (the same model, so the same name but for a number):
     /// macOS can swap identical displays with no serial number when it starts.
     static func twins() -> [[DisplayInfo]] {
-        Dictionary(grouping: all(), by: \.name).values.filter { $0.count > 1 }.map { $0.sorted { $0.number < $1.number } }
+        Dictionary(grouping: all(), by: { SeenDisplay.modelName($0.name) }).values.filter { $0.count > 1 }.map { $0.sorted { $0.number < $1.number } }
     }
 
     static func name(of stored: String) -> String {
         let parts = stored.split(separator: "|", maxSplits: 1).map(String.init)
         return parts.count == 2 ? parts[1] : stored
+    }
+}
+
+/// A display this Mac has had connected. macOS only lists displays that are on, so these are kept (on this Mac, by
+/// hardware id) to let a screen be set to a projector while it is off.
+struct SeenDisplay: Codable, Hashable, Identifiable {
+    var id: String
+    var name: String
+
+    /// What a screen stores, the same as for a connected display.
+    var stored: String { "\(id)|\(name)" }
+
+    private static let key = "seenDisplays"
+    private static let limit = 12
+
+    static var all: [SeenDisplay] {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([SeenDisplay].self, from: $0) } ?? []
+    }
+
+    private static func save(_ list: [SeenDisplay]) {
+        guard list != all, let d = try? JSONEncoder().encode(list) else { return }
+        UserDefaults.standard.set(d, forKey: key)
+    }
+
+    /// Notes what is connected now.
+    static func remember(_ connected: [DisplayInfo]) {
+        save(merge(all, connected: connected.map { SeenDisplay(id: $0.id, name: $0.name) }))
+    }
+
+    static func forget(_ id: String) { save(all.filter { $0.id != id }) }
+
+    /// The ones that are not connected now.
+    static func off(connected: [DisplayInfo]) -> [SeenDisplay] {
+        all.filter { s in !connected.contains { $0.id == s.id } }
+    }
+
+    /// Connected displays go to the end, so the ones not seen for longest are the first to be dropped.
+    static func merge(_ seen: [SeenDisplay], connected: [SeenDisplay]) -> [SeenDisplay] {
+        var out = seen.filter { s in !connected.contains { $0.id == s.id } }
+        for c in connected {
+            // macOS numbers two of a model, "Name (1)" and "Name (2)", only while both are on: keep the number.
+            let old = seen.first { $0.id == c.id }?.name
+            let keep = old.map { $0 != c.name && modelName($0) == c.name } ?? false
+            out.append(keep ? SeenDisplay(id: c.id, name: old!) : c)
+        }
+        return Array(out.suffix(max(limit, connected.count)))
+    }
+
+    /// A display's name without the number macOS adds to tell two of a model apart.
+    static func modelName(_ name: String) -> String {
+        name.replacingOccurrences(of: #" \(\d+\)$"#, with: "", options: .regularExpression)
     }
 }
 
@@ -134,6 +191,7 @@ final class OutputWindows {
     func sync(force: Bool = false) {
         Self.syncCount += 1
         let store = Store.shared
+        SeenDisplay.remember(DisplayInfo.all())
         DisplayInfo.savedIDs = Set(store.show.screens.compactMap { s in
             if case .display(let stored) = s.output { return DisplayInfo.savedID(stored) }
             return nil
@@ -150,11 +208,13 @@ final class OutputWindows {
         let show = Live.shared.showScreens
         var keep = Set<UUID>()
         var claimed = Set<String>()       // one output per display
+        var named: [(UUID, DisplayInfo)] = []
         for screen in store.show.screens where screen.enabled && show {
             switch screen.output {
             case .display(let stored):
                 guard let d = DisplayInfo.find(stored), !claimed.contains(d.id) else { continue }
                 claimed.insert(d.id)
+                if DisplayInfo.savedID(stored) == nil { named.append((screen.id, d)) }
                 keep.insert(screen.id)
                 let key = "display:\(d.id):\(d.frame)"
                 if force || placed[screen.id] != key || windows[screen.id] == nil {
@@ -187,11 +247,26 @@ final class OutputWindows {
             placed[id] = nil
             delegates[id] = nil
         }
+        pin(named)
         DeckLinkOutputs.shared.sync(screens: show ? store.show.screens.filter(\.enabled) : [])
         NDIOutputs.shared.sync(screens: show ? store.show.screens.filter(\.enabled) : [])
         // CueLights on this Mac sees the picture whether or not the outputs are on (with outputs off to
         // keep the laptop's screen free, CueLights' room view lost CueScreens's picture).
         LightsShareOutputs.shared.sync(screens: store.show.screens.filter(\.enabled))
+    }
+
+    /// A screen set to a display by name alone (typed while the display was off) keeps that display's hardware id
+    /// from its first connection on, so it can't be mixed up with another of the same model later.
+    private func pin(_ named: [(UUID, DisplayInfo)]) {
+        guard !named.isEmpty else { return }
+        Store.shared.withoutUndo {
+            Store.shared.editShow { s in
+                for (id, d) in named {
+                    if let i = s.screens.firstIndex(where: { $0.id == id }) { s.screens[i].output = d.target }
+                }
+            }
+        }
+        DisplayInfo.savedIDs.formUnion(named.map(\.1.id))
     }
 
     private func makeTakeover(_ screen: ScreenConfig, on d: DisplayInfo) -> NSWindow? {

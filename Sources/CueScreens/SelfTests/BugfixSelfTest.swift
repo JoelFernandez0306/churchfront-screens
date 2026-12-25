@@ -66,6 +66,7 @@ enum BugfixSelfTest {
             await stageText(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await adjustBox(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await streamWords(check)
+            await displaysThatAreOff(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await LyricsLinkSelfTest.run(check)
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
@@ -1882,6 +1883,46 @@ enum BugfixSelfTest {
         live.perform(.clearAll, source: "test")
         store.delete(song.id)
         store.editShow { $0 = before }
+    }
+
+    /// A projector that is off stays on offer, and Blackmagic output is part of the app.
+    private static func displaysThatAreOff(_ check: (String, Bool) -> Void, pictures: URL) async {
+        check("outputs.blackmagicBuiltIn", DeckLinkOutputs.shared.builtWithSDK)
+
+        // Two of a model: macOS numbers them only while both are on.
+        let one = SeenDisplay(id: "A", name: "Projector (1)"), two = SeenDisplay(id: "B", name: "Projector (2)")
+        let both = SeenDisplay.merge([], connected: [one, two])
+        let alone = SeenDisplay.merge(both, connected: [SeenDisplay(id: "B", name: "Projector")])
+        check("outputs.offDisplayKept", alone.contains(one))
+        check("outputs.numberKept", alone.contains(two) && alone.count == 2)
+        check("outputs.renameFollows", SeenDisplay.merge(both, connected: [SeenDisplay(id: "B", name: "Wall")]).contains { $0.id == "B" && $0.name == "Wall" })
+        let many = (0..<40).map { SeenDisplay(id: "old\($0)", name: "Old \($0)") }
+        check("outputs.listStaysShort", SeenDisplay.merge(many, connected: [two]).count == 12 && SeenDisplay.merge(many, connected: [two]).last == two)
+        check("outputs.sameDisplay", DisplayInfo.same("A|Projector (1)", "projector (1)") && DisplayInfo.same("A|x", "A|y")
+              && !DisplayInfo.same("A|Projector", "B|Projector"))
+
+        // A screen set to a display that is off keeps it, and one set by name takes the hardware id once it's there.
+        let store = Store.shared, before = store.show, shown = Live.shared.showScreens
+        guard let i = store.show.screens.firstIndex(where: { $0.role == .audience }) else { check("outputs.hasScreen", false); return }
+        let id = store.show.screens[i].id
+        func output() -> OutputTarget? { store.show.screens.first { $0.id == id }?.output }
+        func put(_ o: OutputTarget) {
+            store.editShow { s in if let i = s.screens.firstIndex(where: { $0.id == id }) { s.screens[i].output = o; s.screens[i].enabled = true } }
+        }
+        Live.shared.showScreens = true
+        put(.display("Projector That Is Off (2)"))
+        OutputWindows.shared.sync()
+        check("outputs.offKeepsItsPlace", output() == .display("Projector That Is Off (2)") && DisplayCheck.missing.contains { $0.id == id })
+        await picture(ScrollView { ScreenSetupView() }, CGSize(width: 980, height: 1500), pictures.appendingPathComponent("outputs-off.png"))
+        if let d = DisplayInfo.all().first, DisplayInfo.all().filter({ $0.name == d.name }).count == 1 {
+            put(.display(d.name))
+            OutputWindows.shared.sync()
+            check("outputs.namedDisplayPinned", output() == d.target)
+        }
+        store.show = before
+        store.showChanged()
+        Live.shared.showScreens = shown
+        OutputWindows.shared.sync()
     }
 
     /// The box every editor sizes with: whatever is pulled, however far, the opposite side or corner stays exactly

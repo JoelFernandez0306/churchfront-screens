@@ -10,6 +10,10 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   are made again with the scripts in `Tools/guide`.
 - An NDI output can use its name exactly as typed, without "Innovation Screens" in front, so OBS finds it under the name
   another app used. It is a switch under the NDI name in Screen Setup, off unless turned on.
+- Blackmagic DeckLink and UltraStudio outputs work in the released app, which was built without them until now. An
+  output that is unplugged or in use by another app is tried again until it opens.
+- A screen can be set to a projector that is off: Screen setup remembers the displays it has seen, and a display it
+  has never seen can be typed by name. The picture goes there once the display is on.
 
 ### Changed
 - One adjustment box everywhere: the theme editor, the slide and overlay editor, Edit media, stage layouts and canvas
