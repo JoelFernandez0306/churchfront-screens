@@ -23,7 +23,7 @@ body { font: 10.5pt/1.5 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; c
 h2 { font-size: 19pt; line-height: 1.2; color: #10182b; margin: 0 0 4mm; break-before: page; break-after: avoid }
 h2.flow { break-before: auto; margin-top: 11mm }
 h3 { font-size: 13pt; margin: 7mm 0 2mm; color: #1d3f8f; break-after: avoid } h4 { font-size: 11pt; margin: 5mm 0 1mm; break-after: avoid }
-p { margin: 0 0 3mm; orphans: 3; widows: 3 } ul, ol { margin: 0 0 3.5mm; padding-left: 6mm } li { margin: 0 0 1.2mm; break-inside: avoid } li > p { margin: 0 0 1mm }
+p:has(+ ul), p:has(+ ol), p:has(+ table), p:has(+ figure) { break-after: avoid } p { margin: 0 0 3mm; orphans: 3; widows: 3 } ul, ol { margin: 0 0 3.5mm; padding-left: 6mm } li { margin: 0 0 1.2mm; break-inside: avoid } li > p { margin: 0 0 1mm }
 table { width: 100%; border-collapse: collapse; margin: 1mm 0 5mm; font-size: 9.6pt } thead { display: table-header-group } tr { break-inside: avoid }
 th { text-align: left; background: #eef2fa; color: #10182b } th, td { padding: 1.8mm 2.4mm; border: .2mm solid #d5dbe7; vertical-align: top } td:first-child { width: 31% }
 code { font: 9pt ui-monospace, Menlo, "DejaVu Sans Mono", monospace; background: #f1f3f7; padding: .2mm 1mm; border-radius: 1mm; overflow-wrap: anywhere }
