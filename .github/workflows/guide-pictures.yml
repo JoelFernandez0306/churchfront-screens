@@ -6,10 +6,11 @@ permissions:
   contents: read
 jobs:
   tour:
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [macos-26]
         app: [lights, lyrics, screens]
     steps:
       - uses: actions/checkout@v4
