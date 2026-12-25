@@ -84,3 +84,121 @@ jobs:
     if: always() && needs.lights-15.result != 'success' && needs.lights-15.result != 'skipped'
     uses: ./.github/workflows/guide-pictures-app.yml
     with: { app: lights, os: macos-26 }
+  lights-17:
+    needs: lights-16
+    if: always() && needs.lights-16.result != 'success' && needs.lights-16.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: lights, os: macos-15 }
+  lights-18:
+    needs: lights-17
+    if: always() && needs.lights-17.result != 'success' && needs.lights-17.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: lights, os: macos-26 }
+  lights-19:
+    needs: lights-18
+    if: always() && needs.lights-18.result != 'success' && needs.lights-18.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: lights, os: macos-15 }
+  lights-20:
+    needs: lights-19
+    if: always() && needs.lights-19.result != 'success' && needs.lights-19.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: lights, os: macos-26 }
+  screens-1:
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-15 }
+  screens-2:
+    needs: screens-1
+    if: always() && needs.screens-1.result != 'success' && needs.screens-1.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-26 }
+  screens-3:
+    needs: screens-2
+    if: always() && needs.screens-2.result != 'success' && needs.screens-2.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-15 }
+  screens-4:
+    needs: screens-3
+    if: always() && needs.screens-3.result != 'success' && needs.screens-3.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-26 }
+  screens-5:
+    needs: screens-4
+    if: always() && needs.screens-4.result != 'success' && needs.screens-4.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-15 }
+  screens-6:
+    needs: screens-5
+    if: always() && needs.screens-5.result != 'success' && needs.screens-5.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-26 }
+  screens-7:
+    needs: screens-6
+    if: always() && needs.screens-6.result != 'success' && needs.screens-6.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-15 }
+  screens-8:
+    needs: screens-7
+    if: always() && needs.screens-7.result != 'success' && needs.screens-7.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-26 }
+  screens-9:
+    needs: screens-8
+    if: always() && needs.screens-8.result != 'success' && needs.screens-8.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-15 }
+  screens-10:
+    needs: screens-9
+    if: always() && needs.screens-9.result != 'success' && needs.screens-9.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-26 }
+  screens-11:
+    needs: screens-10
+    if: always() && needs.screens-10.result != 'success' && needs.screens-10.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-15 }
+  screens-12:
+    needs: screens-11
+    if: always() && needs.screens-11.result != 'success' && needs.screens-11.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-26 }
+  screens-13:
+    needs: screens-12
+    if: always() && needs.screens-12.result != 'success' && needs.screens-12.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-15 }
+  screens-14:
+    needs: screens-13
+    if: always() && needs.screens-13.result != 'success' && needs.screens-13.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-26 }
+  screens-15:
+    needs: screens-14
+    if: always() && needs.screens-14.result != 'success' && needs.screens-14.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-15 }
+  screens-16:
+    needs: screens-15
+    if: always() && needs.screens-15.result != 'success' && needs.screens-15.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-26 }
+  screens-17:
+    needs: screens-16
+    if: always() && needs.screens-16.result != 'success' && needs.screens-16.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-15 }
+  screens-18:
+    needs: screens-17
+    if: always() && needs.screens-17.result != 'success' && needs.screens-17.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-26 }
+  screens-19:
+    needs: screens-18
+    if: always() && needs.screens-18.result != 'success' && needs.screens-18.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-15 }
+  screens-20:
+    needs: screens-19
+    if: always() && needs.screens-19.result != 'success' && needs.screens-19.result != 'skipped'
+    uses: ./.github/workflows/guide-pictures-app.yml
+    with: { app: screens, os: macos-26 }

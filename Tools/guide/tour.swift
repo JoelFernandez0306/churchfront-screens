@@ -125,6 +125,11 @@ for line in steps {
         print("question on screen: \(showing)")
         if !done && showing && num(1) > 0 { click(CGPoint(x: num(1), y: num(2))) }
         rest(0.5); NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+    case "dark":     // dark | on or off: the whole Mac's appearance; apps take it from the window server, not from defaults
+        typealias SetTheme = @convention(c) (Int32) -> Void
+        if let lib = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY), let f = dlsym(lib, "SLSSetAppearanceThemeLegacy") {
+            unsafeBitCast(f, to: SetTheme.self)(arg(1) == "off" ? 0 : 1); rest(1)
+        } else { ok = false }
     case "display":  // display | w | h: the main display's size, or the largest one that fits in it
         let id = CGMainDisplayID(), modes = (CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode]) ?? []
         print("modes \(Set(modes.map { "\($0.width)x\($0.height)" }).sorted())")

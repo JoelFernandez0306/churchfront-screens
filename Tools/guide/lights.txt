@@ -1,6 +1,6 @@
 display | 1920 | 1200
-# dark, like a booth; the app's cue panel is also easier to read this way
-sh | defaults write -g AppleInterfaceStyle Dark
+# dark, like a booth; the app's cue and effect panels are also easier to read this way
+dark | on
 launch | $LIGHTS | BOOTH_LIGHTS_LIBRARY=/tmp/lights
 place | Innovation Lighting | 40 | 40 | 1440 | 900
 nodialog | 901 | 384
@@ -63,9 +63,20 @@ press | New Sequence...
 wait | 1.5
 key | return
 wait | 1.5
-press | Add Program as a Step
-press | Add Program as a Step
+shot | sequence-1
+press | Done
+click | AXStaticText:Crosses Cyan
+rclick | AXStaticText:Sequence 1
 wait | 1
+press | Add Program as a Step
+click | AXStaticText:Crosses Yellow
+rclick | AXStaticText:Sequence 1
+wait | 1
+press | Add Program as a Step
+rclick | AXStaticText:Sequence 1
+wait | 1
+press | Edit...
+wait | 1.5
 shot | sequence
 press | Done
 key | cmd+k
@@ -106,14 +117,14 @@ close | Live
 raise | Innovation Lighting
 click | AXStaticText:Design
 wait | 1
-key | escape
+press | Let Go
 wait | 1
 shot | design
 press | Pick
 wait | 1
 press | Top movers
 wait | 1
-press | Full
+press | AXButton:50%
 wait | 1
 shot | design-picked
 click | AXRadioButton:Effects

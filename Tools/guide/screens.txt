@@ -98,7 +98,6 @@ press | AXButton:Done
 # windows that open over the main one
 key | shift+cmd+n
 wait | 1.5
-press | Song title
 type | Doxology
 shot | new-song
 press | AXButton:Cancel
@@ -118,59 +117,60 @@ press | AXMenuItem:Edit the look…
 wait | 2
 windows
 shot | camera-cue
-key | escape
+close | Camera cue
+raise | Innovation Screens
 # Setup
 press | Setup: video, audio, MIDI and network ins and outs (Control-Command-4)
 wait | 2
 press | AXButton:Video out,
 wait | 1
-shot | setup-video-out
+shot | setup-video-out | Innovation Screens
 press | AXButton:Video in,
 wait | 1
-shot | setup-video-in
+shot | setup-video-in | Innovation Screens
 press | AXButton:Audio,
 wait | 1
-shot | setup-audio
+shot | setup-audio | Innovation Screens
 press | AXButton:MIDI,
 wait | 1
-shot | setup-midi
+shot | setup-midi | Innovation Screens
 press | AXButton:Network,
 wait | 1
-shot | setup-network
+shot | setup-network | Innovation Screens
 press | AXButton:Sync and timecode,
 wait | 1
-shot | setup-sync
+shot | setup-sync | Innovation Screens
 # Show mode
 press | Show: run the service (Control-Command-1)
 wait | 2
 click | AXStaticText:Holy, holy, holy! Merciful
 wait | 2
-shot | show
+shot | show | Innovation Screens
 key | right
 wait | 2
-shot | live
+shot | live | Innovation Screens
 press | Macros. Number keys 1 to 9 fire them whichever tab is open.
 wait | 1
-shot | show-macros
+shot | show-macros | Innovation Screens
 press | Overlays: pictures and videos over the screens
 press | Show this overlay on the screens
 wait | 1
-shot | overlays
+shot | overlays | Innovation Screens
 rclick | AXStaticText:Front Screens
 wait | 1
-shot | screen-menu
+shot | screen-menu | Innovation Screens
 key | escape
 press | Show the playlists (Option Command 0)
 wait | 1
-shot | service
+shot | service | Innovation Screens
 press | Hide the playlists (Option Command 0)
 press | Show the mixer
 wait | 1
-shot | mixer
+shot | mixer | Innovation Screens
 press | Hide the mixer
 menu | View | Customize Show Mode...
 wait | 1
-shot | customize
+shot | customize | Innovation Screens
 press | Finish customizing (Escape)
 # other windows
 key | shift+cmd+l
