@@ -63,6 +63,7 @@ enum BugfixSelfTest {
             await playlistScroll(check)
             await settingsBelowTitleBar(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await stageText(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
+            await adjustBox(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             await streamWords(check)
             await LyricsLinkSelfTest.run(check)
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
@@ -1280,9 +1281,9 @@ enum BugfixSelfTest {
         // Edit media's box: a corner keeps the shape and grows from the opposite corner, a side moves one edge,
         // and a picture that starts on the slide can't be pulled past it.
         let startBox = Box(x: 480, y: 270, w: 960, h: 540)
-        let cornerBox = MediaEditorSheet.resized(startBox, .bottomRight, dx: 96, dy: 0, frame: wide)
-        let sideBox = MediaEditorSheet.resized(startBox, .left, dx: -100, dy: 0, frame: wide)
-        let pastBox = MediaEditorSheet.resized(startBox, .bottomRight, dx: 5000, dy: 5000, frame: wide)
+        let cornerBox = BoxHandle.bottomRight.resize(startBox, dx: 96, dy: 0, rules: MediaEditorSheet.sizeRules(.bottomRight, frame: wide)).box
+        let sideBox = BoxHandle.left.resize(startBox, dx: -100, dy: 0, rules: MediaEditorSheet.sizeRules(.left, frame: wide)).box
+        let pastBox = BoxHandle.bottomRight.resize(startBox, dx: 5000, dy: 5000, rules: MediaEditorSheet.sizeRules(.bottomRight, frame: wide)).box
         check("media.boxCorner", abs(cornerBox.x - 480) < 0.5 && abs(cornerBox.y - 270) < 0.5
               && abs(cornerBox.w / cornerBox.h - 960.0 / 540.0) < 0.01 && cornerBox.w > 960)
         check("media.boxSide", abs(sideBox.x - 380) < 0.5 && abs(sideBox.w - 1060) < 0.5 && abs(sideBox.h - 540) < 0.5)
@@ -1866,6 +1867,109 @@ enum BugfixSelfTest {
         live.perform(.clearAll, source: "test")
         store.delete(song.id)
         store.editShow { $0 = before }
+    }
+
+    /// The box every editor sizes with: whatever is pulled, however far, the opposite side or corner stays exactly
+    /// where it was, and a slow steady pull never makes the box jump.
+    private static func adjustBox(_ check: (String, Bool) -> Void, pictures: URL) async {
+        let boxes = [Box(x: 480, y: 270, w: 960, h: 540), Box(x: 120.5, y: 90.25, w: 333.3, h: 701.7)]
+        let limit = CGRect(origin: .zero, size: canvasSize)
+        let snapper = Snapper(others: [Box(x: 300, y: 200, w: 500, h: 400)])
+        let rules: [BoxHandle.Rules] = [
+            .init(), .init(keepShape: true), .init(minSize: CGSize(width: 100, height: 60), limit: limit),
+            .init(limit: limit, snapper: snapper, within: 12), .init(keepShape: true, limit: limit, snapper: snapper, within: 12),
+        ]
+        let pulls: [(Double, Double)] = [(0.4, 0.4), (37, -21), (-250, 410), (5000, 5000), (-5000, -5000), (5000, -5000)]
+        var moved: [String] = [], outside: [String] = [], shape: [String] = []
+        for o in boxes { for hd in BoxHandle.allCases { for (n, r) in rules.enumerated() { for (dx, dy) in pulls {
+            let b = hd.resize(o, dx: dx, dy: dy, rules: r).box
+            let what = "\(hd) rules \(n) by \(dx), \(dy): \(b)"
+            if !hd.movesLeft, abs(b.x - o.x) > 0.001 { moved.append(what) }
+            if !hd.movesRight, abs(b.x + b.w - o.x - o.w) > 0.001 { moved.append(what) }
+            if !hd.movesTop, abs(b.y - o.y) > 0.001 { moved.append(what) }
+            if !hd.movesBottom, abs(b.y + b.h - o.y - o.h) > 0.001 { moved.append(what) }
+            if b.w < 19 || b.h < 19 { outside.append(what) }
+            if r.limit != nil, b.x < -0.5 || b.y < -0.5 || b.x + b.w > 1920.5 || b.y + b.h > 1080.5 { outside.append(what) }
+            // Whole points on the moving sides bend the shape by less than one point.
+            if r.keepShape, hd.isCorner, abs(b.w * o.h / o.w - b.h) > 2.5 { shape.append(what) }
+        } } } }
+        if !(moved + outside + shape).isEmpty { print("adjust: moved \(moved) outside \(outside) shape \(shape)") }
+        check("adjust.oppositeSideStays", moved.isEmpty)
+        check("adjust.staysInLimits", outside.isEmpty)
+        check("adjust.keepsShape", shape.isEmpty)
+
+        // A steady pull across a corner, half a point at a time, in directions where width and height disagree.
+        var steady = true
+        for keep in [false, true] { for hd in BoxHandle.allCases { for turn in stride(from: 0.0, to: 360, by: 30) {
+            var last = boxes[0]
+            for i in 1...300 {
+                let d = Double(i) * 0.5, a = turn * .pi / 180
+                let b = hd.resize(boxes[0], dx: d * cos(a), dy: d * sin(a), rules: .init(keepShape: keep)).box
+                if abs(b.w - last.w) > 2.01 || abs(b.h - last.h) > 2.01 { steady = false }
+                last = b
+            }
+        } } }
+        check("adjust.noJumps", steady)
+
+        // A turned box: the corner opposite stays put on the slide.
+        func corner(_ hd: BoxHandle, _ b: Box, _ turn: Double) -> CGPoint {
+            AdjustBox.place(hd, in: b, scale: CGSize(width: 1, height: 1), area: CGSize(width: 9000, height: 9000), rotation: turn)
+        }
+        let turned = Box(x: 900, y: 700, w: 600, h: 300)
+        let after = BoxHandle.bottomRight.resize(turned, dx: 80, dy: 60, rules: .init(rotation: 30)).box
+        let was = corner(.topLeft, turned, 30), now = corner(.topLeft, after, 30)
+        check("adjust.turnedBox", after.w > turned.w && abs(was.x - now.x) < 0.01 && abs(was.y - now.y) < 0.01)
+
+        // Every handle of a box as big as the canvas is inside the canvas, where it can be reached.
+        let small = CGSize(width: 960, height: 540)
+        check("adjust.handlesReachable", BoxHandle.allCases.allSatisfy { hd in
+            let p = AdjustBox.place(hd, in: .full, scale: CGSize(width: 0.5, height: 0.5), area: small, rotation: 0)
+            return p.x >= 5.5 && p.y >= 5.5 && p.x <= small.width - 5.5 && p.y <= small.height - 5.5
+        })
+
+        await adjustBoxByMouse(check)
+
+        var theme = Theme(name: "Test"); theme.textBox = Box(x: 240, y: 160, w: 1300, h: 700)
+        await picture(ThemeCanvas(theme: .constant(theme), sample: .song), small, pictures.appendingPathComponent("adjust_theme.png"))
+        let slide = Slide(elements: [SlideElement(text: "Amazing grace", box: Box(x: 300, y: 250, w: 1100, h: 400))])
+        await picture(SlideCanvasEditor(slide: .constant(slide), theme: theme, selection: .constant([slide.elements[0].id])), small,
+                      pictures.appendingPathComponent("adjust_slide.png"))
+    }
+
+    /// Drags the theme's right handle with mouse events sent to a real window. The still sides must not move, the
+    /// pulled one must follow the pointer, and the theme must be saved once, at the end.
+    private static func adjustBoxByMouse(_ check: (String, Bool) -> Void) async {
+        final class Held { var theme = Theme(name: "Test"); var saves = 0 }
+        let held = Held()
+        let start = Box(x: 480, y: 270, w: 800, h: 540)
+        held.theme.textBox = start
+        let size = CGSize(width: 960, height: 540)
+        let view = ThemeCanvas(theme: Binding(get: { held.theme }, set: { held.theme = $0; held.saves += 1 }), sample: .song)
+            .frame(width: size.width, height: size.height)
+        let w = NSWindow(contentRect: NSRect(x: 80, y: 80, width: size.width, height: size.height), styleMask: [.titled], backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.contentView = NSHostingView(rootView: view)
+        w.makeKeyAndOrderFront(nil)
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        // The right handle, in window points from the bottom left; the canvas is drawn at half size.
+        let from = NSPoint(x: (start.x + start.w) / 2, y: size.height - (start.y + start.h / 2) / 2)
+        func send(_ type: NSEvent.EventType, _ dx: Double) async {
+            if let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: from.x + dx, y: from.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                          windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) {
+                w.sendEvent(e)
+            }
+            try? await Task.sleep(nanoseconds: 20_000_000)
+        }
+        await send(.leftMouseDown, 0)
+        for i in 1...20 { await send(.leftMouseDragged, Double(i) * 3) }
+        let during = held.saves
+        await send(.leftMouseUp, 60)
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        let b = held.theme.textBox
+        print("adjust.mouse: \(b), saves while dragging \(during), in all \(held.saves)")
+        check("adjust.mouseDrag", b.x == start.x && b.y == start.y && b.h == start.h && abs(b.w - start.w - 120) <= 2)
+        check("adjust.savedOnce", during == 0 && held.saves == 1)
+        w.close()
     }
 
     /// Saves a view as a picture beside the report, to look at.

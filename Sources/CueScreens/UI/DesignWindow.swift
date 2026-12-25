@@ -325,7 +325,7 @@ enum ThemeDrag {
 
 // MARK: - Theme editor
 
-/// A theme on a big preview: drag the text box to move it, its corner to size
+/// A theme on a big preview: drag the text box to move it, its handles to size
 /// it; type, font, color and background on the right.
 struct ThemeEditor: View {
     @Binding var theme: Theme
@@ -418,7 +418,7 @@ struct ThemeEditor: View {
                 GridRow { number("X", $theme.textBox.x); number("Y", $theme.textBox.y) }
                 GridRow { number("Width", $theme.textBox.w); number("Height", $theme.textBox.h) }
             }
-            Text("Or drag the box on the preview. Its corner sizes it.").font(Signal.bodySm).foregroundStyle(Signal.inkSubtle)
+            Text("Or drag the box on the preview, and its handles to size it.").font(Signal.bodySm).foregroundStyle(Signal.inkSubtle)
         }
     }
 
@@ -454,6 +454,12 @@ struct ThemeCanvas: View {
     var sample: PresentationKind
     var previewStart: Date? = nil
     @State private var start: Box?
+    /// The text box while it is dragged; the theme takes it when the drag ends.
+    @State private var draft: Box?
+    @State private var guidesX: [Double] = []
+    @State private var guidesY: [Double] = []
+
+    private var shown: Theme { var t = theme; if let draft { t.textBox = draft }; return t }
 
     static func slide(_ kind: PresentationKind) -> Slide {
         switch kind {
@@ -468,39 +474,49 @@ struct ThemeCanvas: View {
     var body: some View {
         GeometryReader { geo in
             let s = min(geo.size.width / canvasSize.width, geo.size.height / canvasSize.height)
-            let b = theme.textBox
+            let b = shown.textBox
+            let scale = CGSize(width: s, height: s), area = CGSize(width: canvasSize.width * s, height: canvasSize.height * s)
             ZStack(alignment: .topLeading) {
-                CanvasFit(transparent: true) { SlideCanvas(slide: Self.slide(sample), theme: theme).environment(\.buildStart, previewStart) }
-                Rectangle()
-                    .strokeBorder(Signal.accent, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                    .background(Color.white.opacity(0.001))
+                CanvasFit(transparent: true) { SlideCanvas(slide: Self.slide(sample), theme: shown).environment(\.buildStart, previewStart) }
+                Color.white.opacity(0.001)
                     .frame(width: b.w * s, height: b.h * s)
+                    .onHover { h in (h ? NSCursor.openHand : NSCursor.arrow).set() }
+                    .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                        .onChanged { v in
+                            let o = start ?? b; if start == nil { start = b }
+                            var n = o
+                            n.x += v.translation.width / s; n.y += v.translation.height / s
+                            show(Snapper.off ? .init(box: n) : Snapper(others: []).move(n, within: AdjustBox.snapDistance / s))
+                            draft?.x = clamp((draft?.x ?? n.x).rounded(), 0, canvasSize.width - o.w)
+                            draft?.y = clamp((draft?.y ?? n.y).rounded(), 0, canvasSize.height - o.h)
+                        }
+                        .onEnded { _ in commit() })
                     .offset(x: b.x * s, y: b.y * s)
-                    .gesture(DragGesture(minimumDistance: 1)
-                        .onChanged { v in
-                            let o = start ?? b; if start == nil { start = b }
-                            theme.textBox.x = clamp((o.x + v.translation.width / s).rounded(), 0, canvasSize.width - o.w)
-                            theme.textBox.y = clamp((o.y + v.translation.height / s).rounded(), 0, canvasSize.height - o.h)
-                        }
-                        .onEnded { _ in start = nil })
-                    .onHover { h in if h { NSCursor.openHand.push() } else { NSCursor.pop() } }
-                Circle().fill(Signal.accent).frame(width: 12, height: 12)
-                    .offset(x: (b.x + b.w) * s - 6, y: (b.y + b.h) * s - 6)
-                    .gesture(DragGesture(minimumDistance: 1)
-                        .onChanged { v in
-                            let o = start ?? b; if start == nil { start = b }
-                            theme.textBox.w = clamp((o.w + v.translation.width / s).rounded(), 100, canvasSize.width - o.x)
-                            theme.textBox.h = clamp((o.h + v.translation.height / s).rounded(), 60, canvasSize.height - o.y)
-                        }
-                        .onEnded { _ in start = nil })
-                    .onHover { h in if h { NSCursor.crosshair.push() } else { NSCursor.pop() } }
+                SnapGuides(xs: guidesX, ys: guidesY, scale: scale, area: area)
+                AdjustBox(box: b, scale: scale, area: area,
+                          rules: { _ in
+                              BoxHandle.Rules(keepShape: NSEvent.modifierFlags.contains(.shift), minSize: CGSize(width: 100, height: 60),
+                                              limit: CGRect(origin: .zero, size: canvasSize),
+                                              snapper: Snapper.off ? nil : Snapper(others: []), within: AdjustBox.snapDistance / s)
+                          },
+                          onResize: { show($0) }, onEnd: { commit() })
             }
             .frame(width: canvasSize.width * s, height: canvasSize.height * s)
             .frame(width: geo.size.width, height: geo.size.height)
         }
+        .onChange(of: theme.id) { _, _ in forget() }
         .clipShape(RoundedRectangle(cornerRadius: 4))
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(Signal.line))
     }
+
+    private func show(_ r: BoxHandle.Result) { draft = r.box; guidesX = r.guidesX; guidesY = r.guidesY }
+
+    private func commit() {
+        if let draft, draft != theme.textBox { theme.textBox = draft }
+        forget()
+    }
+
+    private func forget() { start = nil; draft = nil; guidesX = []; guidesY = [] }
 
     private func clamp(_ v: Double, _ lo: Double, _ hi: Double) -> Double { min(max(v, lo), max(lo, hi)) }
 }
