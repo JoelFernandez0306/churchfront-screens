@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The playlists bin, a pane under the service header, shown or
 /// hidden with its button (or Option Command 0). Playlists can sit in folders (`ShowConfig.playlistFolders`,
-/// each an ordered list of playlist ids); the rest follow `ShowConfig.playlists`' order. Drag to reorder
+/// each an ordered list of playlist ids); the rest follow the Playlists tab's order. Drag to reorder
 /// within a folder or among the loose ones; right-click to move one into a folder, rename, duplicate or delete.
 struct PlaylistBin: View {
     var current: UUID?
@@ -27,7 +27,7 @@ struct PlaylistBin: View {
 
     private var folders: [ItemCollection] { store.show.playlistFolders }
     private var filed: Set<UUID> { Set(folders.flatMap(\.items)) }
-    private var loose: [Playlist] { store.show.playlists.filter { !filed.contains($0.id) } }
+    private var loose: [Playlist] { store.orderedPlaylists.filter { !filed.contains($0.id) } }
     private func playlists(in f: ItemCollection) -> [Playlist] { f.items.compactMap { id in store.show.playlists.first { $0.id == id } } }
 
     var body: some View {
@@ -118,6 +118,7 @@ struct PlaylistBin: View {
             Button("Open") { pick(pl.id) }
             Button("Rename") { startRename(pl.id, pl.name) }
             Button("Duplicate") { LibraryPicks.duplicate([pl]) }
+            PlanningCenterMenuItem(playlist: pl)
             Menu("Move to folder") {
                 ForEach(folders) { f in
                     Button((f.items.contains(pl.id) ? "✓ " : "") + f.name) { file(pl.id, in: f.id) }
@@ -188,11 +189,6 @@ struct PlaylistBin: View {
     }
 
     private func moveLoose(_ from: IndexSet, _ to: Int) {
-        store.editShow { s in
-            let inFolders = Set(s.playlistFolders.flatMap(\.items))
-            var free = s.playlists.filter { !inFolders.contains($0.id) }
-            free.move(fromOffsets: from, toOffset: to)
-            s.playlists = s.playlists.filter { inFolders.contains($0.id) } + free
-        }
+        store.movePlaylists(from: from, to: to, among: loose.map(\.id))
     }
 }

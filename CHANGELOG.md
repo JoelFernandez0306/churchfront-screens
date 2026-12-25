@@ -6,6 +6,11 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 ## Unreleased
 
 ### Added
+- A Playlists tab beside Service and Library, holding every playlist (they were a section of the Library). Drag a
+  playlist, or click it and press Up or Down, to put the most used ones at the top. The order is separate from the
+  numbers MIDI and remotes use, which stay newest first.
+- Import from Planning Center in a playlist's right-click menu: pick a service and its worship songs are added to that
+  playlist, in the plan's keys. Songs already there are not added twice.
 - A how-to guide with pictures of every part of the app, in the README and as a PDF in `guide`. The pictures and the PDF
   are made again with the scripts in `Tools/guide`.
 - An NDI output can use its name exactly as typed, without "Innovation Screens" in front, so OBS finds it under the name
@@ -16,6 +21,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   has never seen can be typed by name. The picture goes there once the display is on.
 
 ### Changed
+- The app opens on the service that was open when it was last used, instead of always the next one coming up.
+- Planning Center songs are matched to the library by CCLI number first, then by title.
 - One adjustment box everywhere: the theme editor, the slide and overlay editor, Edit media, stage layouts and canvas
   screens all have the same box with eight dots. The side or corner being pulled follows the pointer and the opposite
   one stays exactly where it is, also for a turned object. Dots at the edge of the slide stay fully in reach. The

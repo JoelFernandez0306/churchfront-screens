@@ -87,6 +87,7 @@ struct MainView: View {
         .onAppear { SidebarWidth.openNarrow(); DesignWindow.shared.opener = openWindow }
         .sheet(isPresented: $ui.showLyricPaste) { LyricPasteSheet() }
         .sheet(isPresented: $ui.showImport) { ImportSheet() }
+        .sheet(item: $ui.planningCenterFor) { PlanningCenterSheet(playlist: $0) }
         .sheet(isPresented: $ui.showTiming) { if let id = ui.presentationID { TimingEditor(presentationID: id) } }
         .sheet(isPresented: $ui.showBible) { BibleSheet() }
         .sheet(item: $ui.newSlideAfter) { NewSlideSheet(request: $0) }

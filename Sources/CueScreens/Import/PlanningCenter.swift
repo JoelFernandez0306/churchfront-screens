@@ -84,8 +84,17 @@ enum PlanningCenter {
     }
 
     static func plans(_ serviceType: String) async throws -> [Plan] {
+        try await plans(serviceType, "filter=future&order=sort_date&per_page=10")
+    }
+
+    /// The last few services, newest first: today's, once it has started, is one of them.
+    static func recentPlans(_ serviceType: String) async throws -> [Plan] {
+        try await plans(serviceType, "filter=past&order=-sort_date&per_page=5")
+    }
+
+    private static func plans(_ serviceType: String, _ query: String) async throws -> [Plan] {
         let iso = ISO8601DateFormatter()
-        return rows(try await get("/services/v2/service_types/\(serviceType)/plans?filter=future&order=sort_date&per_page=10")).map {
+        return rows(try await get("/services/v2/service_types/\(serviceType)/plans?\(query)")).map {
             let a = attrs($0)
             return Plan(id: $0["id"] as? String ?? "", title: a["title"] as? String ?? "",
                         dates: a["dates"] as? String ?? "", date: (a["sort_date"] as? String).flatMap { iso.date(from: $0) })
@@ -115,12 +124,7 @@ enum PlanningCenter {
         guard let plan = planID.flatMap({ p in plans.first { $0.id == p } }) ?? plans.first else {
             throw Problem(message: "\(type.name) has no upcoming plans.")
         }
-        let obj = try await get("/services/v2/service_types/\(type.id)/plans/\(plan.id)/items?include=song,arrangement,key&per_page=100")
-        var included: [String: [String: Any]] = [:]
-        for inc in obj["included"] as? [[String: Any]] ?? [] {
-            if let t = inc["type"] as? String, let id = inc["id"] as? String { included["\(t)/\(id)"] = attrs(inc) }
-        }
-        let items = rows(obj).sorted { (attrs($0)["sequence"] as? Int ?? 0) < (attrs($1)["sequence"] as? Int ?? 0) }
+        let (items, included) = inOrder(try await get(itemsPath(serviceType: type.id, plan: plan.id)))
 
         let store = Store.shared
         var pl = Playlist(name: type.name + " · " + (plan.dates.isEmpty ? plan.title : plan.dates), date: plan.date)
@@ -132,12 +136,7 @@ enum PlanningCenter {
             case "header":
                 pl.items.append(PlaylistItem(kind: .header(title)))
             case "song":
-                let song = relID(item, "song").flatMap { included["Song/\($0)"] } ?? [:]
-                let arr = relID(item, "arrangement").flatMap { included["Arrangement/\($0)"] } ?? [:]
-                let key = relID(item, "key").flatMap { included["Key/\($0)"] } ?? [:]
-                let name = (song["title"] as? String) ?? title
-                let (p, how) = songPresentation(name: name, song: song, arrangement: arr,
-                                                key: (key["name"] as? String) ?? (key["starting_key"] as? String) ?? (a["key_name"] as? String))
+                let (name, p, how) = song(item, included)
                 if let p {
                     var it = PlaylistItem(kind: .presentation(p.id))
                     it.arrangementID = p.arrangementID
@@ -162,14 +161,85 @@ enum PlanningCenter {
         return Result(playlist: pl.name, lines: lines)
     }
 
-    /// The library's copy of a song, or one built from Planning Center's
+    /// Only the plan's songs, added to the end of a playlist that is already there. Everything else in the plan
+    /// and in the playlist is left alone. A song the playlist already has is not added again, so importing the
+    /// same service twice changes nothing but keys and arrangements; one the plan has twice comes in twice. A song
+    /// with no slides anywhere keeps its spot as a placeholder, which gives way to the song once the library has it.
+    static func importSongs(serviceType: String, plan: String, into playlist: UUID) async throws -> [String] {
+        try addSongs(try await get(itemsPath(serviceType: serviceType, plan: plan)), to: playlist)
+    }
+
+    /// The same from Planning Center's answer. Apart from the request so self-tests can run it on a stand-in plan.
+    static func addSongs(_ answer: [String: Any], to playlist: UUID) throws -> [String] {
+        let store = Store.shared
+        guard let target = store.playlist(playlist) else { throw Problem(message: "That playlist is no longer there.") }
+        let (items, included) = inOrder(answer)
+        var had = target.items.map(\.kind)
+        var new: [PlaylistItem] = [], filled: [PlaylistItemKind: PlaylistItem] = [:], lines: [String] = []
+        for item in items where attrs(item)["item_type"] as? String == "song" {
+            let (name, p, how) = song(item, included)
+            var it = PlaylistItem(kind: p.map { .presentation($0.id) } ?? .placeholder(name))
+            it.arrangementID = p?.arrangementID
+            // Each copy already in the playlist stands for one in the plan.
+            if let i = had.firstIndex(of: it.kind) {
+                had.remove(at: i)
+                lines.append("\(name): already in this playlist")
+            } else if p != nil, let i = had.firstIndex(of: .placeholder(name)) {
+                had.remove(at: i)
+                filled[.placeholder(name)] = it
+                lines.append("\(name): \(how)")
+            } else {
+                new.append(it)
+                lines.append("\(name): \(how)")
+            }
+        }
+        if !new.isEmpty || !filled.isEmpty {
+            store.editShow { s in
+                guard let i = s.playlists.firstIndex(where: { $0.id == playlist }) else { return }
+                for j in s.playlists[i].items.indices {
+                    if let it = filled.removeValue(forKey: s.playlists[i].items[j].kind) { s.playlists[i].items[j] = it }
+                }
+                s.playlists[i].items += new
+            }
+        }
+        return lines
+    }
+
+    private static func itemsPath(serviceType: String, plan: String) -> String {
+        "/services/v2/service_types/\(serviceType)/plans/\(plan)/items?include=song,arrangement,key&per_page=100"
+    }
+
+    /// A plan's items in order, and what they point at (songs, arrangements, keys) by "Type/id".
+    private static func inOrder(_ obj: [String: Any]) -> (items: [[String: Any]], included: [String: [String: Any]]) {
+        var included: [String: [String: Any]] = [:]
+        for inc in obj["included"] as? [[String: Any]] ?? [] {
+            if let t = inc["type"] as? String, let id = inc["id"] as? String { included["\(t)/\(id)"] = attrs(inc) }
+        }
+        return (rows(obj).sorted { (attrs($0)["sequence"] as? Int ?? 0) < (attrs($1)["sequence"] as? Int ?? 0) }, included)
+    }
+
+    /// A song item's name, its slides when there are any, and what was done.
+    private static func song(_ item: [String: Any], _ included: [String: [String: Any]]) -> (name: String, slides: Presentation?, how: String) {
+        let a = attrs(item)
+        let song = relID(item, "song").flatMap { included["Song/\($0)"] } ?? [:]
+        let arr = relID(item, "arrangement").flatMap { included["Arrangement/\($0)"] } ?? [:]
+        let key = relID(item, "key").flatMap { included["Key/\($0)"] } ?? [:]
+        let name = (song["title"] as? String) ?? (a["title"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+        let (p, how) = songPresentation(name: name, song: song, arrangement: arr,
+                                        key: (key["name"] as? String) ?? (key["starting_key"] as? String) ?? (a["key_name"] as? String))
+        return (name, p, how)
+    }
+
+    /// The library's copy of a song, found by CCLI number and then by title, or one built from Planning Center's
     /// lyrics. Either way the plan's key and the arrangement's order apply.
     private static func songPresentation(name: String, song: [String: Any], arrangement: [String: Any], key: String?) -> (Presentation?, String) {
         let store = Store.shared
         let want = ChordCharts.loose(name)
         var notes: [String] = []
         var p: Presentation
-        if let found = store.presentations.first(where: { ChordCharts.loose($0.name) == want }) {
+        let ccli = song["ccli_number"].map { "\($0)".filter(\.isNumber) } ?? ""
+        if let found = store.presentations.first(where: { !ccli.isEmpty && $0.kind == .song && $0.ccli.songNumber == ccli })
+            ?? store.presentations.first(where: { ChordCharts.loose($0.name) == want }) {
             p = found
             notes.append("in the library")
         } else if let lyrics = arrangement["lyrics"] as? String, !lyrics.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -177,7 +247,7 @@ enum PlanningCenter {
             p.groups = LyricParser.parse(lyrics)
             p.themeID = nil   // follows its type's theme
             if let author = song["author"] as? String { p.ccli.author = author }
-            if let n = song["ccli_number"] { p.ccli.songNumber = "\(n)" }
+            if !ccli.isEmpty { p.ccli.songNumber = ccli }
             notes.append("built from Planning Center's lyrics")
         } else {
             return (nil, "not in the library, and Planning Center has no lyrics for it")

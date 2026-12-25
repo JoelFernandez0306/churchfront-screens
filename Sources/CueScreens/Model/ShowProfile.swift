@@ -42,7 +42,7 @@ enum ShowGate: String, Codable, CaseIterable, Identifiable {
         case .serviceTab: "Service tab"
         case .switchPlaylist: "Switch playlist"
         case .editPlaylist: "Edit the service"
-        case .libraryTab: "Library tab"
+        case .libraryTab: "Playlists and Library tabs"
         case .editLibrary: "Edit the library"
         case .ask: "Ask tab"
         case .lookMenu: "Look menu"
@@ -69,7 +69,7 @@ enum ShowGate: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .switchPlaylist: "choosing another playlist, here or in the Library"
         case .editPlaylist: "adding, removing, reordering and renaming service items"
-        case .editLibrary: "new, import, delete, duplicate, change type and default themes"
+        case .editLibrary: "new, import, delete, duplicate, reorder playlists, change type and default themes"
         case .fireSlides: "clicking a slide to put it on screen"
         case .editSlides: "editing, pasting, duplicating, deleting and dropping onto slides"
         case .layerClears: "clearing one layer at a time (Clear all always works)"

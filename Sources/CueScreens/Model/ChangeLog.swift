@@ -30,7 +30,7 @@ struct ChangeEntry: Identifiable {
         case "macros", "macroCollections": "macros"
         case "looks": "looks"
         case "themes", "typeThemes": "themes"
-        case "playlists", "playlistFolders": "the service order"
+        case "playlists", "playlistFolders", "playlistOrder": "the service order"
         case "timers": "timers"
         case "messages": "messages"
         case "props", "propCollections": "overlays"

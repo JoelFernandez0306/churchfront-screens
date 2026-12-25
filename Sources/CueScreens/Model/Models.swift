@@ -1277,6 +1277,7 @@ struct ShowConfig: Codable {
     var serviceTimes: [ServiceTime] = []          // when the church meets, for countdowns to the next service
     var actionColors: [String: RGBA] = [:]        // each kind of slide action's chip colour, by ActionCategory raw value; missing ones take the default
     var playlistFolders: [ItemCollection] = []    // folders of playlists (items are playlist ids, in order)
+    var playlistOrder: [UUID] = []                // the order the Playlists tab lists them in, once any is moved (`Store.orderedPlaylists`)
     var cameraCues: [CameraCue] = [.baptism]      // live cameras ready behind one button (CameraCue.swift)
     var softLoops: [String] = []                  // video files that loop with a 2 s soft crossfade (`SoftLoop`)
 
@@ -1309,6 +1310,7 @@ struct ShowConfig: Codable {
         mediaFolders = c.decodeLossy([MediaFolder].self, forKey: .mediaFolders) ?? []
         serviceTimes = c.decodeLossy([ServiceTime].self, forKey: .serviceTimes) ?? []
         playlistFolders = c.decodeLossy([ItemCollection].self, forKey: .playlistFolders) ?? []
+        playlistOrder = c.decodeLossy([UUID].self, forKey: .playlistOrder) ?? []
         actionColors = (try? c.decode([String: RGBA].self, forKey: .actionColors)) ?? [:]
         softLoops = (try? c.decode([String].self, forKey: .softLoops)) ?? []
         cameraCues = c.decodeLossy([CameraCue].self, forKey: .cameraCues) ?? [.baptism]

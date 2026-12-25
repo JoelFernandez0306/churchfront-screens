@@ -107,10 +107,9 @@ struct Hairline: View {
 final class UIState {
     static let shared = UIState()
     enum SidebarMode: String, CaseIterable {
-        // Playlists first, then Library (the Ask tab went in). The first is the
-        // playlist being run, so it is "Service"; every
-        // playlist is listed in the Library.
-        case playlists = "Service", library = "Library", looks = "Looks", canvases = "Canvases"
+        // The first is the playlist being run, so it is "Service"; every playlist is listed
+        // in Playlists, and every song and other presentation in Library.
+        case playlists = "Service", lists = "Playlists", library = "Library", looks = "Looks", canvases = "Canvases"
         /// The tabs Show mode leaves. Looks and Canvases are Programmer's.
         @MainActor static var visible: [SidebarMode] {
             allCases.filter { m in
@@ -118,12 +117,12 @@ final class UIState {
                 return UIState.shared.shows(m.gate)
             }
         }
-        /// Service and Library show slides in the middle; Looks and Canvases have pages of their own.
-        var showsSlides: Bool { self == .playlists || self == .library }
+        /// Service, Playlists and Library show slides in the middle; Looks and Canvases have pages of their own.
+        var showsSlides: Bool { self == .playlists || self == .lists || self == .library }
         var gate: ShowGate {
             switch self {
             case .playlists: .serviceTab
-            case .library, .looks, .canvases: .libraryTab
+            case .lists, .library, .looks, .canvases: .libraryTab
             }
         }
     }
@@ -166,7 +165,20 @@ final class UIState {
             }
         }
     }
-    var playlistID: UUID? { didSet { Live.shared.focusPlaylistID = playlistID } }
+    var playlistID: UUID? {
+        didSet {
+            Live.shared.focusPlaylistID = playlistID
+            if playlistID != oldValue { UserDefaults.standard.set(playlistID?.uuidString, forKey: Self.lastServiceKey) }
+        }
+    }
+    static let lastServiceKey = "lastServiceOpen"
+    /// At launch: the service that was open when the app was last used, or when there is none (a first launch, or it
+    /// was deleted) the next one coming up. The window's first list and the app's launch both ask; the first wins.
+    func openLastService() {
+        guard playlistID == nil else { return }
+        let last = UserDefaults.standard.string(forKey: Self.lastServiceKey).flatMap(UUID.init)
+        playlistID = (Store.shared.playlist(last) ?? Store.shared.currentPlaylist)?.id
+    }
     var itemIndex: Int? { didSet { Live.shared.focusItemIndex = itemIndex } }
     var editing = false { didSet { if !editing { editingChords = false } } }
     /// The full chord editor is open on the presentation. `editing` is on with it, so everything that leaves
@@ -394,6 +406,8 @@ final class UIState {
         }
     }
     var showImport = false
+    /// The playlist whose "Import from Planning Center" sheet is open.
+    var planningCenterFor: Playlist?
     var showTiming = false
     var showBible = false
     var showLyricPaste = false

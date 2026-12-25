@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         MainActor.assumeIsolated {
             _ = Store.shared
+            UIState.shared.openLastService()
             ScreensEngineLink.shared.start()        // before the outputs: the engine draws them
             OutputWindows.shared.sync()
             AudioOutput.shared.start()              // the sound on the chosen output (Dante Virtual Soundcard)
@@ -181,6 +182,7 @@ final class KeyControl {
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             MainActor.assumeIsolated { KeyControl.shared.handle(event) ? nil : event }
         }
+        PlaylistArrows.shared.install()
     }
 
     static let arrows: Set<UInt16> = [123, 124, 125, 126, 116, 121]               // arrows, page up, page down
@@ -205,6 +207,8 @@ final class KeyControl {
         }
         // Only the operator window drives slides, not Settings or a sheet.
         guard e.window?.title == "Innovation Screens" || e.window?.identifier?.rawValue.hasPrefix("main") == true else { return false }
+        // Up and Down move the playlist just clicked in the Playlists tab, instead of the slides.
+        if PlaylistArrows.shared.handle(e) { return true }
         let live = Live.shared
         if [51, 117].contains(e.keyCode), e.modifierFlags.intersection([.shift, .option, .control]).isEmpty {
             return slideCommand("delete", in: e.window)                                 // Delete, Forward Delete
@@ -428,6 +432,7 @@ struct HelpView: View {
     private let keys: [(String, String)] = [
         ("Right Arrow, Down Arrow, Space", "Next slide"),
         ("Left Arrow, Up Arrow", "Previous slide"),
+        ("Up Arrow, Down Arrow on a playlist just clicked in the Playlists tab", "Move that playlist up or down"),
         ("Command Down Arrow, Command Up Arrow", "Next or previous playlist item"),
         ("C, V, B, P, T, E, I", "Chorus, Verse, Bridge, Pre-Chorus, Tag, Ending, Intro"),
         ("F1", "Clear all"),
