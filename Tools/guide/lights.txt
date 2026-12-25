@@ -1,0 +1,5 @@
+launch | $LIGHTS | BOOTH_LIGHTS_LIBRARY=/tmp/lights
+windows
+shot | first | screen
+tree
+menus

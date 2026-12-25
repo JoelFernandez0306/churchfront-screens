@@ -1,0 +1,5 @@
+launch | $SCREENS | CUESCREENS_LIBRARY=/tmp/screens
+windows
+shot | first | screen
+tree
+menus

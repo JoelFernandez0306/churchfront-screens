@@ -1,0 +1,5 @@
+launch | $LYRICS | BOOTH_TRACKS_LIBRARY=/tmp/lyrics
+windows
+shot | first | screen
+tree
+menus
