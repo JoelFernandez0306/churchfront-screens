@@ -10,6 +10,12 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   are made again with the scripts in `Tools/guide`.
 
 ### Changed
+- One adjustment box everywhere: the theme editor, the slide and overlay editor, Edit media, stage layouts and canvas
+  screens all have the same box with eight dots. The side or corner being pulled follows the pointer and the opposite
+  one stays exactly where it is, also for a turned object. Dots at the edge of the slide stay fully in reach. The
+  theme, stage and canvas boxes used to have one corner only.
+- Dragging a box is smoother: the library is saved once, when the drag ends, instead of at every step, and stage items
+  and canvas screens no longer shake or move in steps. A screen that is live takes the new size when the drag ends.
 - The church's copy is now called Innovation Screens, with the icon the church's apps share. A copy installed as
   Churchfront Screens updates as usual and renames itself on its next launch. A library in Documents/Churchfront
   Screens stays where it is and stays in use. NDI outputs are now named "Innovation Screens ..." instead of

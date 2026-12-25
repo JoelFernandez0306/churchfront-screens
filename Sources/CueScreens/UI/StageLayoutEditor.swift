@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The stage layout, arranged by hand: drag an item to
-/// move it, drag its corner to size it. Edges snap to the canvas, its centre
+/// move it, drag its handles to size it. Edges snap to the canvas, its centre
 /// and the other items, with a guide line showing what they lined up with.
 /// The selected item's settings sit beside the canvas, and a right-click on an
 /// item has its text settings and arranging.
@@ -10,12 +10,10 @@ struct StageLayoutEditor: View {
     var store = Store.shared
     @State private var selection: UUID?
     @State private var dragStart: Box?
-    @State private var guides: [Guide] = []
-
-    struct Guide: Hashable { var vertical: Bool; var at: Double }
-
-    private let snap = 14.0          // canvas pixels
-    private let grid = 10.0
+    @State private var guidesX: [Double] = []
+    @State private var guidesY: [Double] = []
+    /// The item being dragged and its box so far; the layout takes it when the drag ends.
+    @State private var draft: (id: UUID, box: Box)?
 
     /// Opens with an item picked when one is given.
     init(layout: Binding<StageLayout>, selection: UUID? = nil) {
@@ -39,7 +37,7 @@ struct StageLayoutEditor: View {
                     ColorPicker("Background", selection: Binding(get: { layout.background.color }, set: { layout.background = RGBA($0) }))
                     Spacer()
                 }
-                Text("Drag to move, drag the corner to size. Edges snap; hold Option to place freely. Right-click an item for its font and text position.")
+                Text("Drag to move, drag a handle to size. Edges snap; hold Option to place freely. Right-click an item for its font and text position.")
                     .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
             }
             inspector.frame(width: 250)
@@ -52,6 +50,7 @@ struct StageLayoutEditor: View {
     private var canvas: some View {
         GeometryReader { geo in
             let s = geo.size.width / canvasSize.width
+            let scale = CGSize(width: s, height: s)
             ZStack(alignment: .topLeading) {
                 layout.background.color
                     .contentShape(Rectangle())
@@ -59,11 +58,15 @@ struct StageLayoutEditor: View {
                 ForEach($layout.items) { $item in
                     itemView($item, scale: s)
                 }
-                ForEach(guides, id: \.self) { g in
-                    Rectangle().fill(Signal.accent)
-                        .frame(width: g.vertical ? 1 : geo.size.width, height: g.vertical ? geo.size.height : 1)
-                        .offset(x: g.vertical ? g.at * s : 0, y: g.vertical ? 0 : g.at * s)
-                        .allowsHitTesting(false)
+                SnapGuides(xs: guidesX, ys: guidesY, scale: scale, area: geo.size)
+                if let i = layout.items.firstIndex(where: { $0.id == selection }) {
+                    let id = layout.items[i].id
+                    AdjustBox(box: shownBox(layout.items[i]), scale: scale, area: geo.size,
+                              rules: { _ in
+                                  BoxHandle.Rules(keepShape: NSEvent.modifierFlags.contains(.shift), minSize: CGSize(width: 60, height: 40),
+                                                  snapper: snapper(excluding: id), within: AdjustBox.snapDistance / s)
+                              },
+                              onResize: { show(id, $0) }, onEnd: { commit() })
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -73,113 +76,64 @@ struct StageLayoutEditor: View {
     }
 
     private func itemView(_ item: Binding<StageItem>, scale s: Double) -> some View {
-        let it = item.wrappedValue
-        let selected = selection == it.id
-        return ZStack(alignment: .bottomTrailing) {
-            CanvasFit(canvas: CGSize(width: it.box.w, height: it.box.h), background: .clear) {
-                StageItemView(item: it)
-            }
-            .frame(width: it.box.w * s, height: it.box.h * s)
-            .overlay(alignment: .topLeading) {
-                LabelText(it.kind.title, size: 9)
-                    .foregroundStyle(selected ? Signal.accent : Signal.inkSubtle)
-                    .padding(.horizontal, 4).padding(.vertical, 2)
-                    .background(Signal.surfaceSunken.opacity(0.85))
-            }
-            .overlay(Rectangle().stroke(selected ? Signal.accent : Signal.inkSubtle.opacity(0.5),
-                                        style: StrokeStyle(lineWidth: selected ? 2 : 1, dash: selected ? [] : [5, 4])))
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 1)
-                .onChanged { v in move(item, by: v.translation, scale: s) }
-                .onEnded { _ in dragStart = nil; guides = [] })
-            .simultaneousGesture(TapGesture().onEnded { selection = it.id })
-            .contextMenu { itemMenu(it) }
-
-            if selected {
-                Rectangle().fill(Signal.accent)
-                    .frame(width: 12, height: 12)
-                    .offset(x: 6, y: 6)
-                    .gesture(DragGesture(minimumDistance: 1)
-                        .onChanged { v in resize(item, by: v.translation, scale: s) }
-                        .onEnded { _ in dragStart = nil; guides = [] })
-                    .onHover { inside in if inside { NSCursor.crosshair.push() } else { NSCursor.pop() } }
-            }
+        var it = item.wrappedValue
+        if let d = draft, d.id == it.id { it.box = d.box }
+        let id = it.id
+        let selected = selection == id
+        return CanvasFit(canvas: CGSize(width: it.box.w, height: it.box.h), background: .clear) {
+            StageItemView(item: it)
         }
+        .frame(width: it.box.w * s, height: it.box.h * s)
+        .overlay(alignment: .topLeading) {
+            LabelText(it.kind.title, size: 9)
+                .foregroundStyle(selected ? Signal.accent : Signal.inkSubtle)
+                .padding(.horizontal, 4).padding(.vertical, 2)
+                .background(Signal.surfaceSunken.opacity(0.85))
+        }
+        // The picked item's outline comes with its handles.
+        .overlay(Rectangle().stroke(selected ? Color.clear : Signal.inkSubtle.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+        .contentShape(Rectangle())
+        // Measured in the window: measured on the item, which moves with the drag, the distance fed back on itself.
+        .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+            .onChanged { v in move(item.wrappedValue, by: v.translation, scale: s) }
+            .onEnded { _ in commit() })
+        .simultaneousGesture(TapGesture().onEnded { selection = id })
+        .contextMenu { itemMenu(it) }
         .offset(x: it.box.x * s, y: it.box.y * s)
     }
 
     // MARK: Moving and sizing
 
-    private var freehand: Bool { NSEvent.modifierFlags.contains(.option) }
-
-    private func move(_ item: Binding<StageItem>, by t: CGSize, scale s: Double) {
-        selection = item.wrappedValue.id
-        if dragStart == nil { dragStart = item.wrappedValue.box }
-        guard let start = dragStart else { return }
-        var b = start
-        b.x = start.x + t.width / s
-        b.y = start.y + t.height / s
-        var found: [Guide] = []
-        if !freehand {
-            b.x = snapped(b.x, b.w, vertical: true, id: item.wrappedValue.id, guides: &found)
-            b.y = snapped(b.y, b.h, vertical: false, id: item.wrappedValue.id, guides: &found)
-        }
-        b.x = min(max(b.x, -b.w + 40), canvasSize.width - 40)
-        b.y = min(max(b.y, -b.h + 40), canvasSize.height - 40)
-        guides = found
-        item.wrappedValue.box = b
+    private func shownBox(_ item: StageItem) -> Box {
+        if let d = draft, d.id == item.id { return d.box }
+        return item.box
     }
 
-    private func resize(_ item: Binding<StageItem>, by t: CGSize, scale s: Double) {
-        if dragStart == nil { dragStart = item.wrappedValue.box }
-        guard let start = dragStart else { return }
-        var b = start
-        var right = start.x + start.w + t.width / s
-        var bottom = start.y + start.h + t.height / s
-        var found: [Guide] = []
-        if !freehand {
-            right = snapEdge(right, vertical: true, id: item.wrappedValue.id, guides: &found)
-            bottom = snapEdge(bottom, vertical: false, id: item.wrappedValue.id, guides: &found)
-        }
-        b.w = max(60, right - b.x)
-        b.h = max(40, bottom - b.y)
-        guides = found
-        item.wrappedValue.box = b
+    /// Where edges can land: the canvas edges and centre, and every other item's edges and centre. nil while
+    /// Option or Command is held.
+    private func snapper(excluding id: UUID) -> Snapper? {
+        Snapper.off ? nil : Snapper(others: layout.items.filter { $0.id != id }.map(\.box))
     }
 
-    /// Where edges can land: the canvas edges and centre, and every other
-    /// item's edges and centre.
-    private func targets(vertical: Bool, excluding id: UUID) -> [Double] {
-        let full = Double(vertical ? canvasSize.width : canvasSize.height)
-        var t: [Double] = [0, full / 2, full]
-        for other in layout.items where other.id != id {
-            let a = vertical ? other.box.x : other.box.y
-            let len = vertical ? other.box.w : other.box.h
-            t += [a, a + len / 2, a + len]
-        }
-        return t
+    private func move(_ item: StageItem, by t: CGSize, scale s: Double) {
+        selection = item.id
+        if dragStart == nil { dragStart = item.box }
+        guard var b = dragStart else { return }
+        b.x += t.width / s
+        b.y += t.height / s
+        var r = snapper(excluding: item.id)?.move(b, within: AdjustBox.snapDistance / s) ?? .init(box: b)
+        r.box.x = min(max(r.box.x.rounded(), -b.w + 40), canvasSize.width - 40)
+        r.box.y = min(max(r.box.y.rounded(), -b.h + 40), canvasSize.height - 40)
+        show(item.id, r)
     }
 
-    /// The item's start, moved so its start, centre or end meets a target.
-    private func snapped(_ start: Double, _ len: Double, vertical: Bool, id: UUID, guides: inout [Guide]) -> Double {
-        let ts = targets(vertical: vertical, excluding: id)
-        var best: (delta: Double, at: Double)?
-        for edge in [start, start + len / 2, start + len] {
-            for t in ts where abs(t - edge) < snap && abs(t - edge) < abs(best?.delta ?? .infinity) {
-                best = (t - edge, t)
-            }
-        }
-        if let best { guides.append(Guide(vertical: vertical, at: best.at)); return start + best.delta }
-        return (start / grid).rounded() * grid
+    private func show(_ id: UUID, _ r: BoxHandle.Result) {
+        draft = (id, r.box); guidesX = r.guidesX; guidesY = r.guidesY
     }
 
-    private func snapEdge(_ edge: Double, vertical: Bool, id: UUID, guides: inout [Guide]) -> Double {
-        let ts = targets(vertical: vertical, excluding: id)
-        if let t = ts.min(by: { abs($0 - edge) < abs($1 - edge) }), abs(t - edge) < snap {
-            guides.append(Guide(vertical: vertical, at: t))
-            return t
-        }
-        return (edge / grid).rounded() * grid
+    private func commit() {
+        if let d = draft, let i = layout.items.firstIndex(where: { $0.id == d.id }), layout.items[i].box != d.box { layout.items[i].box = d.box }
+        dragStart = nil; draft = nil; guidesX = []; guidesY = []
     }
 
     // MARK: Items
