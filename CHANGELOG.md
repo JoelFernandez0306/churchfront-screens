@@ -5,6 +5,10 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 
 ## Unreleased
 
+### Added
+- A how-to guide with pictures of every part of the app, in the README and as a PDF in `guide`. The pictures and the PDF
+  are made again with the scripts in `Tools/guide`.
+
 ### Changed
 - The church's copy is now called Innovation Screens, with the icon the church's apps share. A copy installed as
   Churchfront Screens updates as usual and renames itself on its next launch. A library in Documents/Churchfront

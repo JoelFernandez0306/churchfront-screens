@@ -351,9 +351,9 @@ What the band and pastor see: current and next words, notes, chords, clock, time
 
 ### Lower thirds
 
-![Lower thirds](guide/lower-thirds.jpg)
+![Adding a lower third](guide/lower-thirds.jpg)
 
-Design the bar used on the stream: its position, color, logo, words and how it comes in. Then pick it for a screen in a look.
+Press the plus beside **Lower thirds** and pick a starting style. Then design the bar used on the stream: its position, color, logo, words and how it comes in. Then pick it for a screen in a look.
 
 ## 12. Setting up screens
 
@@ -396,11 +396,13 @@ Setup (Control Command 4) has a page for each kind of connection.
 
 ![Setup, Video out](guide/setup-video-out.jpg)
 
-**Video out** lists every port and which screen feeds it, with a **test pattern**. **Video in** lists cameras, capture cards and NDI sources, and holds the switch for sending the stream from this Mac.
+**Video out** lists every port and which screen feeds it, with a **test pattern**.
+
+![Setup, Video in](guide/setup-video-in.jpg)
+
+**Video in** lists cameras, capture cards and NDI sources, and holds the switch for sending the stream from this Mac.
 
 ### Audio
-
-![Setup, Audio](guide/setup-audio.jpg)
 
 Choose where the app's sound goes, and which inputs are the guide track, the lead singer and the sound for recording.
 

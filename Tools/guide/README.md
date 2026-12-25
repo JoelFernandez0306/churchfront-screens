@@ -7,7 +7,7 @@
 - `prepare.py`: makes the throwaway demo libraries the tours use: synthesized sound, drawn backgrounds and public-domain
   songs. Nothing real is shown.
 
-The "Guide pictures" workflow (Actions, Run workflow) runs the tours on a GitHub Mac with the newest released apps and
+The "Guide pictures" workflow (Actions, Run workflow, pick the app) runs a tour on a GitHub Mac with the newest released app and
 prints each picture in its log between `BEGIN` and `END` lines, as base64. `get_pictures.py <log file> <folder>` saves
 them. Then crop them as needed, put them in the app's `guide` folder and make the PDF again.
 
