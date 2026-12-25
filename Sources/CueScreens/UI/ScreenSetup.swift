@@ -473,6 +473,7 @@ struct ScreenRow: View {
     var onDelete: () -> Void
     var store = Store.shared
     var deckLink = DeckLinkOutputs.shared
+    @State var ndiMissing = NDIFeed.runtime == nil
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
@@ -557,12 +558,13 @@ struct ScreenRow: View {
                         Text("NDI NAME").font(Signal.label).tracking(12 * 0.09).foregroundStyle(Signal.inkMuted).frame(width: 70, alignment: .leading)
                         TextField("", text: Binding(get: { n }, set: { screen.output = .ndi(name: $0, alpha: a) })).frame(width: 180)
                         Toggle("Alpha", isOn: Binding(get: { a }, set: { screen.output = .ndi(name: n, alpha: $0) })).toggleStyle(.checkbox)
-                        Text(NDIFeed.runtime == nil ? "NDI isn't installed on this Mac" : "Appears as \"\(NDIOutputs.prefix)\(n)\"")
+                        Text(ndiMissing ? "Not sending yet" : "Appears as \"\(NDIOutputs.prefix)\(n)\"")
                             .font(Signal.mono(11)).foregroundStyle(Signal.inkSubtle)
                         // NDI's license asks for a link to ndi.video wherever NDI is offered.
                         Link("NDI® at ndi.video", destination: URL(string: "https://ndi.video")!)
                             .font(Signal.mono(11))
                     }
+                    if ndiMissing { NDIMissingNotice { ndiMissing = false } }
                 }
                 // Every screen goes to CueLights on this Mac unless turned off here.
                 HStack(spacing: 8) {

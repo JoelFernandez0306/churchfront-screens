@@ -489,7 +489,7 @@ enum AssistantTools {
             var all = NDIFeed.shared.sources()
             if all.isEmpty { Thread.sleep(forTimeInterval: 1.5); all = NDIFeed.shared.sources() }
             guard let n = all.first(where: { want.isEmpty || $0.lowercased().contains(want) }) else {
-                throw ToolError(message: all.isEmpty ? (NDIFeed.runtime == nil ? "NDI isn't installed on this Mac. The free NDI runtime is at ndi.video (it comes with the NDI SDK for Apple)." : "No NDI sources on the network yet.")
+                throw ToolError(message: all.isEmpty ? (NDIFeed.runtime == nil ? NDIRuntime.missingWithLink : "No NDI sources on the network yet.")
                                 : "No NDI source called \(want). There are: \(all.joined(separator: ", ")).")
             }
             return NDIFeed.ref(for: n)

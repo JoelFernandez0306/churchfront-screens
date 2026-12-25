@@ -22,6 +22,9 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- A Mac without the shared NDI runtime no longer just reads "NDI isn't installed", which was confusing where another app
+  already sends NDI from its own copy. Screen Setup, camera cues and Video in now say why it is needed and link straight
+  to NDI's installer, and NDI outputs start by themselves once it is installed.
 - Every screen moves to the slide that was clicked. Now and then a screen (the stream, the stage or a side screen)
   stayed on the last slide's words.
 - Scrolling a playlist's slides no longer springs back or gets stuck partway, which left the sidebar as the only way

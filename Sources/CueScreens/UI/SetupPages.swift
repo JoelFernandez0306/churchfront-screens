@@ -86,6 +86,7 @@ struct VideoInPage: View {
     var store = Store.shared
     @State private var cameras: [AVCaptureDevice] = []
     @State private var ndi: [String] = []
+    @State private var ndiMissing = NDIFeed.runtime == nil
     @State private var pick: String?
 
     private struct Source: Identifiable { var id: String { ref.path }; var ref: MediaRef; var kind: String; var name: String; var detail: String }
@@ -103,8 +104,9 @@ struct VideoInPage: View {
         } content: {
             group("Cameras and capture cards", note: cameras.isEmpty ? "None found" : "Found on this Mac", items: sources.filter { $0.kind != "NDI" },
                   empty: "None found. A Blackmagic port shows here once it's set to input in Desktop Video Setup.")
-            group("NDI sources", note: NDIFeed.runtime == nil ? "NDI runtime not installed" : "On the network", items: sources.filter { $0.kind == "NDI" },
-                  empty: NDIFeed.runtime == nil ? "Install the NDI runtime to see sources on the network." : "No NDI sources on the network right now.")
+            group("NDI sources", note: ndiMissing ? "NDI runtime not installed" : "On the network", items: sources.filter { $0.kind == "NDI" },
+                  empty: ndiMissing ? "Install the NDI runtime to see sources on the network." : "No NDI sources on the network right now.")
+            if ndiMissing { NDIMissingNotice { ndiMissing = false; refresh() } }
             HStack(spacing: 12) {
                 RowSwitch(isOn: Binding(get: { broadcast.enabled }, set: { broadcast.enabled = $0 }))
                 VStack(alignment: .leading, spacing: 2) {

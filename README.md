@@ -371,6 +371,12 @@ Press the plus beside **Lower thirds** and pick a starting style. Then design th
 - Right-click any screen's picture to edit how it looks, open its settings, or **add a screen like it** (useful for two matching side screens).
 - If a display is unplugged, the app says so and uses it again when it comes back.
 
+### Send a screen to OBS over NDI
+
+1. Install [NDI's free runtime for Mac](https://downloads.ndi.tv/SDK/NDI_SDK_Mac/libNDI_for_Mac.pkg) once on the Mac that runs Screens. It is needed even if ProPresenter or another app on that Mac already sends NDI, because those apps keep their own copy inside themselves.
+2. In **Screen setup**, set the screen's output to **NDI** and type a name. Keep **Alpha** on if OBS should show only the words, with the camera behind them.
+3. The line beside the name changes to "Appears as" and the name to pick in OBS. If the runtime is missing, a warning and a download button show there instead. NDI starts by itself once the installer is done.
+
 ### Canvases
 
 A canvas spreads one picture across several screens, such as three LED walls. Make one in Edit mode, under **Canvases**, and list its screens from left to right.
@@ -381,7 +387,7 @@ A canvas spreads one picture across several screens, such as three LED walls. Ma
 
 **Baptism Cue**, in the left column, shows a phone's camera on the side screens with the words in a bar below.
 
-1. Right-click it and choose **Edit the look...** Pick the camera and the screens. The free NDI runtime must be installed, and the phone must be on the same network with its camera app open.
+1. Right-click it and choose **Edit the look...** Pick the camera and the screens. [NDI's free runtime](https://downloads.ndi.tv/SDK/NDI_SDK_Mac/libNDI_for_Mac.pkg) must be installed, and the phone must be on the same network with its camera app open.
 2. Press it to show the camera. Press it again to go back to normal.
 
 ![Editing a camera cue](guide/camera-cue.jpg)
@@ -532,7 +538,7 @@ Any change to what the app does updates the guide above in the same pull request
 
 - macOS 14 or later.
 - To build: Xcode 26 or the matching Command Line Tools (Swift 6.2, macOS 26 SDK).
-- Optional: Blackmagic Desktop Video for DeckLink output, and the NDI runtime from [ndi.video](https://ndi.video) (it comes with the free NDI SDK for Apple) for NDI. NDI® is a registered trademark of Vizrt NDI AB.
+- Optional: Blackmagic Desktop Video for DeckLink output, and [NDI's free runtime for Mac](https://downloads.ndi.tv/SDK/NDI_SDK_Mac/libNDI_for_Mac.pkg) for NDI ([ndi.video](https://ndi.video)). An app that carries its own copy of NDI, such as ProPresenter, does not count. NDI® is a registered trademark of Vizrt NDI AB.
 
 ## Building
 

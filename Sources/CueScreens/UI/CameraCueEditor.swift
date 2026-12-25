@@ -36,6 +36,7 @@ struct CameraCueEditor: View {
     var store = Store.shared
     @State private var nearby: [MediaRef] = []
     @State private var dragFrom: Double?
+    @State private var ndiMissing = NDIFeed.runtime == nil
 
     /// Public domain.
     private static let sample = "Amazing grace how sweet the sound\nThat saved a wretch like me"
@@ -141,8 +142,8 @@ struct CameraCueEditor: View {
                 ForEach(nearby, id: \.path) { Text($0.name).tag($0.path) }
             }
             .labelsHidden()
-            if NDIFeed.runtime == nil {
-                Text("Phones need the free NDI runtime on this Mac.").font(Signal.bodySm).foregroundStyle(Signal.warning)
+            if ndiMissing {
+                NDIMissingNotice { ndiMissing = false }
             } else {
                 Text("Open the camera app on the phone, on the same network as this Mac, and it appears here.")
                     .font(Signal.bodySm).foregroundStyle(Signal.inkSubtle).fixedSize(horizontal: false, vertical: true)

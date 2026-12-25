@@ -813,6 +813,15 @@ enum BugfixSelfTest {
         PasswordGuard.reset()
         check("sec.remoteNoLocalStorage", !RemotePage.html.contains("localStorage.setItem"))
         check("names.ndiPrefix", NDIOutputs.prefix == "Innovation Screens ")
+        // Without the runtime, an NDI screen's error says why and where to get it; with it, there is no error.
+        let ndiScreen = ScreenConfig(name: "NDI check", output: .ndi(name: "NDI check", alpha: true))
+        NDIOutputs.shared.lastError = nil
+        NDIOutputs.shared.sync(screens: [ndiScreen])
+        check("ndi.missingSaysWhereToGetIt", NDIFeed.runtime == nil
+              ? NDIOutputs.shared.lastError?.contains(NDIRuntime.download.absoluteString) == true && NDIOutputs.shared.running.isEmpty
+              : NDIOutputs.shared.lastError == nil && NDIOutputs.shared.running[ndiScreen.id] != nil)
+        NDIOutputs.shared.sync(screens: [])
+        NDIOutputs.shared.lastError = nil
         // The rename from Churchfront Screens: an older library folder stays in use, and only an old-named app moves.
         let names = FileManager.default.temporaryDirectory.appendingPathComponent("names-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: names, withIntermediateDirectories: true)
