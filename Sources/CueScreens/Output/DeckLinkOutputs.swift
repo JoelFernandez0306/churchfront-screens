@@ -93,8 +93,44 @@ final class DeckLinkOutputs {
     private var failed: [Key: Config] = [:]       // do not retry a failed open until the config changes
     private var status: [Key: String] = [:]       // what each output is doing, joined per screen into `running`
 
+    private var lastScreens: [ScreenConfig] = []
+    private var retryQueued = false
+    private var lastLogged = ""
+
     init() {
         refreshDevices()
+    }
+
+    /// An output that would not open (the box is unplugged, or another presentation app still holds it) is tried
+    /// again every ten seconds, so it starts by itself once the device is free.
+    private func retryLater() {
+        guard builtWithSDK, !failed.isEmpty, !retryQueued else { return }
+        retryQueued = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+            MainActor.assumeIsolated {
+                let me = DeckLinkOutputs.shared
+                me.retryQueued = false
+                guard !me.failed.isEmpty else { return }
+                me.failed = [:]
+                me.sync(screens: me.lastScreens)
+            }
+        }
+    }
+
+    /// A running output stopped taking frames, as when its cable is pulled: let it go and try it again.
+    fileprivate func lost(_ sink: AnyObject) {
+        guard let (k, out) = outputs.first(where: { $0.value.sink === sink }) else { return }
+        close(k, out)
+        failed[k] = out.config
+        publish()
+        retryLater()
+    }
+
+    /// Logs a problem once, not at every retry.
+    private func logOnce(_ s: String) {
+        guard s != lastLogged else { return }
+        lastLogged = s
+        Live.shared.log(s)
     }
 
     /// Re-reads the device list, for the settings screen.
@@ -119,6 +155,7 @@ final class DeckLinkOutputs {
     }
 
     func sync(screens: [ScreenConfig]) {
+        lastScreens = screens
         var wanted: [Key: Config] = [:]
         var claimed = Set<Int>()                    // one picture per connector: the first screen to ask gets it
         func want(_ k: Key, _ c: Config, _ s: ScreenConfig) {
@@ -162,6 +199,7 @@ final class DeckLinkOutputs {
             open(k, config, name: k.tile >= 0 ? "\(screenName) part \(k.tile + 1)" : screenName)
         }
         publish()
+        retryLater()
     }
 
     /// `running`, one line per screen: a group's parts joined.
@@ -198,6 +236,7 @@ final class DeckLinkOutputs {
     func closeAll() {
         for (k, out) in outputs { close(k, out) }
         failed = [:]
+        lastScreens = []
         publish()
     }
 
@@ -220,7 +259,7 @@ final class DeckLinkOutputs {
                     why += " Its \(p) profile can key: use Keying profile in Screens, or send fill and key to two outputs."
                 }
                 lastError = "\(name): \(why)"
-                Live.shared.log("DeckLink: \(name) did not open: \(why)")
+                logOnce("DeckLink: \(name) did not open: \(why)")
                 return nil
             }
             return (handle, Int(w), Int(h))
@@ -260,6 +299,7 @@ final class DeckLinkOutputs {
             status[k] = "\(label(config.device)) · \(Self.modeTitle(config.mode))" + (config.keyer ? " · fill and key" : "")
         }
         lastError = nil
+        lastLogged = ""
         Live.shared.log("DeckLink: \(name) on \(status[k] ?? label(config.device))")
     }
 
@@ -311,6 +351,9 @@ final class DeckLinkSink: FrameSink, Closable, @unchecked Sendable {
                     }
                 }
             }
+            if failures == 120 {
+                DispatchQueue.main.async { MainActor.assumeIsolated { DeckLinkOutputs.shared.lost(self) } }
+            }
         } else {
             failures = 0
         }
@@ -354,6 +397,9 @@ final class FillKeySink: FrameSink, Closable, @unchecked Sendable {
                         Live.shared.log("DeckLink: \(msg)")
                     }
                 }
+            }
+            if failures == 120 {
+                DispatchQueue.main.async { MainActor.assumeIsolated { DeckLinkOutputs.shared.lost(self) } }
             }
         } else {
             failures = 0

@@ -1,36 +1,24 @@
-# Blackmagic DeckLink SDK
+# Blackmagic Desktop Video interface files
 
-CueScreens sends screens to Blackmagic DeckLink and UltraStudio devices
-through the Desktop Video SDK. The SDK is not included here, because
-Blackmagic asks each developer to download it after filling in a short form.
-Without it the app still builds and runs; DeckLink screens simply report that
-DeckLink output is not built in.
+Innovation Screens sends screens to Blackmagic DeckLink and UltraStudio devices
+through the Desktop Video driver. `include/` holds the interface files for that
+driver, so every build has Blackmagic output.
 
-## Adding the SDK
+- Version: Desktop Video SDK 12.0, macOS. Newer drivers keep these interfaces.
+- License: at the top of each file. It allows anyone to use, copy and
+  distribute the files as long as that notice stays in them, so do not remove it.
+- Source: the copy OBS Studio publishes,
+  https://github.com/obsproject/obs-studio/tree/31.0.0/plugins/decklink/mac/decklink-sdk
 
-1. Go to Blackmagic Design's developer page
-   (https://www.blackmagicdesign.com/developer/) and download the
-   **Desktop Video SDK** (the "Blackmagic Desktop Video SDK" for macOS).
-2. Unzip it. Copy everything in its `Mac/include/` folder into this
-   folder's `include/` folder, so that this file exists:
-   `Vendor/DeckLinkSDK/include/DeckLinkAPI.h`
-   (`DeckLinkAPIDispatch.cpp` must be copied too; the bridge compiles it.)
-3. Install the **Desktop Video** drivers from Blackmagic's support page
-   (https://www.blackmagicdesign.com/support/), then restart the Mac if the
-   installer asks. Approve the system extension in System Settings, Privacy
-   and Security, if macOS asks.
-4. Rebuild:
+To use a newer SDK, replace the files with those from its `Mac/include` folder
+after reading the license in them: later versions may have different terms. The
+bridge in `Sources/DeckLinkBridge` handles SDK 11 and later.
 
-   ```
-   swift build
-   ```
+## The driver
 
-   The bridge in `Sources/DeckLinkBridge` checks for `DeckLinkAPI.h` and
-   compiles the real driver when it is there.
+Each Mac with a Blackmagic device needs **Desktop Video** from Blackmagic's
+support page (https://www.blackmagicdesign.com/support/). Approve its system
+extension in System Settings, Privacy and Security, if macOS asks, and open
+Innovation Screens again. Nothing from Blackmagic is needed on other Macs.
 
-## Checking it worked
-
-In the app's screen settings, the DeckLink section lists each device by name
-and says whether it can do fill and key. If it says DeckLink output is not
-built in, the headers were not found: check the path in step 2. If it says
-the driver is not installed, repeat step 3.
+Screen setup lists each device by name and says whether it can do fill and key.
