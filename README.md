@@ -9,6 +9,11 @@ Innovation Church's own version of [Churchfront Screens](https://github.com/Chur
 [Churchfront](https://churchfront.com) and changed for this church under the Apache 2.0 license. It shares its icon
 style with the church's other apps (Innovation Video, Lyrics and Lighting).
 
+## User guide
+
+How to use every part of the app, with pictures, starts at [Quick start for a Sunday](#1-quick-start-for-a-sunday) below.
+The same guide as a PDF: [Innovation-Screens-Guide.pdf](guide/Innovation-Screens-Guide.pdf).
+
 ## Download
 
 The church's build is on this fork's [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest)
@@ -31,6 +36,493 @@ It runs on Macs with Apple silicon (M1 or later), macOS 14 or later. Building fr
 - **Following the band:** slides can follow a playback app, MIDI section markers, the guide track or the lead vocal.
 - **Claude:** a connector lets Claude build a Sunday (songs, sermon slides from the pastor's notes, the service order,
   themes and graphics) and run the screens when asked. Every change can be undone.
+
+<!-- guide:intro Innovation Screens puts lyrics, scripture, sermon slides, pictures, video and announcements on every screen in the room, the stage and the stream. It is the church's own presentation app for the Mac. -->
+<!-- guide:start -->
+
+## 1. Quick start for a Sunday
+
+1. Open Innovation Screens. It opens on the service.
+2. Check you are in **Show** mode (the switch at the top, or Control Command 1).
+3. Under **Service** on the left, pick today's service.
+4. Look at the **Outputs** on the right: they show what each screen is getting right now.
+5. Click a slide to put it up. Press the **space bar** for the next one.
+6. When something should come down, press **F1** to clear everything, or **F6** to go to the church logo.
+
+| If you need to | Press |
+|---|---|
+| Next slide | Space, Right or Down |
+| Previous slide | Left or Up |
+| Jump to the chorus | C (V verse, B bridge, P pre-chorus, T tag, I intro, E ending) |
+| Take the words down, keep the background | F2 |
+| Take everything down | F1 |
+| Next or previous item in the service | Command Down, Command Up |
+
+## 2. The words this app uses
+
+| Word | Meaning |
+|---|---|
+| **Presentation** | A song, sermon, scripture reading or announcement loop. It is made of slides. |
+| **Playlist (service)** | The presentations for one service, in order. |
+| **Screen** | One place a picture goes: the front screens, the stage TV, the stream. |
+| **Layer** | Media, Slide, Announcements, Overlays and Messages sit on top of each other. Each can be cleared by itself. |
+| **Look** | One switch that decides which layers, and which style, every screen shows. |
+| **Theme** | How words look: font, size, color and where they sit. |
+| **Overlay** | A picture, video or design that stays over the slides, such as a logo. |
+| **Message** | A short notice, such as a call for a parent. |
+| **Macro** | A button that does several things at once. |
+| **Live** | On the screens right now. |
+
+## 3. Installing and updating
+
+You need a Mac with Apple silicon (M1 or later) and macOS 14 or later.
+
+1. Download `Innovation-Screens.zip` from the [releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) and unzip it.
+2. Drag **Innovation Screens** into Applications and open it.
+3. The first time, macOS blocks it. Go to System Settings, Privacy and Security, and press **Open Anyway**.
+4. If macOS asks to use your Documents folder, allow it. The library is kept there.
+
+**Updates:** choose **Check for Updates** in the app menu and press **Install now**. Otherwise a new version installs by itself between 2 and 4 in the morning. It never installs while something is on the screens.
+
+## 4. A tour of the window
+
+![Show mode: the service on the left, slides in the middle, and the screens on the right](guide/show.jpg)
+
+- **Left:** the **Service** being run and the **Library** with everything you have.
+- **Middle:** the slides. The live one is outlined.
+- **Right:** the **Outputs** (a small picture of every screen), with **Overlays** and **Macros** in tabs below.
+- **Top bar:** the mode switch, the look, previous and next, and the clear buttons. A clear button shows a mark while its layer is on. Rest the pointer on any icon to see what it does.
+
+### The four modes
+
+| Mode | For | Key |
+|---|---|---|
+| **Show** | Running the service. Volunteers stay here. | Control Command 1 |
+| **Edit** | Building slides, macros and looks during the week. | Control Command 2 |
+| **Stream** | Sending the live stream from this Mac. Hidden until turned on. | Control Command 3 |
+| **Setup** | Plugging in screens, cameras, sound, MIDI and the network. | Control Command 4 |
+
+**Command M** flips between Show and Edit.
+
+### Panels you can show or hide
+
+| Panel | Key |
+|---|---|
+| Playlists | Option Command 0 |
+| Service strip | Option Command 1 |
+| Media browser | Option Command 2 |
+| Audio browser | Option Command 3 |
+| Program and Next monitors | Option Command P |
+
+![The media browser open along the bottom](guide/media.jpg)
+
+## 5. Running a service
+
+- **Click a slide** to put it up.
+- The slides of the whole service are in one long page. Scroll freely: the view goes back to the live slide when you click one or press Next.
+- **Double-click** an item in the service to start it. Click once just to look.
+- Next goes on into the following song at the end of an item. Announcement loops are skipped, so start those with a click.
+
+![A song live on the screens](guide/live.jpg)
+
+### Clearing
+
+| Button | Key | Takes down |
+|---|---|---|
+| Clear all | F1 | Everything |
+| Slide | F2 | The words |
+| Media | F3 | Background pictures and video |
+| Overlays | F4 | Logos and other overlays |
+| Messages | F5 | Messages |
+| To logo | F6 | Everything, then shows the logo |
+
+Choose the logo once in Settings, General. With none chosen, To logo goes to black.
+
+### Playing a video slide
+
+The live slide gets a small play bar: pause, time left, and a bar to drag to another time. Clicking the next slide ends the video.
+
+### Slides that change by themselves
+
+Each presentation has a **seconds** box in its header, left of its settings button. Click it, type 10, and press **Set**. Click a slide to start. The slides go around, 10 seconds each, until you click something else. **0** turns it off.
+
+![The slide show timer in a presentation's header](guide/rotate.jpg)
+
+### By the clock
+
+The clock strip shows what will happen with nobody pressing anything: countdowns, timed slides and music. Open it to **Hold** something, or **Fire now**.
+
+### Locking down Show mode
+
+**Customize Show Mode...** (View menu) chooses what volunteers can touch. Click any part to switch it between open, locked and hidden, then press **Done**. Next, Previous and Clear all always work.
+
+![Customizing Show mode](guide/customize.jpg)
+
+## 6. Building a service
+
+### Make the playlist
+
+![A service with headers](guide/service.jpg)
+
+1. Open the playlists at the top left and press **+**, then **New playlist**.
+2. Name it for the day.
+3. Open the **Library** tab and drag songs into the service, or right-click a song and choose **Add to playlist**.
+4. Drag items to put them in order.
+
+### Headers and placeholders
+
+Right-click the empty space below the playlist:
+
+- **Add header** divides the service, such as Pre-service, Worship and Message. Dragging a header moves everything under it.
+- **Add placeholder** keeps a spot, such as "Sermon", until the slides are ready. Drop a presentation on it later.
+
+Right-click a header to give it a color or a **Macro**. The macro runs when that part of the service starts, so the look can change by itself.
+
+### Bring in a plan
+
+In **Settings, General** connect **Planning Center** or the **church website** once. Then open **Import...** (Command I), find the service and make its playlist. Songs are matched to your library by CCLI number and then by title.
+
+### Take a service to another Mac
+
+Select playlists or presentations in the Library, then right-click and choose **Export**. The file includes their media. Drop it on the Library of the other Mac.
+
+## 7. Songs and slides
+
+### Add a song from lyrics
+
+![New song from lyrics](guide/new-song.jpg)
+
+1. Choose **New Song from Lyrics...** (Shift Command N).
+2. Type the title, CCLI number and author.
+3. Paste the words. Put section names on their own line, such as `[Verse 1]` or `Chorus`. A blank line starts a new slide.
+4. Press **Create**.
+
+### Import songs
+
+![The Import window](guide/import.jpg)
+
+**Import...** (Command I) takes ProPresenter 6 and 7 files, Keynote, plain text, SongSelect lyrics, ChordPro and OpenLyrics. Pictures, a zip of pictures or a PDF come in as one presentation. Songs you already have are skipped.
+
+**Moving from ProPresenter:** press **Import everything**. It brings every library, playlist, prop, picture, video and sound over in one step. ProPresenter's files are only read, and your library is backed up first. Themes, looks, stage layouts and macros don't come over.
+
+### Edit slides
+
+![Editing slides in Edit mode](guide/edit.jpg)
+
+Switch to **Edit** mode and open a presentation. Click a slide to see its words and what it does when it goes live. Double-click it, or press **Edit**, for the slide editor.
+
+![The slide editor](guide/editor.jpg)
+
+- Double-click words to type on the slide.
+- Drag an object to move it and its handles to size it. Hold **Shift** to keep its shape.
+- **Add** puts in a text box, a shape, or a picture or video. You can also drag a file straight onto the slide.
+- The bar above the slide sets font, size, color, alignment and readability (outline, bar behind the words, shadow).
+- **Edit as text** shows all the words as plain text. Change them and press **Apply**.
+- **More** opens the full editor, with arrangements, builds, transitions and actions.
+- **Command Z** undoes. **Done** closes.
+
+Right-click a slide in the grid to copy, paste, duplicate, disable or delete it, or to add a new one after it.
+
+### Arrangements
+
+An arrangement is the order you sing the sections. Open the presentation's settings, make a **New arrangement**, and click or drag sections in, as many times as you sing them. The words are only written once, so fixing a typo fixes every chorus.
+
+![Building an arrangement](guide/arrangement.jpg)
+
+### Chords
+
+Right-click a song and choose **Edit chords**.
+
+![The chord editor](guide/chords.jpg)
+
+- Click the words to add a chord. Drag it to move it. Click it to change it.
+- Pick a chord at the top once to place it many times.
+- **Copy chords to** puts one verse's chords on the others.
+- Change the key to move every chord. **Done** closes; changes save as you go.
+
+Chords show on stage screens only.
+
+### Scripture
+
+![The Bible window](guide/bible.jpg)
+
+1. Choose **Bible...** (Shift Command B).
+2. Type a reference, such as `John 3:16` or `1 Cor 13:4-7; Psalm 23`. Short names work.
+3. Set how many words go on a slide and whether verse numbers show.
+4. Press **Show now**, **Add to service** or **Make slides**.
+
+The King James Version is built in.
+
+## 8. Pictures, video and sound
+
+### The media browser
+
+Open it with Option Command 2. **Library** holds what you added, **Cameras and inputs** shows live sources, and **Folders** shows folders on this Mac without copying them.
+
+- **Click** a picture or video to play it behind the words.
+- **Drag** it onto a slide to play with that slide. In Edit mode, dropping it on the slide itself places it as an object.
+- **Right-click** for loop, mute, collections, **Use as logo**, and **Show on** to pick which screens show it.
+
+### Adjusting a picture or video
+
+![Edit media](guide/edit-media.jpg)
+
+Right-click it and choose **Edit**. Drag a corner to size it or a side to stretch it. You can also zoom, flip, change color, blur a busy background, trim a video, and set its speed, volume and what happens at the end.
+
+### Music
+
+![The audio browser](guide/audio.jpg)
+
+Open the audio browser with Option Command 3. Make a **New music playlist** for walk-in music and drop files on it. Double-click to play. **Shuffle**, **Loop** and **Crossfade** are per playlist. **Fade out** ends it gently.
+
+The **mixer** under the outputs has faders for Music, Video and Main. Double-click a fader to put it back to normal.
+
+## 9. Overlays, messages and timers
+
+### Overlays
+
+![The Overlays tab](guide/overlays.jpg)
+
+Press **Add** in the Overlays tab for a picture or video, a blank one to design, or ProPresenter's props. Click one to show it and again to take it off. **Shows on** picks the screens. This is how a center screen can keep a cross or logo while the side screens show lyrics.
+
+### Messages
+
+![Messages](guide/messages.jpg)
+
+Fill in the blanks, such as the child's name in "Parent of {Child}", and press **Show**. **Hide** takes it down. **Stage message** sends words only to the people on stage, with ready ones such as **Wrap it up** and **Two minutes**.
+
+### Timers
+
+![Timers](guide/timers.jpg)
+
+| Kind | Does |
+|---|---|
+| Countdown | Counts down from a length of time |
+| Count down to a time | Counts down to a clock time |
+| Count down to the next service | Uses the service times in Settings, General |
+| Elapsed | Counts up |
+
+Press **Start**, **Stop** or **Reset**. Add or change timers and messages in **Settings, Timers, Messages, Overlays**. Drag a timer onto a slide to start it when that slide goes live.
+
+## 10. Macros
+
+![Editing a macro in Edit mode](guide/macros.jpg)
+
+A macro does several things with one press, such as switch to the Worship look, clear announcements and start a timer.
+
+1. In **Edit** mode open **Macros** and press **New macro**.
+2. Name it and pick a color and icon.
+3. Add steps from the list: looks, clears, slides, timers, media, messages, music, stage layouts, MIDI and more. Drag them into order. **Wait** pauses between steps.
+4. Press **Run now** to try it.
+
+**A moment of the service:** tick this for macros like Worship or Sermon, and the button stays lit until the next moment runs.
+
+In Show mode the macros are in a tab under the outputs. **Number keys 1 to 9, and 0,** run the first ten. Right-click one and choose **Edit macro** to change it. Drag a macro onto a slide to run it with that slide.
+
+## 11. Looks, themes and stage layouts
+
+Open the window with **Shift Command L**. It can stay open beside the main one.
+
+### Looks
+
+![Looks](guide/looks.jpg)
+
+A look says what every screen shows. For each screen, choose the layers it shows, the theme for its words, and whether it uses a **lower third** (words in a bar at the bottom, for the stream). Scripture and sermon pictures can have their own place on the stream.
+
+Switch looks from the menu in the top bar, or with a macro.
+
+### Themes
+
+![Themes](guide/themes.jpg)
+
+A theme sets the font, size, color, alignment, text box and background. Choose which kinds of presentation use it by default. Changing a theme changes every slide that uses it.
+
+### Stage layouts
+
+![Stage layouts](guide/stage.jpg)
+
+What the band and pastor see: current and next words, notes, chords, clock, timers and stage messages.
+
+- **Add item**, then drag it and size it by its corner.
+- Right-click an item for its font, size, color and where its words sit.
+- **Show on stage now** puts it up. Drag a layout onto a slide to switch when that slide goes live.
+
+### Lower thirds
+
+![Lower thirds](guide/lower-thirds.jpg)
+
+Design the bar used on the stream: its position, color, logo, words and how it comes in. Then pick it for a screen in a look.
+
+## 12. Setting up screens
+
+### Connect a screen
+
+![Screen Setup](guide/screen-setup.jpg)
+
+1. Plug in the display. Open **Screen setup** from the top bar.
+2. Pick a screen, such as Front Screens, and choose its **output**: a display, a window, a Blackmagic device or NDI.
+3. Turn the screen on.
+
+> Choosing a display covers it straight away. Don't choose the one you are working on.
+
+- **Command 1** shows or hides every output at once.
+- Right-click any screen's picture to edit how it looks, open its settings, or **add a screen like it** (useful for two matching side screens).
+- If a display is unplugged, the app says so and uses it again when it comes back.
+
+### Canvases
+
+A canvas spreads one picture across several screens, such as three LED walls. Make one in Edit mode, under **Canvases**, and list its screens from left to right.
+
+![Canvases](guide/canvases.jpg)
+
+### Baptism Cue and other cameras
+
+**Baptism Cue**, in the left column, shows a phone's camera on the side screens with the words in a bar below.
+
+1. Right-click it and choose **Edit the look...** Pick the camera and the screens. The free NDI runtime must be installed, and the phone must be on the same network with its camera app open.
+2. Press it to show the camera. Press it again to go back to normal.
+
+![Editing a camera cue](guide/camera-cue.jpg)
+
+It never changes what the live stream shows.
+
+## 13. Setup: sound, MIDI, network and following
+
+Setup (Control Command 4) has a page for each kind of connection.
+
+### Video out and Video in
+
+![Setup, Video out](guide/setup-video-out.jpg)
+
+**Video out** lists every port and which screen feeds it, with a **test pattern**. **Video in** lists cameras, capture cards and NDI sources, and holds the switch for sending the stream from this Mac.
+
+### Audio
+
+![Setup, Audio](guide/setup-audio.jpg)
+
+Choose where the app's sound goes, and which inputs are the guide track, the lead singer and the sound for recording.
+
+### MIDI
+
+![Setup, MIDI](guide/setup-midi.jpg)
+
+Shows which MIDI is heard, what each note does, and a monitor of what just came in. **Triggers** tie a note to an action: press **Learn** and send the note.
+
+### Network
+
+![Setup, Network](guide/setup-network.jpg)
+
+- **Accept control from other computers** lets an iPad running Innovation Lyrics, a Stream Deck on another computer or a phone reach this Mac. List their addresses to allow only those.
+- **Phone remote** needs a password set here. The page shows the address to open on the phone.
+- **Try a command** tests words such as `next`, `clear all`, `look Service` or `macro Sermon`.
+
+### Sync and timecode: slides that follow the band
+
+![Setup, Sync and timecode](guide/setup-sync.jpg)
+
+A click always wins over these.
+
+| Follower | How it works |
+|---|---|
+| **Innovation Lyrics** | Already on. The song needs the same name in both apps, with sections marked in Lyrics. Loops and jumps are followed too. |
+| **Sections from MIDI** | A note at each section puts that section up. |
+| **Guide track** | The app hears the spoken "Verse 2" or "Chorus" and changes the section. |
+| **Follow the singer** | The app listens to the lead vocal and moves on at the last words. |
+| **Follow ProPresenter** | Shows the same slide ProPresenter has up, for running side by side. |
+
+**Slides come up** sets how early each slide appears. Raise it if words feel late.
+
+**Adjust Timing...** (Option Command T) shows every slide on the song's timeline so you can nudge one or all of them.
+
+## 14. Recording and streaming
+
+![The Record tool](guide/record.jpg)
+
+- **Record** (Edit mode, Screens and tools): choose a screen and its sound, then press **Record**. The file goes to the Movies folder.
+- **Stream mode** makes this Mac send the live stream. Turn it on in Setup, Video in. Then pick the input, the stream screen, and the destinations with their stream keys, and press **Go live**. **End broadcast** stops every destination.
+
+> At this church OBS runs the live stream, so Stream mode stays off.
+
+Streaming from this Mac needs the free `ffmpeg` tool installed.
+
+## 15. Working with Claude
+
+In **Settings, Connections** press **Add to Claude** and choose Install in the Claude app. Then ask for things in plain words, such as "build Sunday's service with these four songs" or "make slides from the pastor's notes". It asks you first before deleting anything or going live. In Edit mode, **Changes today** lists what was changed, and any one can be taken back.
+
+## 16. Settings
+
+Innovation Screens menu, **Settings...** (Command comma).
+
+![Settings](guide/settings.jpg)
+
+| Page | What is there |
+|---|---|
+| Video Outputs | Screens and where they go |
+| Audio | Sound output, guide track, singer and recording inputs |
+| Automation and Control | Followers, MIDI, network control and triggers |
+| Connections | Claude and picture-making keys |
+| Library and Backups | Where the library is, backups, missing media |
+| General | Service times, transitions, logo, Planning Center, church website, updates |
+| Looks and Themes | Looks, themes, stage layouts and lower thirds |
+| Macros | Every macro |
+| Timers, Messages, Overlays | Add and change them |
+
+### Backups
+
+![Library and Backups](guide/settings-library.jpg)
+
+A copy of your slides and settings is saved every day. **Back up now** makes one by hand, and **Restore...** goes back to one. Pictures and videos are not in the backup, so keep them in a safe folder. This page also lists missing media, with **Locate...** to find each file.
+
+## 17. When something is wrong
+
+| Problem | Try this |
+|---|---|
+| Nothing on a screen | Press Command 1 in case outputs are hidden. Check the screen's output in Screen setup and the cable. |
+| The words don't show on one screen | Check the look: does that screen show the Slide layer? |
+| Something is stuck on the screens | F1 clears everything. Check Overlays and Messages. |
+| Slides move by themselves | A follower or the slide show seconds is on. Look at Setup, Sync and timecode, and the seconds in the header. |
+| Slides don't follow the song | Is the song's name the same as in Innovation Lyrics? Are its sections marked there? |
+| A button is locked or missing | Show mode is customized. View menu, Customize Show Mode. |
+| Pictures or videos are missing | Settings, Library and Backups, then Locate. |
+| No sound | Check the mixer's Main fader and the sound output in Setup, Audio. |
+| The app says it could not open its settings file | Allow the Documents folder in System Settings, Privacy and Security, Files and Folders. Quit and open the app again. |
+| Something was changed by mistake | Command Z, or restore yesterday's backup. |
+
+## 18. Keyboard shortcuts
+
+| Key | Does |
+|---|---|
+| Space, Right, Down | Next slide |
+| Left, Up | Previous slide |
+| Command Down / Up | Next / previous item |
+| C V B P T I E | Chorus, verse, bridge, pre-chorus, tag, intro, ending |
+| 1 to 9, 0 | Run one of the first ten macros (Show mode) |
+| F1 | Clear all |
+| F2 F3 F4 F5 | Clear slide, media, overlays, messages |
+| F6 | To logo |
+| Command 1 | Show or hide every output |
+| Control Command 1 2 3 4 | Show, Edit, Stream, Setup |
+| Command M | Flip between Show and Edit |
+| Shift Command N | New song from lyrics |
+| Command I | Import |
+| Shift Command B | Bible |
+| Shift Command L | Looks, themes and stage |
+| Option Command T | Adjust timing |
+| Option Command 0 1 2 3 | Playlists, service, media, audio |
+| Option Command P | Program and Next monitors |
+| Command F | Search the library |
+| Command Z, Shift Command Z | Undo, redo |
+| Command , | Settings |
+
+**Help, Innovation Screens Help** shows the main keys inside the app.
+
+<!-- guide:end -->
+
+## Keeping the guide current
+
+Any change to what the app does updates the guide above in the same pull request. The guide is the text between the
+`guide:start` and `guide:end` comments, and its pictures are in `guide/`. Make the PDF again with
+`python3 Tools/guide/build_pdf.py .` and see [Tools/guide](Tools/guide/README.md) for taking new pictures.
 
 ## Requirements
 
