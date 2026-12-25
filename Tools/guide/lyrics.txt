@@ -1,5 +1,19 @@
+sh | python3 Tools/guide/prepare.py lyrics /tmp/lyrics
+display | 1920 | 1200
 launch | $LYRICS | BOOTH_TRACKS_LIBRARY=/tmp/lyrics
 windows
-shot | first | screen
+place | | 40 | 40 | 1500 | 940
+wait | 5
+shot | playback | screen
 tree
 menus
+key | cmd+,
+wait | 2
+windows
+shot | settings | screen
+tree
+close | Settings
+click | Triggers
+wait | 2
+shot | triggers | screen
+tree

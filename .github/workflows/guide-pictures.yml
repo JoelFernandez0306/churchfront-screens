@@ -28,7 +28,7 @@ jobs:
         run: |
           swiftc -O Tools/guide/tour.swift -o /tmp/tour
           B=$(ls -d "$PWD"/app/*.app/Contents/MacOS/* | head -1); ls app/*.app/Contents/MacOS
-          python3 Tools/guide/prepare.py ${{ matrix.app }} || true
+          defaults write com.apple.dock autohide -bool true; killall Dock || true
           sed -e "s#\$LIGHTS#$B#;s#\$LYRICS#$B#;s#\$SCREENS#$B#" Tools/guide/${{ matrix.app }}.txt > /tmp/steps.txt
           /tmp/tour /tmp/steps.txt /tmp/shots || true
       - name: Pictures

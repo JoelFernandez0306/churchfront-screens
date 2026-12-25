@@ -1,5 +1,22 @@
+display | 1920 | 1200
 launch | $SCREENS | CUESCREENS_LIBRARY=/tmp/screens
 windows
 shot | first | screen
 tree
 menus
+quit
+sh | python3 Tools/guide/prepare.py screens /tmp/screens
+launch | $SCREENS | CUESCREENS_LIBRARY=/tmp/screens
+place | | 20 | 30 | 1600 | 980
+key | ctrl+cmd+1
+wait | 2
+shot | show | screen
+tree
+key | ctrl+cmd+2
+wait | 2
+shot | edit | screen
+tree
+key | ctrl+cmd+4
+wait | 2
+shot | setup | screen
+tree

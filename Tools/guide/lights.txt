@@ -1,5 +1,20 @@
+display | 1920 | 1200
 launch | $LIGHTS | BOOTH_LIGHTS_LIBRARY=/tmp/lights
 windows
 shot | first | screen
-tree
 menus
+place | | 40 | 40 | 1500 | 940
+tree
+shot | design-empty
+menu | Window | Two Windows
+wait | 2
+windows
+shot | one-window
+tree
+click | Fixtures
+shot | fixtures-empty
+tree
+press | Add the Church's Whole Setup
+wait | 3
+shot | after-setup | screen
+tree

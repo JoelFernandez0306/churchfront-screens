@@ -104,6 +104,15 @@ for line in steps {
         p.environment = env; try? p.run(); app = p; pid = p.processIdentifier; sleep(8)
         NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateIgnoringOtherApps])
     case "quit": app?.terminate(); sleep(2)
+    case "sh":       // sh | command: anything the tour needs from the shell between steps
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/bash"); p.arguments = ["-c", arg(1)]
+        try? p.run(); p.waitUntilExit(); ok = p.terminationStatus == 0
+    case "display":  // display | w | h: the main display's size, or the largest one that fits in it
+        let id = CGMainDisplayID(), modes = (CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode]) ?? []
+        print("modes \(Set(modes.map { "\($0.width)x\($0.height)" }).sorted())")
+        if let m = modes.filter({ $0.width <= Int(num(1)) && $0.height <= Int(num(2)) }).max(by: { $0.width * $0.height < $1.width * $1.height }) {
+            ok = CGDisplaySetDisplayMode(id, m, nil) == .success; sleep(2)
+        }
     case "wait": sleep(Double(arg(1)) ?? 1)
     case "front": NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateIgnoringOtherApps])
     case "place":    // place | window | x | y | w | h
