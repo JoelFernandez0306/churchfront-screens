@@ -1936,6 +1936,12 @@ enum BugfixSelfTest {
                       pictures.appendingPathComponent("adjust_slide.png"))
     }
 
+    /// Takes a press while its window is in the back: a build machine's window may never come to the front, and
+    /// macOS then uses the first press only to bring it there.
+    private final class PressableView: NSHostingView<AnyView> {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+
     /// Drags the theme's right handle with mouse events sent to a real window. The still sides must not move, the
     /// pulled one must follow the pointer, and the theme must be saved once, at the end.
     private static func adjustBoxByMouse(_ check: (String, Bool) -> Void) async {
@@ -1948,7 +1954,8 @@ enum BugfixSelfTest {
             .frame(width: size.width, height: size.height)
         let w = NSWindow(contentRect: NSRect(x: 80, y: 80, width: size.width, height: size.height), styleMask: [.titled], backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false
-        w.contentView = NSHostingView(rootView: view)
+        w.contentView = PressableView(rootView: AnyView(view))
+        NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
         try? await Task.sleep(nanoseconds: 500_000_000)
         // The right handle, in window points from the bottom left; the canvas is drawn at half size.
@@ -1966,7 +1973,8 @@ enum BugfixSelfTest {
         await send(.leftMouseUp, 60)
         try? await Task.sleep(nanoseconds: 200_000_000)
         let b = held.theme.textBox
-        print("adjust.mouse: \(b), saves while dragging \(during), in all \(held.saves)")
+        print("adjust.mouse: \(b), saves while dragging \(during), in all \(held.saves), app active \(NSApp.isActive), window key \(w.isKeyWindow), "
+              + "under the pointer \(w.contentView?.hitTest(from).map { String(describing: type(of: $0)) } ?? "nothing")")
         check("adjust.mouseDrag", b.x == start.x && b.y == start.y && b.h == start.h && abs(b.w - start.w - 120) <= 2)
         check("adjust.savedOnce", during == 0 && held.saves == 1)
         w.close()
