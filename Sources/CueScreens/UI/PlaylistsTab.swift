@@ -140,7 +140,8 @@ final class PlaylistArrows {
     private(set) var moves = 0
     /// The last click was in the list.
     private(set) var clicked = false
-    @ObservationIgnored private weak var area: NSView?
+    /// Behind each showing of the list: the layouts of Show and Edit have one each, and they overlap while the mode changes.
+    @ObservationIgnored private let areas = NSHashTable<NSView>.weakObjects()
     @ObservationIgnored private var monitor: Any?
 
     var ready: Bool { clicked && picked != nil && UIState.shared.gate(.editLibrary) == .open }
@@ -153,8 +154,12 @@ final class PlaylistArrows {
     }
 
     func mouseDown(_ e: NSEvent) {
-        let inside = area.map { $0.window != nil && $0.window === e.window && $0.bounds.contains($0.convert(e.locationInWindow, from: nil)) } ?? false
+        let inside = showing(in: e.window).contains { $0.bounds.contains($0.convert(e.locationInWindow, from: nil)) }
         if clicked != inside { clicked = inside }
+    }
+
+    private func showing(in window: NSWindow?) -> [NSView] {
+        window == nil ? [] : areas.allObjects.filter { $0.window === window }
     }
 
     /// True when the key was for a playlist. At the top or bottom it still is, so holding the key never runs on into the slides.
@@ -164,7 +169,7 @@ final class PlaylistArrows {
             if clicked { clicked = false }
             return false
         }
-        guard ready, let id = picked, let area, area.window != nil, area.window === e.window else { return false }
+        guard ready, let id = picked, !showing(in: e.window).isEmpty else { return false }
         if Store.shared.stepPlaylist(id, by: up ? -1 : 1) { moves += 1 }
         return true
     }
@@ -173,7 +178,7 @@ final class PlaylistArrows {
     struct Area: NSViewRepresentable {
         func makeNSView(context: Context) -> NSView {
             let v = NSView()
-            PlaylistArrows.shared.area = v
+            PlaylistArrows.shared.areas.add(v)
             return v
         }
         func updateNSView(_ v: NSView, context: Context) {}
