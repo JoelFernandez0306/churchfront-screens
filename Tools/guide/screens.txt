@@ -1,22 +1,121 @@
 display | 1920 | 1200
 launch | $SCREENS | CUESCREENS_LIBRARY=/tmp/screens
 windows
-shot | first | screen
-tree
-menus
 quit
 sh | python3 Tools/guide/prepare.py screens /tmp/screens
 launch | $SCREENS | CUESCREENS_LIBRARY=/tmp/screens
-place | | 20 | 30 | 1600 | 980
+place | Innovation Screens | 20 | 30 | 1560 | 940
 key | ctrl+cmd+1
 wait | 2
-shot | show | screen
-tree
+shot | show
+key | space
+key | space
+wait | 2
+shot | live
+key | opt+cmd+2
+wait | 2
+shot | media
+key | opt+cmd+3
+wait | 2
+shot | audio
+key | opt+cmd+3
+key | opt+cmd+1
+wait | 1
+shot | service
+key | opt+cmd+1
+key | shift+cmd+n
+wait | 1.5
+shot | new-song
+press | Cancel
+key | cmd+i
+wait | 1.5
+shot | import
+press | Done
+key | shift+cmd+b
+wait | 1.5
+type | John 3:16
+wait | 1.5
+shot | bible
+press | Close
 key | ctrl+cmd+2
 wait | 2
-shot | edit | screen
-tree
+shot | edit
+press | Macros
+wait | 1
+shot | macros
+press | Looks
+wait | 1
+shot | edit-looks
+press | Canvases
+wait | 1
+shot | canvases
+press | Library
+wait | 1
+shot | library
+press | Service
+press | Tools
+wait | 1
+shot | tools
+press | Timers
+shot | timers
+press | Messages
+shot | messages
+press | Stage
+shot | stage-tool
+press | Sync
+shot | sync-tool
+press | Record
+shot | record
+press | Slide
+press | Edit#1
+wait | 2
+shot | editor
 key | ctrl+cmd+4
 wait | 2
-shot | setup | screen
-tree
+shot | setup-video-out
+press | Video in
+wait | 1.5
+shot | setup-video-in
+press | Audio
+wait | 1.5
+shot | setup-audio
+press | MIDI
+wait | 1.5
+shot | setup-midi
+press | Network
+wait | 1.5
+shot | setup-network
+press | Sync and timecode
+wait | 1.5
+shot | setup-sync
+key | ctrl+cmd+1
+key | shift+cmd+l
+wait | 2
+shot | looks | Looks, Themes and Stage
+press | Themes
+wait | 1
+shot | themes | Looks, Themes and Stage
+press | Stage layouts
+wait | 1
+shot | stage | Looks, Themes and Stage
+press | Lower thirds
+wait | 1
+shot | lower-thirds | Looks, Themes and Stage
+close | Looks, Themes and Stage
+menu | View | Customize Show Mode...
+wait | 1
+shot | customize
+press | Done
+key | cmd+,
+wait | 2
+windows
+shot | settings | Settings
+press | Library and Backups
+wait | 1
+shot | settings-library | Settings
+close | Settings
+press | Screens
+wait | 1
+shot | screens-menu
+windows
+menus

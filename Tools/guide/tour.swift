@@ -8,10 +8,11 @@ let steps = try! String(contentsOfFile: CommandLine.arguments[1], encoding: .utf
 let out = CommandLine.arguments[2]
 try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
 var app: Process?
+var misses = 0
 var pid: pid_t = 0
 var root: AXUIElement { AXUIElementCreateApplication(pid) }
 
-func sleep(_ s: Double) { RunLoop.current.run(until: Date().addingTimeInterval(s)) }
+func rest(_ s: Double) { RunLoop.current.run(until: Date().addingTimeInterval(s)) }
 func attr(_ e: AXUIElement, _ n: String) -> AnyObject? { var v: AnyObject?; return AXUIElementCopyAttributeValue(e, n as CFString, &v) == .success ? v : nil }
 func str(_ e: AXUIElement, _ n: String) -> String { (attr(e, n) as? String) ?? "" }
 func kids(_ e: AXUIElement) -> [AXUIElement] { (attr(e, "AXChildren") as? [AXUIElement]) ?? [] }
@@ -58,7 +59,7 @@ func find(_ q: String) -> AXUIElement? {
 func mouse(_ p: CGPoint, _ types: [CGEventType], button: CGMouseButton = .left, clicks: Int64 = 1) {
     for t in types {
         let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: button)
-        e?.setIntegerValueField(.mouseEventClickState, value: clicks); e?.post(tap: .cghidEventTap); sleep(0.06)
+        e?.setIntegerValueField(.mouseEventClickState, value: clicks); e?.post(tap: .cghidEventTap); rest(0.06)
     }
 }
 func click(_ p: CGPoint) { mouse(p, [.mouseMoved, .leftMouseDown, .leftMouseUp]) }
@@ -69,10 +70,10 @@ func key(_ s: String) {
     let parts = s.split(separator: "+").map(String.init)
     for m in parts.dropLast() { flags.insert(["cmd": .maskCommand, "shift": .maskShift, "opt": .maskAlternate, "ctrl": .maskControl][m]!) }
     guard let c = codes[parts.last!] else { print("no key \(s)"); return }
-    for down in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: c, keyDown: down); e?.flags = flags; e?.post(tap: .cghidEventTap); sleep(0.05) }
+    for down in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: c, keyDown: down); e?.flags = flags; e?.post(tap: .cghidEventTap); rest(0.05) }
 }
 func type(_ s: String) {
-    for ch in s { for down in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down); var u = Array(String(ch).utf16); e?.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u); e?.post(tap: .cghidEventTap) }; sleep(0.02) }
+    for ch in s { for down in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down); var u = Array(String(ch).utf16); e?.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u); e?.post(tap: .cghidEventTap) }; rest(0.02) }
 }
 func capture(_ name: String, _ r: CGRect?) {
     let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -101,9 +102,9 @@ for line in steps {
         let p = Process(); p.executableURL = URL(fileURLWithPath: arg(1))
         var env = ProcessInfo.processInfo.environment
         for kv in a.dropFirst(2) { let s = kv.split(separator: "=", maxSplits: 1).map(String.init); if s.count == 2 { env[s[0]] = s[1] } }
-        p.environment = env; try? p.run(); app = p; pid = p.processIdentifier; sleep(8)
-        NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateIgnoringOtherApps])
-    case "quit": app?.terminate(); sleep(2)
+        p.environment = env; try? p.run(); app = p; pid = p.processIdentifier; rest(8)
+        NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+    case "quit": app?.terminate(); rest(2)
     case "sh":       // sh | command: anything the tour needs from the shell between steps
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/bash"); p.arguments = ["-c", arg(1)]
         try? p.run(); p.waitUntilExit(); ok = p.terminationStatus == 0
@@ -111,10 +112,10 @@ for line in steps {
         let id = CGMainDisplayID(), modes = (CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode]) ?? []
         print("modes \(Set(modes.map { "\($0.width)x\($0.height)" }).sorted())")
         if let m = modes.filter({ $0.width <= Int(num(1)) && $0.height <= Int(num(2)) }).max(by: { $0.width * $0.height < $1.width * $1.height }) {
-            ok = CGDisplaySetDisplayMode(id, m, nil) == .success; sleep(2)
+            ok = CGDisplaySetDisplayMode(id, m, nil) == .success; rest(2)
         }
-    case "wait": sleep(Double(arg(1)) ?? 1)
-    case "front": NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateIgnoringOtherApps])
+    case "wait": rest(Double(arg(1)) ?? 1)
+    case "front": NSRunningApplication(processIdentifier: pid)?.activate(options: [])
     case "place":    // place | window | x | y | w | h
         if let w = window(arg(1)) {
             var p = CGPoint(x: num(2), y: num(3)), s = CGSize(width: num(4), height: num(5))
@@ -151,16 +152,20 @@ for line in steps {
     case "type": type(arg(1))
     case "set": if let e = find(arg(1)) { AXUIElementSetAttributeValue(e, "AXValue" as CFString, arg(2) as CFString) } else { ok = false }
     case "shot":     // shot | name | window title (empty: the main window) ; "screen" for all of it
-        sleep(0.5)
+        rest(0.5)
         if arg(2) == "screen" { capture(arg(1), nil) } else if let w = window(arg(2)) { capture(arg(1), frame(w)) } else { ok = false; capture(arg(1), nil) }
+        // TREES=1 lists what is on screen with each picture, to write the next steps from
+        if ProcessInfo.processInfo.environment["TREES"] != nil { for w in windows() { dump(w) } }
     case "shotel": if let e = find(arg(2)) { capture(arg(1), frame(e).insetBy(dx: -num(3), dy: -num(3))) } else { ok = false }
     case "windows": for w in windows() { print("W \(str(w, "AXTitle")) \(frame(w))") }
     case "tree": if arg(1).isEmpty { for w in windows() { dump(w) }; for k in kids(root) where str(k, "AXRole") != "AXWindow" && str(k, "AXRole") != "AXMenuBar" { dump(k) } } else if let w = window(arg(1)) { dump(w) }
     case "menus": if let m = attr(root, "AXMenuBar") { dump(m as! AXUIElement) }
     default: print("unknown step \(line)")
     }
-    sleep(0.45)
+    rest(0.45)
     print((ok ? "ok   " : "MISS ") + line)
+    // what was on screen instead, for the first few steps that missed
+    if !ok && ["press", "click", "rclick", "dclick", "showmenu", "menu", "set"].contains(cmd) { misses += 1; if misses <= 6 { for w in windows() { dump(w) } } }
     if app?.isRunning == false && cmd != "quit" { print("APP NOT RUNNING, code \(app?.terminationStatus ?? 0)") }
 }
 app?.terminate()

@@ -1,20 +1,98 @@
 display | 1920 | 1200
 launch | $LIGHTS | BOOTH_LIGHTS_LIBRARY=/tmp/lights
 windows
-shot | first | screen
-menus
-place | | 40 | 40 | 1500 | 940
-tree
-shot | design-empty
 menu | Window | Two Windows
 wait | 2
 windows
-shot | one-window
-tree
+place | Innovation Lighting | 40 | 40 | 1440 | 900
 click | Fixtures
-shot | fixtures-empty
-tree
 press | Add the Church's Whole Setup
+wait | 4
+shot | fixtures
+press | Add Fixtures...
+wait | 1.5
+shot | add-fixtures
+press | Cancel
+press | Fixture Types...
+wait | 1.5
+shot | fixture-types
+press | New Type
+wait | 1.5
+shot | fixture-type-edit
+press | Cancel
+press | Done
+click | Cues
+wait | 1
+shot | cues
+press | Sermon
+shot | cues-picked
+click | Live
+wait | 1
+shot | live-page
+press | Go
 wait | 3
-shot | after-setup | screen
-tree
+shot | live-on
+click | Program
+shot | program
+key | shift+cmd+o
+wait | 1.5
+shot | projects
+press | Done
+key | shift+cmd+l
+wait | 1.5
+shot | cue-window | Cue Window
+close | Cue Window
+menu | Window | DMX Monitor
+wait | 1.5
+shot | dmx-monitor | DMX Monitor
+close | DMX Monitor
+menu | Window | Control Log
+wait | 1.5
+shot | control-log | Control Log
+close | Control Log
+menu | Window | Two Windows
+wait | 2
+windows
+place | Live | 60 | 60 | 1200 | 800
+raise | Live
+shot | live-window | Live
+press | Edit
+wait | 1
+shot | live-edit | Live
+press | Edit
+raise | Innovation Lighting
+place | Innovation Lighting | 40 | 40 | 1440 | 900
+shot | design
+press | Pick
+wait | 1
+press | Top movers
+wait | 1
+shot | design-picked
+press | Effects
+shot | effects
+press | Save Cue
+shot | save-cue
+key | cmd+k
+press | Edit Stage
+shot | stage-plan
+press | Edit Stage
+key | cmd+,
+wait | 2
+windows
+shot | settings-outputs | Outputs
+press | Hue
+wait | 1
+shot | settings-hue | Hue
+press | MIDI
+wait | 1
+shot | settings-midi | MIDI
+press | Beat
+wait | 1
+shot | settings-beat | Beat
+press | Control
+wait | 1
+shot | settings-control | Control
+press | Song sections
+wait | 1
+shot | settings-sections | Song sections
+menus

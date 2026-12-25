@@ -2,6 +2,7 @@ name: Guide pictures
 on:
   push:
     branches: [claude/project-thread-jvm7z0]
+    paths: ['Tools/guide/**', .github/workflows/guide-pictures.yml]
 permissions:
   contents: read
 jobs:
@@ -10,8 +11,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26]
-        app: [lights, lyrics, screens]
+        include:
+          # these two also run on Intel, where machines are easier to get
+          - { app: lights, os: macos-15-intel }
+          - { app: lyrics, os: macos-15-intel }
+          - { app: screens, os: macos-14 }
+          - { app: screens, os: macos-15 }
     steps:
       - uses: actions/checkout@v4
       - name: Get the released app
@@ -31,7 +36,7 @@ jobs:
           B=$(ls -d "$PWD"/app/*.app/Contents/MacOS/* | head -1); ls app/*.app/Contents/MacOS
           defaults write com.apple.dock autohide -bool true; killall Dock || true
           sed -e "s#\$LIGHTS#$B#;s#\$LYRICS#$B#;s#\$SCREENS#$B#" Tools/guide/${{ matrix.app }}.txt > /tmp/steps.txt
-          /tmp/tour /tmp/steps.txt /tmp/shots || true
+          TREES=1 /tmp/tour /tmp/steps.txt /tmp/shots || true
       - name: Pictures
         if: always()
         run: |
