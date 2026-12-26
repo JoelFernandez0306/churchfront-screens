@@ -65,6 +65,21 @@ extension Presentation {
         return true
     }
 
+    /// Moves one slide into a section, before one of its slides or (nil) at its end. It takes that section's name, and
+    /// plays wherever arrangements sing it. A section left empty stays, ready for another slide. False when nothing moved.
+    @discardableResult
+    mutating func moveSlide(_ id: UUID, toSection group: UUID, before: UUID?) -> Bool {
+        guard id != before, let sg = groups.firstIndex(where: { $0.slides.contains { $0.id == id } }),
+              let si = groups[sg].slides.firstIndex(where: { $0.id == id }),
+              let dg = groups.firstIndex(where: { $0.id == group }),
+              before == nil || groups[dg].slides.contains(where: { $0.id == before }) else { return false }
+        let was = groups[dg].slides.map(\.id)
+        let slide = groups[sg].slides.remove(at: si)
+        let at = groups[dg].slides.firstIndex { $0.id == before } ?? groups[dg].slides.count
+        groups[dg].slides.insert(slide, at: at)
+        return groups[dg].slides.map(\.id) != was
+    }
+
     /// The slides in the order shown with `arrangement`.
     func playOrder(_ arrangement: UUID?) -> [PlaySlide] {
         var q = self
