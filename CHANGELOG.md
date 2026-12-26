@@ -33,6 +33,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- A song number from Innovation Lyrics counts only the songs of the current playlist, the way Lyrics numbers its set.
+  A playlist that opens with a header (such as "Worship" from a Planning Center import) gave no song for song 1.
 - "Import everything" from ProPresenter brings over what it used to miss. Importing again now updates presentations that
   changed in ProPresenter (new before-service pictures, for example) and keeps the ones changed here. Pictures and
   videos placed on a slide come over, as do those put straight in a playlist, those kept only in ProPresenter's media
