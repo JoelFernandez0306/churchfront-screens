@@ -42,6 +42,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 ### Fixed
 - Disable slide and Delete slide (and Command-X and Delete on the slide grid) change only the slide that was picked. They
   used to change it every time the arrangement sings its section, so one click could take out every chorus.
+- A song number from Innovation Lyrics counts only the songs of the current playlist, the way Lyrics numbers its set.
+  A playlist that opens with a header (such as "Worship" from a Planning Center import) gave no song for song 1.
 - A Mac without the shared NDI runtime no longer just reads "NDI isn't installed", which was confusing where another app
   already sends NDI from its own copy. Screen Setup, camera cues and Video in now say why it is needed and link straight
   to NDI's installer, and NDI outputs start by themselves once it is installed.

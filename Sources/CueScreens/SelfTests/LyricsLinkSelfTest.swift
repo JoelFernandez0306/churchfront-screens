@@ -83,6 +83,13 @@ enum LyricsLinkSelfTest {
         check("lyrics.slideList", words?.compactMap { $0["slide"] as? Int } == [1, 2, 3] && words?.last?["group"] as? String == "Chorus")
         check("lyrics.slideListSent", String(decoding: answer.data, as: UTF8.self).contains("\"slides\""))
         check("lyrics.noItemZero", PlaybackSync.playlistPresentation(item: 0) == nil)
+        // Song numbers count songs only: a header at the top of the playlist doesn't shift them.
+        let a = UUID(), b = UUID()
+        let mixed = [PlaylistItem(kind: .header("Worship")), PlaylistItem(kind: .presentation(a)),
+                     PlaylistItem(kind: .header("Response")), PlaylistItem(kind: .presentation(b))]
+        check("lyrics.itemSkipsHeaders", PlaybackSync.nthPresentation(1, in: mixed) { _ in true } == a
+              && PlaybackSync.nthPresentation(2, in: mixed) { _ in true } == b
+              && PlaybackSync.nthPresentation(3, in: mixed) { _ in true } == nil)
         c.cancel()
         await wait(0.3)
         live.perform(.clearAll, source: "test")
