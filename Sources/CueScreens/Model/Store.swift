@@ -489,6 +489,7 @@ final class Store {
                 s.screens[i].output = now.output
                 s.screens[i].enabled = now.enabled
                 s.screens[i].lightsShare = now.lightsShare
+                s.screens[i].ndiExactName = now.ndiExactName   // goes with the output: undo never renames a live source
             } else {
                 s.screens[i].output = .none
                 s.screens[i].lightsShare = nil

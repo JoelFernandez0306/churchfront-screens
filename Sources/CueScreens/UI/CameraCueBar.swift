@@ -89,7 +89,7 @@ struct CameraCueRow: View {
             return nil
         case .waiting:
             guard case .waiting(_, since: let since) = cues.phase, live.now.timeIntervalSince(since) > 4 else { return "Connecting to the camera…" }
-            if cue.source?.kind == .ndi, NDIFeed.runtime == nil { return "NDI isn't installed on this Mac" }
+            if cue.source?.kind == .ndi, NDIFeed.runtime == nil { return "This Mac needs the free NDI runtime. Right-click, Edit the look… to get it." }
             return "No picture yet. Open the camera app on the phone. Press to cancel."
         case .on:
             return cues.stalled ? "The picture stopped. Check the phone, or press for normal."

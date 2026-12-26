@@ -798,8 +798,12 @@ enum BugfixSelfTest {
         let still = CountingSink(every: 1), every = CountingSink(every: nil)
         a.add(still); b.add(every); a.start(); b.start()
         try? await Task.sleep(nanoseconds: 1_600_000_000)
-        a.stop(); b.stop()
+        a.stop()
         check("236.stillSkipped", still.count >= 1 && still.count <= 4)
+        // A busy Mac draws below 30 fps, so this gives it time: a sink wrongly sent stills once a second gets 9 at most.
+        for _ in 0..<60 where every.count < 30 { try? await Task.sleep(nanoseconds: 100_000_000) }
+        b.stop()
+        if every.count < 30 { print("236.everyFrame: \(every.count) frames") }
         check("236.everyFrame", every.count >= 30)
         check("236.noCueLightsNoShare", LightsShareOutputs.cueLightsRunning || LightsShareOutputs.shared.running.isEmpty)
     }
@@ -914,6 +918,20 @@ enum BugfixSelfTest {
         PasswordGuard.reset()
         check("sec.remoteNoLocalStorage", !RemotePage.html.contains("localStorage.setItem"))
         check("names.ndiPrefix", NDIOutputs.prefix == "Innovation Screens ")
+        // Without the runtime, an NDI screen's error says why and where to get it; with it, there is no error.
+        let ndiScreen = ScreenConfig(name: "NDI check", output: .ndi(name: "NDI check", alpha: true))
+        NDIOutputs.shared.lastError = nil
+        NDIOutputs.shared.sync(screens: [ndiScreen])
+        check("ndi.missingSaysWhereToGetIt", NDIFeed.runtime == nil
+              ? NDIOutputs.shared.lastError?.contains(NDIRuntime.download.absoluteString) == true && NDIOutputs.shared.running.isEmpty
+              : NDIOutputs.shared.lastError == nil && NDIOutputs.shared.running[ndiScreen.id] != nil)
+        NDIOutputs.shared.sync(screens: [])
+        NDIOutputs.shared.lastError = nil
+        // The name as typed, to take over from another app; a library saved before the switch keeps the prefix.
+        var exact = ndiScreen; exact.ndiExactName = true
+        check("ndi.exactName", NDIOutputs.sourceName(of: exact) == "NDI check")
+        check("ndi.prefixedName", NDIOutputs.sourceName(of: ndiScreen) == "Innovation Screens NDI check")
+        check("ndi.exactNameSaved", (try? JSONDecoder().decode(ScreenConfig.self, from: JSONEncoder().encode(exact)))?.ndiExactName == true)
         // The rename from Churchfront Screens: an older library folder stays in use, and only an old-named app moves.
         let names = FileManager.default.temporaryDirectory.appendingPathComponent("names-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: names, withIntermediateDirectories: true)
