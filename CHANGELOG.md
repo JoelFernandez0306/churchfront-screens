@@ -23,6 +23,9 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   has never seen can be typed by name. The picture goes there once the display is on.
 
 ### Changed
+- Scrolling, or picking another item, while the slides change by themselves (Innovation Lyrics, MIDI, following
+  ProPresenter or the singer) leaves the view there, and it is still there after editing. A Back to live button at the
+  bottom of the slides goes back to the live one.
 - The app opens on the service that was open when it was last used, instead of always the next one coming up.
 - Planning Center songs are matched to the library by CCLI number first, then by title.
 - One adjustment box everywhere: the theme editor, the slide and overlay editor, Edit media, stage layouts and canvas
@@ -54,7 +57,7 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 - Scrolling a playlist's slides no longer springs back or gets stuck partway, which left the sidebar as the only way
   to move to another section.
 - A slide show changing slides by itself no longer pulls the view back while you scroll through other songs. Clicking
-  a slide, pressing Next or picking an item in the sidebar follows the live slide again.
+  a slide or pressing Next follows the live slide again.
 - The macro editor in Settings no longer starts under the window's title bar, which cut off the search field, the
   macro's name, color and Run it now, and the top of the list of steps to add.
 - Words with chords above them follow the stage item's text position; they always sat at the top left.

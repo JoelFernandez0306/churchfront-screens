@@ -426,6 +426,8 @@ final class PlaybackSync {
         // still follow the song on the screens.
         guard FollowTarget.mayOpenForOperator(open: ui.presentationID, editing: ui.editing,
                                               live: Live.shared.slide?.presentationID, previous: previousFollowed) else { return }
+        // So does someone who scrolled away from the live slide.
+        if LiveFollow.away { return }
         ui.presentationID = pid
         if let pl = Store.shared.currentPlaylist,
            let i = Live.shared.itemIndex(of: pid, in: pl.id, near: nil) { ui.playlistID = pl.id; ui.itemIndex = i }

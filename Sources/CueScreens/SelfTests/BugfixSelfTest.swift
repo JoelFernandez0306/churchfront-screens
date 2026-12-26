@@ -1815,12 +1815,48 @@ enum BugfixSelfTest {
             live.perform(.triggerPlaylistItem(playlist: pl.id, item: 2, slide: 0), source: "test")
             await wait(0.8)
             check("scroll.clickFollowsAgain", y() < at - 500)
+            // The track app changing slides: the view follows, until the operator scrolls away.
+            let before = y()
+            live.perform(.triggerPlaylistItem(playlist: pl.id, item: 5, slide: 0), source: "Playback")
+            await wait(0.8)
+            check("scroll.followsTheLyrics", y() > before + 200)
+            _ = await sweep(-100)
+            NotificationCenter.default.post(name: NSScrollView.didLiveScrollNotification, object: sv)
+            await wait(0.1)
+            let left = y()
+            for n in 0..<3 {
+                live.perform(.triggerPlaylistItem(playlist: pl.id, item: 2, slide: n), source: "Playback")
+                await wait(0.4)
+            }
+            check("scroll.lyricsLeaveTheView", live.slide?.itemIndex == 2 && live.slide?.index == 2 && left > 1000 && abs(y() - left) < 2)
+            // The next song starting doesn't swap out the open one either. No wait while editing is off,
+            // so the app's own window never shows the playlist.
+            ui.editing = false
+            ui.presentationID = songs[1].id; ui.itemIndex = 2
+            live.perform(.triggerPlaylistItem(playlist: pl.id, item: 3, slide: 0), source: "Playback")
+            check("scroll.lyricsLeaveTheSong", ui.presentationID == songs[1].id)
+            ui.editing = true
+            LiveFollow.backToLive()
+            await wait(0.8)
+            let row3 = rowFrame(3)
+            check("scroll.backToLive", ui.presentationID == songs[2].id && !LiveFollow.away
+                  && row3.map { $0.maxY > y() && $0.minY < y() + sv.contentView.bounds.height } == true)
+            live.perform(.triggerPlaylistItem(playlist: pl.id, item: 1, slide: 0), source: "Playback")
+            await wait(0.8)
+            check("scroll.lyricsFollowedAgain", y() < left - 500 && (rowFrame(1).map { $0.maxY > y() } ?? false))
+            // An item picked in the sidebar stays put too.
+            ui.playlistScroll = pl.items[6].id
+            await wait(0.9)
+            let picked = y()
+            live.perform(.triggerPlaylistItem(playlist: pl.id, item: 1, slide: 1), source: "Playback")
+            await wait(0.8)
+            check("scroll.lyricsLeaveThePick", atTop(6) && abs(y() - picked) < 2)
             // A slide far down a long song that isn't drawn yet.
             live.perform(.triggerPlaylistItem(playlist: pl.id, item: 5, slide: 29), source: "test")
             await wait(0.8)
             if let row = rowFrame(5) {
                 if ProcessInfo.processInfo.environment["CUESCREENS_SCROLLTEST"] != nil {
-                    print("SCROLL far slide: view \(Int(y())) row \(Int(row.minY)) to \(Int(row.maxY)) live \(live.slide?.itemIndex ?? -1):\(live.slide?.index ?? -1) handled \(LiveFollow.handled == live.slide) by hand \(LiveFollow.scrolledByHand)")
+                    print("SCROLL far slide: view \(Int(y())) row \(Int(row.minY)) to \(Int(row.maxY)) live \(live.slide?.itemIndex ?? -1):\(live.slide?.index ?? -1) handled \(LiveFollow.handled == live.slide) away \(LiveFollow.away)")
                 }
                 check("scroll.liveSlideInView", row.maxY - 40 > y() && row.maxY - 40 < y() + sv.contentView.bounds.height)
             } else { check("scroll.liveSlideInView", false) }
