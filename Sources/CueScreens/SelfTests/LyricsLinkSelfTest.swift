@@ -94,6 +94,25 @@ enum LyricsLinkSelfTest {
         } else {
             check("lyrics.cuesByRef", false)
         }
+        // A two-slide chorus added at the top by mistake and then removed: each trigger, sent back by ref, lands on
+        // the same slide, and once they are gone every slide has its number and ref back.
+        if var p = store.presentation(song.id) {
+            let before = PlaybackSync.slideRefs(p)
+            let cues: [[String: Any]] = [["slide": 2, "ref": before[1], "time": 3], ["slide": 3, "ref": before[2], "time": 5]]
+            let extra = SlideGroup(name: "Chorus", color: .white, slides: [.text("extra one"), .text("extra two")])
+            p.groups.insert(extra, at: 0)
+            store.update(p)
+            sync.applyCues(cues)
+            let crowded = store.presentation(song.id)?.timedOrder().map(\.index)
+            p.groups.removeFirst()
+            store.update(p)
+            sync.applyCues(cues)
+            let after = store.presentation(song.id)
+            check("lyrics.addRemoveKeepsNumbers", crowded == [3, 4] && after?.timedOrder().map(\.index) == [1, 2]
+                  && after.map(PlaybackSync.slideRefs) == before)
+        } else {
+            check("lyrics.addRemoveKeepsNumbers", false)
+        }
         check("lyrics.noItemZero", PlaybackSync.playlistPresentation(item: 0) == nil)
         // Song numbers count songs only: a header at the top of the playlist doesn't shift them.
         let a = UUID(), b = UUID()
