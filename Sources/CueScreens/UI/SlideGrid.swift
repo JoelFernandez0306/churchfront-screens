@@ -7,6 +7,7 @@ struct SlideArea: View {
     var body: some View {
         VStack(spacing: 0) {
             content
+                .overlay(alignment: .bottom) { if !ui.editing { BackToLiveButton() } }
             if !ui.editing, ui.presentationID != nil || ui.playlistID != nil { SlideSizeBar() }
         }
     }
@@ -280,6 +281,8 @@ struct SlideGrid: View {
                     Text("It comes out of \(ps.group.name) everywhere that group is used. There is no undo.")
                 }
                 .sheet(item: $editingMedia) { t in SlideMediaEditor(target: t) }
+                .onAppear { if FollowState.shared.returns > 0, LiveFollow.handled == nil { showLive(proxy, slides) } }
+                .onChange(of: FollowState.shared.returns) { _, _ in showLive(proxy, slides) }
                 .onChange(of: live.slide) { _, cue in
                     // The live cell keeps itself in view; this only covers a cell not drawn yet.
                     // Only the slide still live, and by the cell's own id (playlist cells carry
@@ -292,6 +295,12 @@ struct SlideGrid: View {
                 }
             }
         }
+    }
+
+    /// Centers the live slide, when it is one of these.
+    private func showLive(_ proxy: ScrollViewProxy, _ slides: [PlaySlide]) {
+        guard let cue = live.slide, cue.presentationID == presentationID, slides.indices.contains(cue.index) else { return }
+        DispatchQueue.main.async { proxy.scrollTo(cellID(slides[cue.index]), anchor: .center) }
     }
 
     /// The slides as cells, for the grid on its own or a playlist section.
@@ -757,15 +766,33 @@ enum LiveFollow {
     /// The cue the anchor last brought into view, so a playlist can tell when
     /// the live cell isn't drawn yet and has to jump to its section first.
     @MainActor static var handled: Live.Cue?
-    /// The operator scrolled the slides by hand since they last put a slide up. A slide show
-    /// changing slides by itself then leaves the view alone, and a jump still settling stops.
-    @MainActor static var scrolledByHand = false
+    /// The operator went elsewhere in the slides (scrolled, or picked another item) since they last put a
+    /// slide up. Slides that change by themselves then leave the view alone, so there is time to find and edit one.
+    @MainActor static var away: Bool {
+        get { FollowState.shared.away }
+        set { if FollowState.shared.away != newValue { FollowState.shared.away = newValue } }
+    }
+    /// Counts scrolls by hand, so a jump still settling stops when one comes.
+    @MainActor static var handScrolls = 0
+    /// Where the operator left a playlist's slides, to come back to after editing.
+    @MainActor static var place: (playlist: UUID, y: CGFloat)?
 
     /// Whether the view should go to this newly live slide: always for one somebody put up, and
-    /// for one a slide show moved to by itself only while the operator hasn't scrolled away.
+    /// for one that came up by itself only while the operator hasn't gone elsewhere.
     @MainActor static func follows(_ cue: Live.Cue) -> Bool {
-        if Live.shared.selfAdvanced != cue { scrolledByHand = false }
-        return !scrolledByHand
+        if Live.shared.selfAdvanced != cue { away = false }
+        return !away
+    }
+
+    /// Goes back to the live slide and follows it again.
+    @MainActor static func backToLive() {
+        away = false
+        handled = nil
+        guard let cue = Live.shared.slide else { return }
+        let ui = UIState.shared
+        ui.presentationID = cue.presentationID
+        if let pl = cue.playlistID { ui.playlistID = pl; ui.itemIndex = cue.itemIndex }
+        FollowState.shared.returns += 1
     }
 
     /// Whether the live cell was in view after the last step, for the self-test.
@@ -789,6 +816,39 @@ enum LiveFollow {
         sv.reflectScrolledClipView(clip)
         lastInView = true
         return true
+    }
+}
+
+/// What the slide view shows about following the live slide.
+@MainActor @Observable final class FollowState {
+    static let shared = FollowState()
+    var away = false
+    /// Goes up when the operator asks to go back to the live slide.
+    var returns = 0
+}
+
+/// Shown over the slides while they change by themselves and the operator is elsewhere in them.
+struct BackToLiveButton: View {
+    var live = Live.shared
+    var follow = FollowState.shared
+
+    var body: some View {
+        if follow.away, live.slide != nil, live.selfAdvanced == live.slide {
+            Button { LiveFollow.backToLive() } label: {
+                HStack(spacing: 6) {
+                    Circle().fill(Signal.program).frame(width: 7, height: 7)
+                    Text("Back to live").font(Signal.sans(12, .semibold)).foregroundStyle(Signal.ink)
+                }
+                .padding(.horizontal, 14).frame(height: 30)
+                .background(Capsule().fill(Signal.surfaceRaised))
+                .overlay(Capsule().strokeBorder(Signal.lineStrong))
+                .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.bottom, 14)
+            .help("The slides are changing by themselves. Go to the live one and follow it again.")
+        }
     }
 }
 
@@ -859,10 +919,12 @@ struct PlaylistRowAnchor: NSViewRepresentable {
 /// Notes when the operator scrolls the slides this sits behind (trackpad, wheel or scroll bar).
 /// Scrolls the app makes itself don't count.
 struct HandScrollWatch: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { Watcher() }
-    func updateNSView(_ v: NSView, context: Context) {}
+    var playlistID: UUID? = nil
+    func makeNSView(context: Context) -> Watcher { Watcher() }
+    func updateNSView(_ v: Watcher, context: Context) { v.playlistID = playlistID }
 
     final class Watcher: NSView {
+        var playlistID: UUID?
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             NotificationCenter.default.removeObserver(self)
@@ -872,7 +934,9 @@ struct HandScrollWatch: NSViewRepresentable {
         }
         @objc private func scrolled(_ n: Notification) {
             guard let sv = n.object as? NSScrollView, sv === enclosingScrollView else { return }
-            LiveFollow.scrolledByHand = true
+            LiveFollow.away = true
+            LiveFollow.handScrolls += 1
+            if let playlistID { LiveFollow.place = (playlistID, sv.contentView.bounds.minY) }
         }
     }
 }
