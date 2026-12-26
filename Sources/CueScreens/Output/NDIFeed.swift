@@ -81,7 +81,7 @@ final class NDIFeed: @unchecked Sendable {
 
     private func receive(_ name: String, _ gen: Int) {
         guard let recv = name.withCString({ ndi_recv_open($0) }) else {
-            Task { @MainActor in Live.shared.log("NDI isn't installed on this Mac. Install the free NDI runtime from ndi.video (it comes with the NDI SDK for Apple).") }
+            Task { @MainActor in Live.shared.log(NDIRuntime.missingWithLink) }
             return
         }
         defer { ndi_recv_close(recv) }

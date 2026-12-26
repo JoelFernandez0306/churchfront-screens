@@ -36,6 +36,7 @@ struct CameraCueEditor: View {
     var store = Store.shared
     @State private var nearby: [MediaRef] = []
     @State private var dragFrom: Double?
+    @State private var ndiMissing = NDIFeed.runtime == nil
 
     /// Public domain.
     private static let sample = "Amazing grace how sweet the sound\nThat saved a wretch like me"
@@ -82,7 +83,10 @@ struct CameraCueEditor: View {
     }
 
     private func findCameras() {
-        let ndi = NDIFeed.runtime == nil ? [] : NDIFeed.shared.sources().filter { !$0.contains("(" + NDIOutputs.prefix) }.map(NDIFeed.ref(for:))
+        // Not this app's own outputs, also those sent under a name of their own.
+        let own = store.show.screens.compactMap(NDIOutputs.sourceName(of:))
+        let ndi = NDIFeed.runtime == nil ? [] : NDIFeed.shared.sources()
+            .filter { s in !s.contains("(" + NDIOutputs.prefix) && !own.contains { s.hasSuffix("(\($0))") } }.map(NDIFeed.ref(for:))
         let found = ndi + CameraFeed.devices().map(CameraFeed.ref(for:))
         if found.map(\.path) != nearby.map(\.path) { nearby = found }
     }
@@ -141,8 +145,8 @@ struct CameraCueEditor: View {
                 ForEach(nearby, id: \.path) { Text($0.name).tag($0.path) }
             }
             .labelsHidden()
-            if NDIFeed.runtime == nil {
-                Text("Phones need the free NDI runtime on this Mac.").font(Signal.bodySm).foregroundStyle(Signal.warning)
+            if ndiMissing {
+                NDIMissingNotice { ndiMissing = false }
             } else {
                 Text("Open the camera app on the phone, on the same network as this Mac, and it appears here.")
                     .font(Signal.bodySm).foregroundStyle(Signal.inkSubtle).fixedSize(horizontal: false, vertical: true)

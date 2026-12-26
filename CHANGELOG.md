@@ -13,6 +13,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   playlist, in the plan's keys. Songs already there are not added twice.
 - A how-to guide with pictures of every part of the app, in the README and as a PDF in `guide`. The pictures and the PDF
   are made again with the scripts in `Tools/guide`.
+- An NDI output can use its name exactly as typed, without "Innovation Screens" in front, so OBS finds it under the name
+  another app used. It is a switch under the NDI name in Screen Setup, off unless turned on.
 - Blackmagic DeckLink and UltraStudio outputs work in the released app, which was built without them until now. An
   output that is unplugged or in use by another app is tried again until it opens.
 - A screen can be set to a projector that is off: Screen setup remembers the displays it has seen, and a display it
@@ -35,6 +37,9 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 ### Fixed
 - A song number from Innovation Lyrics counts only the songs of the current playlist, the way Lyrics numbers its set.
   A playlist that opens with a header (such as "Worship" from a Planning Center import) gave no song for song 1.
+- A Mac without the shared NDI runtime no longer just reads "NDI isn't installed", which was confusing where another app
+  already sends NDI from its own copy. Screen Setup, camera cues and Video in now say why it is needed and link straight
+  to NDI's installer, and NDI outputs start by themselves once it is installed.
 - "Import everything" from ProPresenter brings over what it used to miss. Importing again now updates presentations that
   changed in ProPresenter (new before-service pictures, for example) and keeps the ones changed here. Pictures and
   videos placed on a slide come over, as do those put straight in a playlist, those kept only in ProPresenter's media
