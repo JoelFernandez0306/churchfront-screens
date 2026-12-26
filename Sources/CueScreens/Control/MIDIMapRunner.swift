@@ -62,7 +62,8 @@ enum MIDIMapRunner {
             ui.playlistID = pl.id
             if case .presentation(let pid) = pl.items[n - 1].kind { ui.presentationID = pid }
             ui.itemIndex = n - 1
-            ui.playlistScroll = pl.items[n - 1].id
+            // Nor when they have scrolled away from the live slide.
+            if !LiveFollow.away { ui.playlistScroll = pl.items[n - 1].id }
         case .triggerSlide:
             if let pl = currentPlaylist, let i = itemIndex, pl.items.indices.contains(i), case .presentation(let pid) = pl.items[i].kind {
                 act(.triggerPlaylistItem(playlist: pl.id, item: i, slide: n - 1))

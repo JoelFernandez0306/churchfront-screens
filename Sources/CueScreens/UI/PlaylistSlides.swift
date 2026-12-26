@@ -33,7 +33,7 @@ struct PlaylistSlides: View {
                     }
                     .padding(.bottom, 24)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background { HandScrollWatch() }
+                    .background { HandScrollWatch(playlistID: pl.id) }
                     .background {
                         GeometryReader { g in
                             Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w }
@@ -46,6 +46,7 @@ struct PlaylistSlides: View {
                     // instead), else the live slide when it's in this playlist, else where
                     // the operator was.
                     if let id = ui.playlistScroll, pl.items.contains(where: { $0.id == id }) { settle(id) }
+                    else if LiveFollow.away, let p = LiveFollow.place, p.playlist == pl.id { goBack(pl, to: p.y) }
                     else if let c = liveCell(pl) { toCell(proxy, c) }
                     else if let i = ui.itemIndex, pl.items.indices.contains(i) { settle(pl.items[i].id) }
                     ui.playlistScroll = nil
@@ -55,6 +56,7 @@ struct PlaylistSlides: View {
                     settle(id)
                     ui.playlistScroll = nil
                 }
+                .onChange(of: FollowState.shared.returns) { _, _ in if let c = liveCell(pl) { toCell(proxy, c) } }
                 .onChange(of: live.slide) { _, _ in
                     // Stepping through a song moves the view only when the live slide
                     // leaves it; a jump to a section not yet drawn goes there first.
@@ -83,8 +85,8 @@ struct PlaylistSlides: View {
     /// A slide's cell only exists once its section is drawn, so go to the
     /// section first, then to the slide.
     private func toCell(_ proxy: ScrollViewProxy, _ c: (row: UUID, cell: String, at: Int, of: Int)) {
-        let cue = live.slide
-        LiveFollow.scrolledByHand = false
+        let cue = live.slide, scrolls = LiveFollow.handScrolls
+        LiveFollow.away = false
         if let (sv, y) = middle(c) { PlaylistRows.scroll(sv, to: y - sv.contentView.bounds.height / 2, animated: false) }
         else { proxy.scrollTo(c.row, anchor: .top) }
         // Once the section is drawn, center the slide; a second pass only if
@@ -92,7 +94,7 @@ struct PlaylistSlides: View {
         // once another slide has gone live, which follows itself.
         for delay in [0.1, 0.35] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                guard live.slide == cue, !LiveFollow.scrolledByHand else { return }
+                guard live.slide == cue, LiveFollow.handScrolls == scrolls else { return }
                 if let (sv, y) = middle(c) { PlaylistRows.scroll(sv, to: y - sv.contentView.bounds.height / 2, animated: false) }
                 else { proxy.scrollTo(c.cell, anchor: .center) }
             }
@@ -118,12 +120,30 @@ struct PlaylistSlides: View {
     /// Puts an item at the top of the view. It checks again once new rows have settled their
     /// heights, unless the operator has started scrolling by then.
     private func settle(_ id: UUID) {
-        LiveFollow.scrolledByHand = false
+        // Somewhere other than the live song counts as going elsewhere: slides changing by themselves leave it alone.
+        if let pl = store.playlist(playlistID), let c = liveCell(pl) { LiveFollow.away = c.row != id } else { LiveFollow.away = false }
+        let scrolls = LiveFollow.handScrolls
         if let (sv, row) = rows.frame(id) { PlaylistRows.scroll(sv, to: row.minY, animated: true) }
         for delay in [0.25, 0.5] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                guard !LiveFollow.scrolledByHand, let (sv, row) = rows.frame(id) else { return }
+                guard LiveFollow.handScrolls == scrolls, let (sv, row) = rows.frame(id) else { return }
                 PlaylistRows.scroll(sv, to: row.minY, animated: false)
+                LiveFollow.place = (playlistID, sv.contentView.bounds.minY)
+            }
+        }
+    }
+
+    /// Puts the view back where the operator left it, after the editor.
+    private func goBack(_ pl: Playlist, to y: CGFloat) {
+        let scrolls = LiveFollow.handScrolls
+        for delay in [0, 0.15, 0.4] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                guard LiveFollow.away, LiveFollow.handScrolls == scrolls else { return }
+                for item in pl.items {
+                    guard let (sv, _) = rows.frame(item.id) else { continue }
+                    PlaylistRows.scroll(sv, to: y, animated: false)
+                    return
+                }
             }
         }
     }

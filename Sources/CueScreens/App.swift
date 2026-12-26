@@ -400,10 +400,11 @@ struct CueScreensCommands: Commands {
 enum AppLaunch {
     static func startServices() {
         // The engine test is a second copy of the app: no ports, no connector. So are the library
-        // test and CUESCREENS_GUITEST, a copy to drive by hand beside the operator's own.
+        // test, the scrolling checks and CUESCREENS_GUITEST, a copy to drive by hand beside the operator's own.
         let env = ProcessInfo.processInfo.environment
         guard env["CUESCREENS_ENGINETEST"] == nil, env["CUESCREENS_MACKEYSTEST"] == nil, env["CUESCREENS_BUILDSTEST"] == nil,
               env["CUESCREENS_LIBRARYTEST"] == nil, env["CUESCREENS_GUITEST"] == nil,
+              env["CUESCREENS_SCROLLTEST"] == nil,
               env["CUESCREENS_BUNDLETEST"] == nil,
               env["CUESCREENS_FULLSCREENTEST"] == nil else { return }
         ControlServicesHook.start()

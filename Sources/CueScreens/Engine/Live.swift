@@ -35,15 +35,26 @@ final class Live {
     var slide: Cue? = nil {
         didSet {
             guard slide != oldValue else { return }
-            selfAdvanced = nil
+            selfAdvanced = automatic ? slide : nil
             // The slide that left, for the video outputs' build out.
             leftSlide = oldValue; leftSlideShownAt = slideShownAt; slideLeftAt = Date()
             slideShownAt = Date(); slideClicks = []
             redrawScreens()
         }
     }
-    /// The live slide when a slide show's timer put it up; nil when somebody did.
-    @ObservationIgnored private(set) var selfAdvanced: Cue? = nil
+    /// The live slide when it came up by itself (a slide show's timer, Innovation Lyrics, the singer); nil when
+    /// somebody put it up.
+    private(set) var selfAdvanced: Cue? = nil
+    /// True while a slide is being changed by something that runs by itself.
+    @ObservationIgnored private var automatic = false
+    /// The song the center stayed on when an automatic slide moved to another while the operator had scrolled away.
+    @ObservationIgnored private var heldPresentationID: UUID? = nil
+
+    /// Sources that change slides on their own during a song, rather than somebody pressing something here.
+    nonisolated static func runsByItself(_ source: String) -> Bool {
+        ["Playback", "singer", "ProPresenter", "Guide"].contains(source) || source.hasPrefix("MIDI")
+    }
+
     @ObservationIgnored var leftSlide: Cue? = nil
     @ObservationIgnored var leftSlideShownAt = Date.distantPast
     @ObservationIgnored var slideLeftAt = Date.distantPast
@@ -178,6 +189,9 @@ final class Live {
 
     func perform(_ action: Action, source: String = "operator") {
         log("\(source): \(action.title)")
+        let wasAutomatic = automatic
+        automatic = wasAutomatic || Self.runsByItself(source)
+        defer { automatic = wasAutomatic }
         // Changes that don't come from a slide use the show's transitions.
         mediaTransitionNow = store.show.mediaTransition
         slideTransitionNow = presentation(for: slide)?.slideTransition ?? store.show.slideTransition
@@ -317,13 +331,17 @@ final class Live {
     /// put things back up after the operator cleared the screens).
     func run(_ actions: [Action]) {
         var gen = runGeneration
+        // What an automatic slide's own actions do is automatic too.
+        let byItself = automatic
         Task { @MainActor in
             for a in actions {
                 guard gen == self.runGeneration else { return }
                 if case .wait(let s) = a {
                     try? await Task.sleep(nanoseconds: UInt64(max(0, s) * 1_000_000_000))
                 } else {
+                    automatic = byItself
                     perform(a, source: "macro")
+                    automatic = false
                     // A run that clears goes on with the rest of its own actions.
                     if a == .clearAll || a == .clearToLogo { gen = self.runGeneration }
                 }
@@ -370,11 +388,17 @@ final class Live {
             // The center follows the live presentation when the operator was
             // watching the live one (Next into the next service item, a remote,
             // a Stream Deck), but never while editing or looking at another.
+            // An automatic slide leaves it alone too once they have scrolled away.
             let ui = UIState.shared
             if !ui.editing, ui.presentationID != cue.presentationID,
-               ui.presentationID == nil || ui.presentationID == slide?.presentationID {
-                ui.presentationID = cue.presentationID
-                if let pl = cue.playlistID { ui.playlistID = pl; ui.itemIndex = cue.itemIndex }
+               ui.presentationID == nil || ui.presentationID == slide?.presentationID || ui.presentationID == heldPresentationID {
+                if automatic, LiveFollow.away {
+                    heldPresentationID = ui.presentationID
+                } else {
+                    heldPresentationID = nil
+                    ui.presentationID = cue.presentationID
+                    if let pl = cue.playlistID { ui.playlistID = pl; ui.itemIndex = cue.itemIndex }
+                }
             }
             slide = cue
             focusPresentationID = cue.presentationID
@@ -527,8 +551,9 @@ final class Live {
                 // keeps time in case a slide is added.
                 if next == now { self.scheduleAdvance(seconds, announcements: announcements) }
                 else {
+                    self.automatic = true
                     self.trigger(next)
-                    if !announcements { self.selfAdvanced = self.slide }
+                    self.automatic = false
                 }
             }
         }
@@ -701,7 +726,13 @@ final class Live {
         }
         if var c = slide, c.itemIndex != nil {
             c.itemIndex = fix(c.playlistID, c.itemIndex, presentation: c.presentationID)
-            if c != slide { let shown = slideShownAt; slide = c; slideShownAt = shown }
+            if c != slide {
+                let shown = slideShownAt
+                automatic = selfAdvanced != nil         // the same slide, so still put up by whatever put it up
+                slide = c
+                automatic = false
+                slideShownAt = shown
+            }
         }
         if var c = announcement, c.itemIndex != nil {
             c.itemIndex = fix(c.playlistID, c.itemIndex, presentation: c.presentationID)
