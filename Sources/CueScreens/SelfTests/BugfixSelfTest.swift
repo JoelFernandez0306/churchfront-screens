@@ -538,19 +538,19 @@ enum BugfixSelfTest {
         for s in song.ordered() { song.timeline.append(SlideCue(slideID: s.slide.id, occurrence: count[s.slide.id, default: 0], time: Double(s.index))); count[s.slide.id, default: 0] += 1 }
         let start = song
 
-        check("spot.disableOne", song.toggleSlide(at: 3, arrangement: arr.id) != nil && off(song) == [3] && words(song) == words(start)
+        check("spot.disableOne", song.toggleSlide(at: 3, arrangement: arr.id) != nil && off(song, arr.id) == [3] && words(song, arr.id) == words(start, arr.id)
               && off(song, other.id).isEmpty)
         check("spot.disableTimes", song.timedOrder().map(\.index) == Array(0...6) && song.timedOrder().map(\.time) == (0...6).map(Double.init))
         // Its section is its own now, so turning it back on adds nothing.
-        check("spot.enable", song.toggleSlide(at: 3, arrangement: arr.id) != nil && off(song).isEmpty && song.groups.count == 3)
+        check("spot.enable", song.toggleSlide(at: 3, arrangement: arr.id) != nil && off(song, arr.id).isEmpty && song.groups.count == 3)
 
         song = start
-        check("spot.deleteOne", song.deleteSlide(at: 3, arrangement: arr.id) != nil && words(song) == ["c1", "c2", "v1", "c2", "c1", "c2"]
+        check("spot.deleteOne", song.deleteSlide(at: 3, arrangement: arr.id) != nil && words(song, arr.id) == ["c1", "c2", "v1", "c2", "c1", "c2"]
               && words(song, other.id) == ["v1", "c1", "c2"])
         check("spot.deleteTimes", song.timedOrder().map(\.time) == [0, 1, 2, 4, 5, 6] && song.timedOrder().map(\.index) == Array(0...5))
         // Alone in a section another arrangement sings: only this place goes.
         song = start
-        check("spot.deleteLone", song.deleteSlide(at: 2, arrangement: arr.id) != nil && words(song) == ["c1", "c2", "c1", "c2", "c1", "c2"]
+        check("spot.deleteLone", song.deleteSlide(at: 2, arrangement: arr.id) != nil && words(song, arr.id) == ["c1", "c2", "c1", "c2", "c1", "c2"]
               && words(song, other.id) == ["v1", "c1", "c2"] && song.groups.count == 2)
         // Sung once, or groups as written: the slide itself, and no copies.
         var plain = Presentation(name: "Plain", kind: .song, groups: [v, c])
@@ -568,9 +568,9 @@ enum BugfixSelfTest {
         SlideClipboard.delete(at: 3, slide: now, arrangement: arr.id, in: start.id)
         check("spot.liveDelete", live.slide?.index == 4 && live.currentSlide?.slide.id == c.slides[0].id)
         // The place no longer holds that slide: nothing happens.
-        let before = store.presentation(start.id).map { words($0) }
+        let before = store.presentation(start.id).map { words($0, arr.id) }
         SlideClipboard.delete(at: 3, slide: now, arrangement: arr.id, in: start.id)
-        check("spot.stale", store.presentation(start.id).map { words($0) } == before)
+        check("spot.stale", store.presentation(start.id).map { words($0, arr.id) } == before)
         live.perform(.clear(.slide), source: "test")
         store.delete(start.id)
     }
