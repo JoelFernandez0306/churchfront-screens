@@ -135,6 +135,7 @@ extension ScreenConfig {
                   width: c.lenient(Int.self, "width") ?? 1920, height: c.lenient(Int.self, "height") ?? 1080,
                   stageLayoutID: c.lenient(UUID.self, "stageLayoutID"), enabled: c.lenient(Bool.self, "enabled") ?? true,
                   shape: c.lenient(ScreenShape.self, "shape"), lightsShare: c.lenient(String.self, "lightsShare"),
+                  ndiExactName: c.lenient(Bool.self, "ndiExactName"),
                   canvasID: c.lenient(UUID.self, "canvasID"), canvasPart: c.lenient(CanvasPart.self, "canvasPart"),
                   slideTransition: c.lenient(Transition.self, "slideTransition"), mediaTransition: c.lenient(Transition.self, "mediaTransition"))
     }

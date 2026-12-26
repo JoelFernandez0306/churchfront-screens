@@ -86,6 +86,7 @@ struct VideoInPage: View {
     var store = Store.shared
     @State private var cameras: [AVCaptureDevice] = []
     @State private var ndi: [String] = []
+    @State private var ndiMissing = NDIFeed.runtime == nil
     @State private var pick: String?
 
     private struct Source: Identifiable { var id: String { ref.path }; var ref: MediaRef; var kind: String; var name: String; var detail: String }
@@ -103,8 +104,9 @@ struct VideoInPage: View {
         } content: {
             group("Cameras and capture cards", note: cameras.isEmpty ? "None found" : "Found on this Mac", items: sources.filter { $0.kind != "NDI" },
                   empty: "None found. A Blackmagic port shows here once it's set to input in Desktop Video Setup.")
-            group("NDI sources", note: NDIFeed.runtime == nil ? "NDI runtime not installed" : "On the network", items: sources.filter { $0.kind == "NDI" },
-                  empty: NDIFeed.runtime == nil ? "Install the NDI runtime to see sources on the network." : "No NDI sources on the network right now.")
+            group("NDI sources", note: ndiMissing ? "NDI runtime not installed" : "On the network", items: sources.filter { $0.kind == "NDI" },
+                  empty: ndiMissing ? "Install the NDI runtime to see sources on the network." : "No NDI sources on the network right now.")
+            if ndiMissing { NDIMissingNotice { ndiMissing = false; refresh() } }
             HStack(spacing: 12) {
                 RowSwitch(isOn: Binding(get: { broadcast.enabled }, set: { broadcast.enabled = $0 }))
                 VStack(alignment: .leading, spacing: 2) {
@@ -171,7 +173,7 @@ struct VideoInPage: View {
         if let s = sources.first(where: { $0.ref.path == ref.path }), let busy = busyAsOutput(s.name) { return busy }
         if store.show.media.contains(where: { $0.path == ref.path }) { uses.append("the media bin") }
         if broadcast.enabled && broadcast.input?.path == ref.path { uses.append("the stream") }
-        if ref.kind == .ndi, store.show.screens.contains(where: { if case .ndi(let n, _) = $0.output { return ref.path.hasSuffix(n) } else { return false } }) { uses.append("this Mac's own send") }
+        if ref.kind == .ndi, store.show.screens.contains(where: { NDIOutputs.sourceName(of: $0).map { ref.path.hasSuffix("(\($0))") } ?? false }) { uses.append("this Mac's own send") }
         return uses.isEmpty ? "Nothing yet" : uses.joined(separator: ", ")
     }
 
