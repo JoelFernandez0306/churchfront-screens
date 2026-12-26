@@ -237,6 +237,8 @@ struct SlideGrid: View {
     /// The slide whose picture or video is open in Edit media, from its right-click menu in Show mode.
     @State private var editingMedia: SlideMediaTarget?
     @State private var renamingTitle: UUID?
+    /// The slide being given a name that is not in the menu.
+    @State private var naming: SlideNaming?
 
     var body: some View {
         // The assistant can replace or delete the presentation on screen while
@@ -280,6 +282,7 @@ struct SlideGrid: View {
                     Text("It comes out of \(ps.group.name) everywhere that group is used. There is no undo.")
                 }
                 .sheet(item: $editingMedia) { t in SlideMediaEditor(target: t) }
+                .modifier(SlideNamePrompt(naming: $naming))
                 .onChange(of: live.slide) { _, cue in
                     // The live cell keeps itself in view; this only covers a cell not drawn yet.
                     // Only the slide still live, and by the cell's own id (playlist cells carry
@@ -328,6 +331,7 @@ struct SlideGrid: View {
                         Button("Duplicate") { if ui.allows(.editSlides) { ui.selectedSlideID = SlideClipboard.duplicate(ps.slide.id, in: p.id) } }
                         Button("New slide after…") { if ui.allows(.editSlides) { ui.newSlideAfter = NewSlideRequest(presentationID: p.id, after: ps.slide.id) } }
                         Divider()
+                        SlideNameMenu(presentation: p, ps: ps) { naming = $0 }
                         Button(ps.slide.enabled ? "Disable slide" : "Enable slide") { if ui.allows(.editSlides) { toggleEnabled(p, ps) } }
                         Button("Edit") { edit(p, slide: ps.slide.id) }
                         if p.kind == .song || ps.slide.chords != nil {
@@ -418,6 +422,7 @@ struct SlideGrid: View {
             Text("It comes out of \(ps.group.name) everywhere that group is used. There is no undo.")
         }
         .sheet(item: $editingMedia) { t in SlideMediaEditor(target: t) }
+        .modifier(SlideNamePrompt(naming: $naming))
     }
 
     private func isNext(_ p: Presentation, _ ps: PlaySlide) -> Bool {

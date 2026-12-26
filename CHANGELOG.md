@@ -6,6 +6,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 ## Unreleased
 
 ### Added
+- Slide name in a slide's right-click menu: make it a Verse, Chorus, Bridge and so on, or type a name, without opening
+  Edit mode. It changes that slide, or its whole section, and never the order the slides play in.
 - A Playlists tab beside Service and Library, holding every playlist (they were a section of the Library). Drag a
   playlist, or click it and press Up or Down, to put the most used ones at the top. The order is separate from the
   numbers MIDI and remotes use, which stay newest first.
