@@ -700,8 +700,12 @@ enum BugfixSelfTest {
         let still = CountingSink(every: 1), every = CountingSink(every: nil)
         a.add(still); b.add(every); a.start(); b.start()
         try? await Task.sleep(nanoseconds: 1_600_000_000)
-        a.stop(); b.stop()
+        a.stop()
         check("236.stillSkipped", still.count >= 1 && still.count <= 4)
+        // A busy Mac draws below 30 fps, so this gives it time: a sink wrongly sent stills once a second gets 9 at most.
+        for _ in 0..<60 where every.count < 30 { try? await Task.sleep(nanoseconds: 100_000_000) }
+        b.stop()
+        if every.count < 30 { print("236.everyFrame: \(every.count) frames") }
         check("236.everyFrame", every.count >= 30)
         check("236.noCueLightsNoShare", LightsShareOutputs.cueLightsRunning || LightsShareOutputs.shared.running.isEmpty)
     }
