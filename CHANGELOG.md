@@ -40,6 +40,10 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- A slide trigger from Innovation Lyrics stays on its slide when the song's slides are added, removed or moved here,
+  even while it plays. They went by number, so removing an extra chorus put up the slide two before the right one.
+  Each slide sent to Lyrics now carries a ref (the slide and which time it comes round), Lyrics sends it back with
+  each trigger, and a changed arrangement is sent to Lyrics again within a second.
 - Disable slide and Delete slide (and Command-X and Delete on the slide grid) change only the slide that was picked. They
   used to change it every time the arrangement sings its section, so one click could take out every chorus.
 - A song number from Innovation Lyrics counts only the songs of the current playlist, the way Lyrics numbers its set.

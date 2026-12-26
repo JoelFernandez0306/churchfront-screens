@@ -487,7 +487,7 @@ A click always wins over these.
 
 | Follower | How it works |
 |---|---|
-| **Innovation Lyrics** | Already on. The song needs the same name in both apps, or the same place: song 1 of the Lyrics set is the first song of the current playlist (headers aren't counted). Mark its sections or triggers in Lyrics. Loops and jumps are followed too. |
+| **Innovation Lyrics** | Already on. The song needs the same name in both apps, or the same place: song 1 of the Lyrics set is the first song of the current playlist (headers aren't counted). Mark its sections or triggers in Lyrics. Loops and jumps are followed too. Each trigger stays on its slide when slides are added, removed or moved here, even while the song plays. |
 | **Sections from MIDI** | A note at each section puts that section up. |
 | **Guide track** | The app hears the spoken "Verse 2" or "Chorus" and changes the section. |
 | **Follow the singer** | The app listens to the lead vocal and moves on at the last words. |
