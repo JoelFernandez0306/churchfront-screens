@@ -672,7 +672,7 @@ final class Live {
     /// the screens stay on the same words. When that slide is gone the index is
     /// kept, clamped to the presentation's length: the screens show the slide now
     /// in its place rather than going blank in the middle of a song.
-    func presentationChanged(from old: Presentation, to new: Presentation) {
+    func presentationChanged(from old: Presentation, to new: Presentation, moved: Presentation.Moved? = nil) {
         guard old.id == new.id else { return }
         // A time set, changed or turned off while the presentation is live starts counting right away.
         let slideWas = advanceSeconds(slide, in: old), announcementWas = advanceSeconds(announcement, in: old)
@@ -684,7 +684,9 @@ final class Live {
         func remap(_ cue: Cue?) -> Cue? {
             guard var c = cue, c.presentationID == new.id else { return cue }
             let o = new.ordered()
-            if let (sid, occ) = old.occurrence(at: c.index) {
+            if let moved {
+                if let i = moved(c.index), o.indices.contains(i) { c.index = i; return c }
+            } else if let (sid, occ) = old.occurrence(at: c.index) {
                 let hits = o.filter { $0.slide.id == sid }.map(\.index)
                 if hits.indices.contains(occ) { c.index = hits[occ]; return c }
                 if let first = hits.first { c.index = first; return c }

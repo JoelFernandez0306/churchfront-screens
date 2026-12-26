@@ -78,6 +78,25 @@ enum SlideClipboard {
         Store.shared.update(p)
     }
 
+    /// Deletes the slide at one place in the order shown; the other times its section is sung keep it.
+    static func delete(at index: Int, slide: UUID, arrangement: UUID?, in presentationID: UUID) {
+        change(index, slide, arrangement, presentationID) { $0.deleteSlide(at: $1, arrangement: arrangement) }
+    }
+
+    /// Disables or enables the slide at one place in the order shown.
+    static func toggleEnabled(at index: Int, slide: UUID, arrangement: UUID?, in presentationID: UUID) {
+        change(index, slide, arrangement, presentationID) { $0.toggleSlide(at: $1, arrangement: arrangement) }
+    }
+
+    private static func change(_ index: Int, _ slide: UUID, _ arrangement: UUID?, _ presentationID: UUID,
+                               _ edit: (inout Presentation, Int) -> Presentation.Moved?) {
+        guard var p = Store.shared.presentation(presentationID),
+              // Edited since the menu opened: nothing, rather than another slide.
+              p.playOrder(arrangement)[safe: index]?.slide.id == slide, let moved = edit(&p, index) else { return }
+        // The live cue counts in the chosen arrangement; an edit seen through another one doesn't move it.
+        Store.shared.update(p, moved: arrangement == p.arrangementID ? moved : nil)
+    }
+
     /// The text slide the grid's New slide sheet adds: the presentation's
     /// theme lays it out, like a slide made from lyrics.
     static func newSlide(_ text: String) -> Slide { Slide.text(text.trimmingCharacters(in: .whitespacesAndNewlines)) }

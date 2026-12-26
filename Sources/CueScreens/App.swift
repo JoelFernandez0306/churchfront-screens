@@ -276,11 +276,17 @@ final class KeyControl {
             return SlideClipboard.copy([id], from: pid)
         case "x", "delete":
             // Edit > Undo puts it back, so Delete needs no question.
-            guard let id = selected, let at = SlideClipboard.locate(id, in: p) else { return false }
+            // The place that was clicked; a slide selected some other way goes from the first place it plays.
+            let shown = SlideGrid.arrangement(p, playlist: ui.playlistID, item: ui.itemIndex), order = p.playOrder(shown)
+            guard let id = selected,
+                  let at = ui.selectedSlideIndex.flatMap({ order[safe: $0]?.slide.id == id ? $0 : nil }) ?? order.firstIndex(where: { $0.slide.id == id })
+            else { return false }
             if key == "x" { guard SlideClipboard.copy([id], from: pid) else { return false } }
-            SlideClipboard.delete(id, in: pid)
-            let slides = Store.shared.presentation(pid)?.groups[safe: at.group]?.slides ?? []
-            ui.selectedSlideID = slides[safe: min(at.slide, slides.count - 1)]?.id
+            SlideClipboard.delete(at: at, slide: id, arrangement: shown, in: pid)
+            let left = Store.shared.presentation(pid)?.playOrder(shown) ?? []
+            let next = min(at, left.count - 1)
+            ui.selectedSlideID = left[safe: next]?.slide.id
+            ui.selectedSlideIndex = next
             return true
         case "v":
             let ids = SlideClipboard.paste(into: pid, after: selected)

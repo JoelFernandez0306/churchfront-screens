@@ -6,6 +6,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 ## Unreleased
 
 ### Added
+- Slide name in a slide's right-click menu: make it a Verse, Chorus, Bridge and so on, or type a name, without opening
+  Edit mode. It changes that slide, or its whole section, and never the order the slides play in.
 - A Playlists tab beside Service and Library, holding every playlist (they were a section of the Library). Drag a
   playlist, or click it and press Up or Down, to put the most used ones at the top. The order is separate from the
   numbers MIDI and remotes use, which stay newest first.
@@ -38,6 +40,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- Disable slide and Delete slide (and Command-X and Delete on the slide grid) change only the slide that was picked. They
+  used to change it every time the arrangement sings its section, so one click could take out every chorus.
 - A song number from Innovation Lyrics counts only the songs of the current playlist, the way Lyrics numbers its set.
   A playlist that opens with a header (such as "Worship" from a Planning Center import) gave no song for song 1.
 - A Mac without the shared NDI runtime no longer just reads "NDI isn't installed", which was confusing where another app

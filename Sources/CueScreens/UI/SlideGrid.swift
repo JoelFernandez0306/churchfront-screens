@@ -238,6 +238,8 @@ struct SlideGrid: View {
     /// The slide whose picture or video is open in Edit media, from its right-click menu in Show mode.
     @State private var editingMedia: SlideMediaTarget?
     @State private var renamingTitle: UUID?
+    /// The slide being given a name that is not in the menu.
+    @State private var naming: SlideNaming?
 
     var body: some View {
         // The assistant can replace or delete the presentation on screen while
@@ -276,11 +278,12 @@ struct SlideGrid: View {
                 }
                 .confirmationDialog("Delete this slide?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
                                     presenting: confirmDelete) { ps in
-                    Button("Delete slide", role: .destructive) { SlideClipboard.delete(ps.slide.id, in: p.id) }
+                    Button("Delete slide", role: .destructive) { SlideClipboard.delete(at: ps.index, slide: ps.slide.id, arrangement: shownArrangement(p), in: p.id) }
                 } message: { ps in
-                    Text("It comes out of \(ps.group.name) everywhere that group is used. There is no undo.")
+                    Text(deleteNote(p))
                 }
                 .sheet(item: $editingMedia) { t in SlideMediaEditor(target: t) }
+                .modifier(SlideNamePrompt(naming: $naming))
                 .onAppear { if FollowState.shared.returns > 0, LiveFollow.handled == nil { showLive(proxy, slides) } }
                 .onChange(of: FollowState.shared.returns) { _, _ in showLive(proxy, slides) }
                 .onChange(of: live.slide) { _, cue in
@@ -313,7 +316,7 @@ struct SlideGrid: View {
                 SlideThumb(ps: ps, theme: store.theme(for: p),
                            isLive: isLive(p, ps), isAnnouncement: p.kind == .announcement,
                            isNext: false /* only the live slide is highlighted */, cueTime: times[ps.index], presentationID: p.id,
-                           isSelected: ui.selectedSlideID == ps.slide.id, takesCommands: false)
+                           isSelected: isSelected(slides, ps), takesCommands: false)
                     .frame(height: size?.cell, alignment: .top)
                     .id(cellID(ps))
                     .followsLive(p.kind != .announcement && isLive(p, ps) ? live.slide : nil)
@@ -337,7 +340,8 @@ struct SlideGrid: View {
                         Button("Duplicate") { if ui.allows(.editSlides) { ui.selectedSlideID = SlideClipboard.duplicate(ps.slide.id, in: p.id) } }
                         Button("New slide after…") { if ui.allows(.editSlides) { ui.newSlideAfter = NewSlideRequest(presentationID: p.id, after: ps.slide.id) } }
                         Divider()
-                        Button(ps.slide.enabled ? "Disable slide" : "Enable slide") { if ui.allows(.editSlides) { toggleEnabled(p, ps) } }
+                        SlideNameMenu(presentation: p, ps: ps) { naming = $0 }
+                        Button(ps.slide.enabled ? "Disable slide" : "Enable slide") { if ui.allows(.editSlides) { SlideClipboard.toggleEnabled(at: ps.index, slide: ps.slide.id, arrangement: shownArrangement(p), in: p.id) } }
                         Button("Edit") { edit(p, slide: ps.slide.id) }
                         if p.kind == .song || ps.slide.chords != nil {
                             Button("Edit chords") { ui.openChords(p.id, slide: ps.slide.id, item: item) }
@@ -374,9 +378,24 @@ struct SlideGrid: View {
     /// Unique across a playlist, where a song can appear twice.
     private func cellID(_ ps: PlaySlide) -> String { item.map { "\($0)-\(ps.id)" } ?? ps.id }
 
+    /// The clicked slide, not every time its section is sung. A slide selected some other way (just pasted) has no
+    /// one place, so all of its repeats show it.
+    private func isSelected(_ slides: [PlaySlide], _ ps: PlaySlide) -> Bool {
+        guard ui.selectedSlideID == ps.slide.id else { return false }
+        guard let i = ui.selectedSlideIndex, slides[safe: i]?.slide.id == ps.slide.id else { return true }
+        return i == ps.index
+    }
+
+    private func deleteNote(_ p: Presentation) -> String {
+        shownArrangement(p) == nil && !p.arrangements.isEmpty
+            ? "It also comes out of the arrangements that sing it. Edit, Undo puts it back."
+            : "Only this slide, in this place. Edit, Undo puts it back."
+    }
+
     /// A click makes this the presentation (and playlist spot) Copy, Paste and Edit work on.
     private func select(_ p: Presentation, _ ps: PlaySlide) {
         ui.selectedSlideID = ps.slide.id
+        ui.selectedSlideIndex = ps.index
         if item != nil {
             ui.presentationID = p.id
             ui.itemIndex = item
@@ -404,8 +423,10 @@ struct SlideGrid: View {
     private func ordered(_ p: Presentation) -> [PlaySlide] { p.playOrder(shownArrangement(p)) }
 
     /// The arrangement the cells are drawn in: the playlist item's own, else the presentation's.
-    private func shownArrangement(_ p: Presentation) -> UUID? {
-        if let pl = playlistID, let item, let a = store.playlist(pl)?.items[safe: item]?.arrangementID,
+    private func shownArrangement(_ p: Presentation) -> UUID? { Self.arrangement(p, playlist: playlistID, item: item) }
+
+    static func arrangement(_ p: Presentation, playlist: UUID?, item: Int?) -> UUID? {
+        if let playlist, let item, let it = Store.shared.playlist(playlist)?.items[safe: item], it.kind == .presentation(p.id), let a = it.arrangementID,
            p.arrangements.contains(where: { $0.id == a }) { return a }
         return p.arrangementID
     }
@@ -422,11 +443,12 @@ struct SlideGrid: View {
         }
         .confirmationDialog("Delete this slide?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
                             presenting: confirmDelete) { ps in
-            Button("Delete slide", role: .destructive) { SlideClipboard.delete(ps.slide.id, in: p.id) }
+            Button("Delete slide", role: .destructive) { SlideClipboard.delete(at: ps.index, slide: ps.slide.id, arrangement: shownArrangement(p), in: p.id) }
         } message: { ps in
-            Text("It comes out of \(ps.group.name) everywhere that group is used. There is no undo.")
+            Text(deleteNote(p))
         }
         .sheet(item: $editingMedia) { t in SlideMediaEditor(target: t) }
+        .modifier(SlideNamePrompt(naming: $naming))
     }
 
     private func isNext(_ p: Presentation, _ ps: PlaySlide) -> Bool {
@@ -453,15 +475,6 @@ struct SlideGrid: View {
             live.perform(.triggerPlaylistItem(playlist: pl, item: item, slide: index))
         } else {
             live.perform(.triggerSlide(presentation: p.id, index: index))
-        }
-    }
-
-    private func toggleEnabled(_ p: Presentation, _ ps: PlaySlide) {
-        var p = p
-        if let gi = p.groups.firstIndex(where: { $0.id == ps.group.id }),
-           let si = p.groups[gi].slides.firstIndex(where: { $0.id == ps.slide.id }) {
-            p.groups[gi].slides[si].enabled.toggle()
-            store.update(p)
         }
     }
 

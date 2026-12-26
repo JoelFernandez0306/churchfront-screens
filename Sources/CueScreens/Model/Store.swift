@@ -330,7 +330,8 @@ final class Store {
     }
 
     /// `modified` is for a file brought in again, which keeps its own date.
-    func update(_ p: Presentation, modified: Date = Date()) {
+    /// `moved` says where each play-order index went, for an edit where a slide's id can't tell its repeats apart.
+    func update(_ p: Presentation, modified: Date = Date(), moved: Presentation.Moved? = nil) {
         var p = p
         p.modified = modified
         if let i = presentations.firstIndex(where: { $0.id == p.id }) {
@@ -340,7 +341,7 @@ final class Store {
             presentations[i] = p
             // The live cues hold play order indexes: keep them on the same slide.
             let new = p
-            onMain { Live.shared.presentationChanged(from: old, to: new) }
+            onMain { Live.shared.presentationChanged(from: old, to: new, moved: moved) }
         } else {
             let id = p.id
             if undoPaused == 0 { Self.stampCues(&p, from: nil) }

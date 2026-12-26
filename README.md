@@ -249,6 +249,15 @@ Switch to **Edit** mode and open a presentation. Click a slide to see its words 
 
 Right-click a slide in the grid to copy, paste, duplicate, disable or delete it, or to add a new one after it.
 
+**Change a slide's name:** right-click it, choose **Slide name**, and pick **Verse 1**, **Chorus**, **Bridge** or any other. It works in Show mode too, so there is no need to open the editor.
+
+- The names the song already uses are at the top. **Other...** lets you type your own.
+- Only that slide changes, and the slides stay in the same order. Slides next to each other with the same name become one section.
+- To rename the whole section at once, use **All 4 slides in Chorus** (with your number and name) at the bottom of the same menu.
+- If the section is sung more than once in the arrangement, the name changes each time it is sung.
+
+**Disable slide** and **Delete slide** change only the slide you right-clicked, even when the arrangement sings that section several times. That one time then has its own copy of the section, so fix a typo there separately. **Command Z** undoes.
+
 ### Arrangements
 
 An arrangement is the order you sing the sections. Open the presentation's settings, make a **New arrangement**, and click or drag sections in, as many times as you sing them. The words are only written once, so fixing a typo fixes every chorus.
@@ -671,6 +680,8 @@ All of these are off until the operator turns them on in Setup.
   that section (or the header itself), and when the section's first slide goes live.
 - **Edit a slide's picture:** right-click a slide (or the picture in Edit mode) and choose Edit picture to size
   it with Custom, without leaving Show mode.
+- **Slide names:** right-click a slide and choose Slide name to make it a Verse, Chorus, Bridge and so on (or type a
+  name), for that slide or its whole section, without leaving Show mode.
 - **Slide videos:** the live slide has a play bar for its video (pause, time left, drag to a time), and
   clicking the next slide ends a video slide's video.
 - **Edit while the tracks run:** the slides follow the song the track app is playing, so someone can edit the
