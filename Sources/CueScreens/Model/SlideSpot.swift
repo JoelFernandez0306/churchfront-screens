@@ -86,6 +86,6 @@ extension Presentation {
             }
         }
         timeline = follow(timeline)
-        for k in otherTimings.keys { otherTimings[k]?.cues = follow(otherTimings[k]?.cues ?? []) }
+        otherTimings = otherTimings.mapValues { t in StoredTiming(cues: follow(t.cues), fromMap: t.fromMap) }
     }
 }
