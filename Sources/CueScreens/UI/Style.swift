@@ -339,6 +339,8 @@ final class UIState {
     var playlistScrollTick = 0
     /// The slide last clicked in the grid: what Copy, Paste and New slide work from.
     var selectedSlideID: UUID?
+    /// Which of its repeats was clicked: the play-order index, good only while that place still holds the selected slide.
+    var selectedSlideIndex: Int?
     /// Set to show the New slide sheet, after this slide (nil: at the end).
     var newSlideAfter: NewSlideRequest?
     var search = ""

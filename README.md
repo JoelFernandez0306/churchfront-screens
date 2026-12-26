@@ -256,6 +256,8 @@ Right-click a slide in the grid to copy, paste, duplicate, disable or delete it,
 - To rename the whole section at once, use **All 4 slides in Chorus** (with your number and name) at the bottom of the same menu.
 - If the section is sung more than once in the arrangement, the name changes each time it is sung.
 
+**Disable slide** and **Delete slide** change only the slide you right-clicked, even when the arrangement sings that section several times. That one time then has its own copy of the section, so fix a typo there separately. **Command Z** undoes.
+
 ### Arrangements
 
 An arrangement is the order you sing the sections. Open the presentation's settings, make a **New arrangement**, and click or drag sections in, as many times as you sing them. The words are only written once, so fixing a typo fixes every chorus.

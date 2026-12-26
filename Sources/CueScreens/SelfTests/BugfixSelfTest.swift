@@ -40,6 +40,7 @@ enum BugfixSelfTest {
             await usageTest1018(check)
             slideMoves(check)
             slideNames(check)
+            oneSlideOnly(check)
             namedFiles(check)
             backupsAndMedia(check)
             libraryLocation(check)
@@ -521,6 +522,57 @@ enum BugfixSelfTest {
         SlideNaming(presentationID: start.id, slideID: v.slides[1].id, whole: false, text: "Bridge").apply()
         check("name.saved", Store.shared.presentation(start.id).map { names($0)[1] } == "Bridge")
         Store.shared.delete(start.id)
+    }
+
+    // Delete and Disable change the slide that was clicked, not every time its section is sung.
+    private static func oneSlideOnly(_ check: (String, Bool) -> Void) {
+        func words(_ p: Presentation, _ a: UUID? = nil) -> [String] { p.playOrder(a).map { $0.slide.elements.first?.text ?? "" } }
+        func off(_ p: Presentation, _ a: UUID? = nil) -> [Int] { p.playOrder(a).filter { !$0.slide.enabled }.map(\.index) }
+        let v = SlideGroup(name: "Verse", color: .white, slides: [slide("v1")])
+        let c = SlideGroup(name: "Chorus", color: .white, slides: [slide("c1"), slide("c2")])
+        var song = Presentation(name: "One Slide Song", kind: .song, groups: [v, c])
+        let arr = Arrangement(name: "A", groupIDs: [c.id, v.id, c.id, c.id]), other = Arrangement(name: "B", groupIDs: [v.id, c.id])
+        song.arrangements = [arr, other]; song.arrangementID = arr.id
+        // Order: c1 c2 v1 c1 c2 c1 c2, each slide timed at its place.
+        var count: [UUID: Int] = [:]
+        for s in song.ordered() { song.timeline.append(SlideCue(slideID: s.slide.id, occurrence: count[s.slide.id, default: 0], time: Double(s.index))); count[s.slide.id, default: 0] += 1 }
+        let start = song
+
+        check("spot.disableOne", song.toggleSlide(at: 3, arrangement: arr.id) != nil && off(song) == [3] && words(song) == words(start)
+              && off(song, other.id).isEmpty)
+        check("spot.disableTimes", song.timedOrder().map(\.index) == Array(0...6) && song.timedOrder().map(\.time) == (0...6).map(Double.init))
+        // Its section is its own now, so turning it back on adds nothing.
+        check("spot.enable", song.toggleSlide(at: 3, arrangement: arr.id) != nil && off(song).isEmpty && song.groups.count == 3)
+
+        song = start
+        check("spot.deleteOne", song.deleteSlide(at: 3, arrangement: arr.id) != nil && words(song) == ["c1", "c2", "v1", "c2", "c1", "c2"]
+              && words(song, other.id) == ["v1", "c1", "c2"])
+        check("spot.deleteTimes", song.timedOrder().map(\.time) == [0, 1, 2, 4, 5, 6] && song.timedOrder().map(\.index) == Array(0...5))
+        // Alone in a section another arrangement sings: only this place goes.
+        song = start
+        check("spot.deleteLone", song.deleteSlide(at: 2, arrangement: arr.id) != nil && words(song) == ["c1", "c2", "c1", "c2", "c1", "c2"]
+              && words(song, other.id) == ["v1", "c1", "c2"] && song.groups.count == 2)
+        // Sung once, or groups as written: the slide itself, and no copies.
+        var plain = Presentation(name: "Plain", kind: .song, groups: [v, c])
+        check("spot.plain", plain.toggleSlide(at: 1, arrangement: nil) != nil && off(plain) == [1] && plain.deleteSlide(at: 0, arrangement: nil) != nil
+              && words(plain) == ["c1", "c2"] && plain.groups.count == 1)
+        check("spot.none", plain.deleteSlide(at: 9, arrangement: nil) == nil)
+
+        // Live on the last chorus while an earlier one changes: the live slide stays the same one.
+        let store = Store.shared, live = Live.shared
+        store.update(start)
+        live.perform(.triggerSlide(presentation: start.id, index: 5), source: "test")
+        SlideClipboard.toggleEnabled(at: 3, slide: c.slides[0].id, arrangement: arr.id, in: start.id)
+        check("spot.liveDisable", live.slide?.index == 5 && live.currentSlide?.slide.enabled == true)
+        let now = store.presentation(start.id)?.ordered()[safe: 3]?.slide.id ?? UUID()
+        SlideClipboard.delete(at: 3, slide: now, arrangement: arr.id, in: start.id)
+        check("spot.liveDelete", live.slide?.index == 4 && live.currentSlide?.slide.id == c.slides[0].id)
+        // The place no longer holds that slide: nothing happens.
+        let before = store.presentation(start.id).map { words($0) }
+        SlideClipboard.delete(at: 3, slide: now, arrangement: arr.id, in: start.id)
+        check("spot.stale", store.presentation(start.id).map { words($0) } == before)
+        live.perform(.clear(.slide), source: "test")
+        store.delete(start.id)
     }
 
     // Presentation files are named as in the app, follow renames, number duplicates, and old id names are renamed.
