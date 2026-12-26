@@ -243,6 +243,7 @@ Switch to **Edit** mode and open a presentation. Click a slide to see its words 
 - Drag an object to move it. Drag one of the eight dots around it to size it: the side you pull moves and the opposite side stays put. Hold **Shift** on a corner to keep its shape, or **Command** to turn off snapping.
 - **Add** puts in a text box, a shape, or a picture or video. You can also drag a file straight onto the slide.
 - The bar above the slide sets font, size, color, alignment and readability (outline, bar behind the words, shadow).
+- Drag a slide in the strip below, or in the full editor's list on the left, to put it anywhere, also in another section. A line shows where it will land. Drop it on a section's name or its **+** to add it to that section. Or right-click it and choose **Move to**.
 - **Edit as text** shows all the words as plain text. Change them and press **Apply**.
 - **More** opens the full editor, with arrangements, builds, transitions and actions.
 - **Command Z** undoes. **Done** closes.

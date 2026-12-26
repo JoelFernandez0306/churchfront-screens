@@ -439,61 +439,43 @@ struct EditorView: View {
 
     private var groupList: some View {
         VStack(spacing: 0) {
-            List {
-                ForEach(p.groups) { $g in
-                    Section {
+            // Stacked rows rather than a List, whose own row dragging can't take a slide from one section to another.
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(p.groups) { $g in
+                        groupHeader($g)
+                            .modifier(EditorSectionDrop(group: g, top: true, move: moveSlide))
                         ForEach(Array(g.slides.enumerated()), id: \.element.id) { i, s in
-                            HStack {
-                                Text("\(i + 1)").font(Brand.font(11, .bold)).foregroundStyle(Brand.dim).frame(width: 18)
-                                Text(Self.rowTitle(s))
-                                    .lineLimit(1).font(Brand.font(12))
-                                    .foregroundStyle(s.enabled ? Brand.grey : Brand.dim)
-                                Spacer(minLength: 4)
-                                if hasBuild(s) {
-                                    Image(systemName: "sparkles").font(.system(size: 10)).foregroundStyle(Signal.accent)
-                                        .help("This slide has a build")
+                            slideRow(s, n: i + 1)
+                                .contentShape(Rectangle())
+                                .onTapGesture { groupID = g.id; slideID = s.id }
+                                .modifier(EditorSlideRow(slide: s.id, group: g, gap: 0,
+                                                         onCommands: { items in
+                                                             groupID = g.id; slideID = s.id
+                                                             _ = store.drop(items, onSlide: s.id, in: presentationID)
+                                                         }, move: moveSlide))
+                                .contextMenu {
+                                    Button("Duplicate slide") { var c = s; c.id = UUID(); g.slides.insert(c, at: i + 1) }
+                                    MoveSlideMenu(slide: s.id, groups: p.wrappedValue.groups, move: moveSlide)
+                                    Button("Delete slide", role: .destructive) { g.slides.remove(at: i) }
+                                    Divider()
+                                    SlideActionsMenu(slide: s) { body in
+                                        if let j = g.slides.firstIndex(where: { $0.id == s.id }) { body(&g.slides[j]) }
+                                    }
                                 }
-                            }
-                            .padding(.vertical, 2)
-                            // The whole row picks the slide, not just its words.
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .listRowBackground(slideID == s.id ? Brand.refresh.opacity(0.18) : Color.clear)
-                            .dropDestination(for: SlideCommand.self) { items, _ in
-                                groupID = g.id; slideID = s.id
-                                return store.drop(items, onSlide: s.id, in: presentationID)
-                            }
-                            .contentShape(Rectangle())
-                            .onTapGesture { groupID = g.id; slideID = s.id }
-                            .contextMenu {
-                                Button("Duplicate slide") { var c = s; c.id = UUID(); g.slides.insert(c, at: i + 1) }
-                                Button("Delete slide", role: .destructive) { g.slides.remove(at: i) }
-                                Divider()
-                                SlideActionsMenu(slide: s) { body in
-                                    if let j = g.slides.firstIndex(where: { $0.id == s.id }) { body(&g.slides[j]) }
-                                }
-                            }
                         }
-                        .onMove { g.slides.move(fromOffsets: $0, toOffset: $1) }
                         Button { let s = Slide.text(""); g.slides.append(s); groupID = g.id; slideID = s.id } label: {
                             Label("Slide", systemImage: "plus").font(Brand.font(11))
+                                .padding(.horizontal, 12).padding(.vertical, 7)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                         }.buttonStyle(.borderless).help("Add a slide to \(g.name)")
-                    } header: {
-                        HStack(spacing: 6) {
-                            ColorPicker("", selection: Binding(get: { g.color.color }, set: { g.color = RGBA($0) }))
-                                .labelsHidden().fixedSize()     // its own width; a fixed 24 let it cover the name
-                                .help("Group colour")
-                            TextField("Group", text: $g.name).textFieldStyle(.plain).font(Brand.font(12, .bold))
-                            Menu {
-                                Button("Move up") { moveGroup(g.id, -1) }
-                                Button("Move down") { moveGroup(g.id, 1) }
-                                Button("Delete group", role: .destructive) { p.wrappedValue.groups.removeAll { $0.id == g.id } }
-                            } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).fixedSize()
-                                .help("Move or delete this group")
-                        }
+                            .modifier(EditorSectionDrop(group: g, top: false, move: moveSlide))
                     }
                 }
+                .padding(.vertical, 8)
+                .background { SlideDragScroller() }
             }
-            .listStyle(.sidebar).scrollContentBackground(.hidden)
             HStack {
                 Menu("Add group") {
                     ForEach(["Verse", "Pre-Chorus", "Chorus", "Bridge", "Tag", "Intro", "Ending", "Title", "Point"], id: \.self) { name in
@@ -506,6 +488,50 @@ struct EditorView: View {
             .padding(10)
         }
         .background(Brand.panel)
+    }
+
+    private func groupHeader(_ g: Binding<SlideGroup>) -> some View {
+        HStack(spacing: 6) {
+            ColorPicker("", selection: Binding(get: { g.wrappedValue.color.color }, set: { g.wrappedValue.color = RGBA($0) }))
+                .labelsHidden().fixedSize()     // its own width; a fixed 24 let it cover the name
+                .help("Group colour")
+            TextField("Group", text: g.name).textFieldStyle(.plain).font(Brand.font(12, .bold))
+            Menu {
+                Button("Move up") { moveGroup(g.wrappedValue.id, -1) }
+                Button("Move down") { moveGroup(g.wrappedValue.id, 1) }
+                Button("Delete group", role: .destructive) { p.wrappedValue.groups.removeAll { $0.id == g.wrappedValue.id } }
+            } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).fixedSize()
+                .help("Move or delete this group")
+        }
+        .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 4)
+        .contentShape(Rectangle())
+    }
+
+    private func slideRow(_ s: Slide, n: Int) -> some View {
+        HStack {
+            Text("\(n)").font(Brand.font(11, .bold)).foregroundStyle(Brand.dim).frame(width: 18)
+            Text(Self.rowTitle(s))
+                .lineLimit(1).font(Brand.font(12))
+                .foregroundStyle(s.enabled ? Brand.grey : Brand.dim)
+            Spacer(minLength: 4)
+            if hasBuild(s) {
+                Image(systemName: "sparkles").font(.system(size: 10)).foregroundStyle(Signal.accent)
+                    .help("This slide has a build")
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        // The whole row picks the slide, not just its words.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(slideID == s.id ? Brand.refresh.opacity(0.18) : Color.clear)
+        .help("Drag to move it, also into another section")
+    }
+
+    /// A slide dragged in the list, or sent from its menu. It becomes the one being edited.
+    private func moveSlide(_ id: UUID, _ to: EditorSlideDrag.Place) {
+        var pres = p.wrappedValue
+        guard pres.moveSlide(id, toSection: to.group, before: to.before) else { return }
+        p.wrappedValue = pres
+        groupID = to.group; slideID = id
     }
 
     private func addGroup(_ base: String) {
