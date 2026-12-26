@@ -373,8 +373,8 @@ final class PlaybackSync {
         guard !title.isEmpty else { return }
         // A sender that knows the library's song names it ("presentation_id": the guide and MIDI inputs).
         var named = (obj["presentation_id"] as? String).flatMap(UUID.init).flatMap { Store.shared.presentation($0)?.id }
-        // A song number ("item"): the same numbered item of the current playlist, the way a playback app's song
-        // number picks the presentation app's playlist item. Only when that item is a presentation.
+        // A song number ("item"): the same numbered song of the current playlist, the way a playback app's song
+        // number picks the presentation app's playlist item. Headers and other items aren't counted.
         if named == nil, let n = obj["item"] as? Int, let id = Self.playlistPresentation(item: n) { named = id }
         if title == song, let id = presentationID, Store.shared.presentation(id) != nil, named == nil || named == id { return }
         let changed = title != song
@@ -398,10 +398,23 @@ final class PlaybackSync {
         if !other { openForOperator() }
     }
 
-    /// The presentation at item `n` (1 is the first) of the current playlist, if that item is one.
+    /// The `n`th song (1 is the first) of the current playlist. Lyrics numbers only the songs of its set, so
+    /// headers, videos and other items in the playlist aren't counted: a playlist that opens with a
+    /// "Worship" header still gives its first song for song 1.
     static func playlistPresentation(item n: Int) -> UUID? {
-        guard n >= 1, let items = Store.shared.currentPlaylist?.items, n <= items.count else { return nil }
-        if case .presentation(let id) = items[n - 1].kind, Store.shared.presentation(id) != nil { return id }
+        guard let items = Store.shared.currentPlaylist?.items else { return nil }
+        return nthPresentation(n, in: items) { Store.shared.presentation($0) != nil }
+    }
+
+    /// The `n`th presentation among `items`, counting only presentations that `exists`.
+    static func nthPresentation(_ n: Int, in items: [PlaylistItem], exists: (UUID) -> Bool) -> UUID? {
+        guard n >= 1 else { return nil }
+        var count = 0
+        for item in items {
+            guard case .presentation(let id) = item.kind, exists(id) else { continue }
+            count += 1
+            if count == n { return id }
+        }
         return nil
     }
 

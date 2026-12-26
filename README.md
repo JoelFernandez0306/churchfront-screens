@@ -478,7 +478,7 @@ A click always wins over these.
 
 | Follower | How it works |
 |---|---|
-| **Innovation Lyrics** | Already on. The song needs the same name in both apps, with sections marked in Lyrics. Loops and jumps are followed too. |
+| **Innovation Lyrics** | Already on. The song needs the same name in both apps, or the same place: song 1 of the Lyrics set is the first song of the current playlist (headers aren't counted). Mark its sections or triggers in Lyrics. Loops and jumps are followed too. |
 | **Sections from MIDI** | A note at each section puts that section up. |
 | **Guide track** | The app hears the spoken "Verse 2" or "Chorus" and changes the section. |
 | **Follow the singer** | The app listens to the lead vocal and moves on at the last words. |
@@ -538,7 +538,7 @@ A copy of your slides and settings is saved every day. **Back up now** makes one
 | The words don't show on one screen | Check the look: does that screen show the Slide layer? |
 | Something is stuck on the screens | F1 clears everything. Check Overlays and Messages. |
 | Slides move by themselves | A follower or the slide show seconds is on. Look at Setup, Sync and timecode, and the seconds in the header. |
-| Slides don't follow the song | Is the song's name the same as in Innovation Lyrics? Are its sections marked there? |
+| Slides don't follow the song | Is the song's name the same as in Innovation Lyrics, or is it at the same place in the current playlist as in the Lyrics set? Are its sections or triggers marked there? |
 | A button is locked or missing | Show mode is customized. View menu, Customize Show Mode. |
 | Pictures or videos are missing | Settings, Library and Backups, then Locate. |
 | No sound | Check the mixer's Main fader and the sound output in Setup, Audio. |
