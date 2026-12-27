@@ -651,6 +651,10 @@ enum BugfixSelfTest {
             await picture(EditorView(presentationID: song.id).foregroundStyle(Signal.ink).font(Signal.body).tint(Signal.accent),
                           CGSize(width: 1500, height: 900), pictures.appendingPathComponent("editor_big_\(tab.rawValue).png"))
         }
+        // The smallest the window goes: nothing in the tools above the slide may be cut off.
+        UserDefaults.standard.set(EditorTab.object.rawValue, forKey: "editorTab")
+        await picture(EditorView(presentationID: song.id).foregroundStyle(Signal.ink).font(Signal.body).tint(Signal.accent),
+                      CGSize(width: 1180, height: 640), pictures.appendingPathComponent("editor_big_smallest.png"))
         check("editor.changesNothing", store.presentation(song.id)?.groups == song.groups)
         ui.editing = false
         check("editor.givesWindowBack", !ui.editorFillsWindow)

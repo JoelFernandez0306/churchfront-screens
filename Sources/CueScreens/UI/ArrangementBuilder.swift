@@ -161,10 +161,10 @@ struct ArrangementBuilder: View {
                     // The end of the row takes drops too.
                     HStack {
                         insertMark(ids.count)
-                        Text(ids.isEmpty ? "Click or drag sections here, in the order you'll sing them" : "Drop here to add at the end")
+                        Text(ids.isEmpty ? "Click or drag sections here, in the order you'll sing them" : compact ? "Add at the end" : "Drop here to add at the end")
                             .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle).padding(.horizontal, 10)
                     }
-                    .frame(minWidth: 220, minHeight: 34, alignment: .leading)
+                    .frame(minWidth: compact ? 110 : 220, minHeight: 34, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 6).stroke(Brand.line, style: StrokeStyle(lineWidth: 1, dash: [4])))
                     .dropDestination(for: SectionDrag.self) { items, _ in drop(items, at: ids.count, ai) } isTargeted: { on in
                         if on { dropAt = ids.count } else if dropAt == ids.count { dropAt = nil }
