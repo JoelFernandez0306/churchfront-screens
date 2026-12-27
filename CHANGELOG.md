@@ -26,6 +26,7 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   has never seen can be typed by name. The picture goes there once the display is on.
 
 ### Changed
+- Play from the top in Innovation Lyrics takes the screen for its song at once: the service section's header macro runs and pre-service slides come down (or the song's blank opening slide goes up), instead of waiting for the song's first trigger.
 - Scrolling, or picking another item, while the slides change by themselves (Innovation Lyrics, MIDI, following
   ProPresenter or the singer) leaves the view there, and it is still there after editing. A Back to live button at the
   bottom of the slides goes back to the live one.

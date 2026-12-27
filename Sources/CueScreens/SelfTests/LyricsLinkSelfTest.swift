@@ -113,6 +113,23 @@ enum LyricsLinkSelfTest {
         } else {
             check("lyrics.addRemoveKeepsNumbers", false)
         }
+        // Play from the top takes the screen at once: a walk-in slide that is up comes down before the first
+        // trigger (0:02), not when it fires.
+        let walkIn = Presentation(name: "Lyrics Link Walk-in", kind: .other, groups: [
+            SlideGroup(name: "Welcome", color: .white, slides: [.text("welcome")])])
+        store.update(walkIn)
+        func raw(_ line: String) async {
+            c.send(content: Data((line + "\n").utf8), completion: .contentProcessed { _ in })
+            await wait(0.6)
+        }
+        await raw(#"{"position":0,"rate":1,"state":"stopped","title":"Lyrics Link Test","type":"transport","v":1}"#)
+        live.perform(.triggerSlide(presentation: walkIn.id, index: 0), source: "test")
+        await wait(0.3)
+        let walkUp = live.slide?.presentationID == walkIn.id
+        await raw(#"{"position":0.1,"rate":1,"state":"playing","title":"Lyrics Link Test","type":"transport","v":1}"#)
+        check("lyrics.playTakesScreen", walkUp && live.slide?.presentationID != walkIn.id)
+        await raw(#"{"position":0.2,"rate":1,"state":"stopped","title":"Lyrics Link Test","type":"transport","v":1}"#)
+        store.delete(walkIn.id)
         check("lyrics.noItemZero", PlaybackSync.playlistPresentation(item: 0) == nil)
         // Song numbers count songs only: a header at the top of the playlist doesn't shift them.
         let a = UUID(), b = UUID()
