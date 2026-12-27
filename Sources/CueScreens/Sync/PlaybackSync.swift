@@ -330,7 +330,7 @@ final class PlaybackSync {
             // and something else has been live since (Play over the countdown video did nothing until
             // Stop, because the song's first slide was remembered as shown). Mid-song, the operator's own choice
             // stands until the next slide is due.
-            if playing && !wasPlaying { lastAutoIndex = nil; Live.shared.log("Playback: \(song ?? "song") playing"); openForOperator() }
+            if playing && !wasPlaying { lastAutoIndex = nil; Live.shared.log("Playback: \(song ?? "song") playing"); openForOperator(); takeScreenForSong() }
             follow(force: jumped)
         case "section":
             if obj["song"] != nil || obj["title"] != nil { setSong(obj, quiet: true) }
@@ -457,6 +457,30 @@ final class PlaybackSync {
     private func sendSlides(on c: NWConnection) {
         guard let m = slidesMessage() else { return }
         send(m, on: c)
+    }
+
+    /// Play from the top takes the screen for the song at once, before its first timed slide: its service
+    /// section's header macro runs (the Service look in place of Walk-in), and whatever else is up comes down,
+    /// or the song's blank opening slide goes up when that is its first timed slide. So pre-service slides
+    /// are gone before the lyrics come in, not left up until the first trigger. A Play mid-song (after a
+    /// pause) leaves the screen to the operator, as before.
+    private func takeScreenForSong() {
+        guard settings.followPlayback, !recording, let p = presentation else { return }
+        let cues = p.timedOrder()
+        if let first = cues.first, position + 0.05 >= first.time { return }
+        if let pl = Store.shared.currentPlaylist, let i = Live.shared.itemIndex(of: p.id, in: pl.id, near: nil) {
+            Live.shared.enterSection(playlist: pl.id, item: i)
+        }
+        guard let live = Live.shared.slide, live.presentationID != p.id else { return }
+        if let opening = p.ordered().first,
+           opening.slide.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           cues.isEmpty || cues.first?.index == opening.index {
+            fire(opening.index, in: p)
+        } else {
+            lastAutoIndex = -1
+            clearedFor = song
+            Live.shared.perform(.clear(.slide), source: "Playback")
+        }
     }
 
     private func openForOperator() {
