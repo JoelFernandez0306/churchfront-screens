@@ -80,6 +80,28 @@ extension Presentation {
         return groups[dg].slides.map(\.id) != was
     }
 
+    /// Puts a copy of a slide right after it. The copy's id, or nil when the slide is gone.
+    mutating func duplicateSlide(_ id: UUID) -> UUID? {
+        guard let g = groups.firstIndex(where: { $0.slides.contains { $0.id == id } }),
+              let i = groups[g].slides.firstIndex(where: { $0.id == id }) else { return nil }
+        var copy = groups[g].slides[i]
+        copy.id = UUID()
+        groups[g].slides.insert(copy, at: i + 1)
+        return copy.id
+    }
+
+    /// Deletes a slide from its section, which stays when it is left empty. The slide to go to: the next one in the
+    /// section, else the one before, else the first there is.
+    mutating func deleteSlide(_ id: UUID) -> UUID? {
+        if let g = groups.firstIndex(where: { $0.slides.contains { $0.id == id } }),
+           let i = groups[g].slides.firstIndex(where: { $0.id == id }) {
+            groups[g].slides.remove(at: i)
+            let left = groups[g].slides
+            if let near = left[safe: i] ?? left.last { return near.id }
+        }
+        return groups.lazy.flatMap(\.slides).first?.id
+    }
+
     /// The slides in the order shown with `arrangement`.
     func playOrder(_ arrangement: UUID?) -> [PlaySlide] {
         var q = self

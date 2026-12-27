@@ -55,8 +55,8 @@ struct StageLayoutEditor: View {
                 layout.background.color
                     .contentShape(Rectangle())
                     .onTapGesture { selection = nil }
-                ForEach($layout.items) { $item in
-                    itemView($item, scale: s)
+                ForEach(layout.items) { item in
+                    itemView($layout.items.byID(item), scale: s)
                 }
                 SnapGuides(xs: guidesX, ys: guidesY, scale: scale, area: geo.size)
                 if let i = layout.items.firstIndex(where: { $0.id == selection }) {
@@ -192,7 +192,7 @@ struct StageLayoutEditor: View {
 
     @ViewBuilder private var inspector: some View {
         if let i = layout.items.firstIndex(where: { $0.id == selection }) {
-            let item = $layout.items[i]
+            let item = $layout.items.byID(layout.items[i])
             VStack(alignment: .leading, spacing: 10) {
                 Caps("Item")
                 Picker("", selection: item.kind) {
