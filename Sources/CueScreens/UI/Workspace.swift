@@ -26,6 +26,8 @@ struct MainView: View {
             } else if ui.editingChords, !ui.customizingShow, let id = ui.presentationID, store.presentation(id) != nil {
                 // The full chord editor: the song's slides where the service list was, its chords in the middle.
                 ChordScreen(presentationID: id).id(id)
+            } else if ui.editorFillsWindow, ui.editingOverlay != nil {
+                OverlayEditorView()
             } else if ui.editorFillsWindow, let id = ui.presentationID, store.presentation(id) != nil {
                 EditorView(presentationID: id).id(id)
             } else if ui.mode == .program && !ui.sidebar.showsSlides {

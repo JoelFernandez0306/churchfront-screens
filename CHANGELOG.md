@@ -10,6 +10,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   option in tabs on the right (Object, Slide, Build, Actions, Media, All slides). Pictures and videos can be dragged from
   the Media tab or Finder onto the slide, or beside it. It replaces the full editor that was behind More. Compact keeps
   the smaller editor with the service, monitors and outputs around it.
+- Edit overlay opens the same big editor for overlays, with every overlay on the left to go from one to the next. A
+  picture or video on an overlay can now be cropped and adjusted there, and Undo works.
 - A song's author, publisher, year and CCLI number can be changed in the editor, under All slides.
 - Any slide can be dragged anywhere in the slide editor, in its own section or into another, in the slide list, the
   compact editor's strip and the chord editor. A line shows where it lands, holding near an edge scrolls, and "Move to" in a

@@ -334,6 +334,8 @@ The **mixer** under the outputs has faders for Music, Video and Main. Double-cli
 
 Press **Add** in the Overlays tab for a picture or video, a blank one to design, or ProPresenter's props. Click one to show it and again to take it off. **Shows on** picks the screens. This is how a center screen can keep a cross or logo while the side screens show lyrics.
 
+Right-click an overlay and choose **Edit overlay** to open it in the same big editor slides use. Every overlay is on the left, so you can go from one to the next without closing. Drop a picture on the overlay to add it, or on the list to make a new overlay. The tabs on the right are **Object** (what you picked), **Overlay** (its name, and taking itself down after some seconds) and **Media**. If the overlay is on the screens, it says **Showing now** and your changes show there right away.
+
 ### Messages
 
 ![Messages](guide/messages.jpg)
@@ -658,7 +660,8 @@ All of these are off until the operator turns them on in Setup.
   off. The "Shows on" line picks the screens. Props are
   read from ProPresenter's own files, so videos play, trimmed and looped as they were there. Adding them again turns
   still pictures from an earlier import into the originals. Props with words, color effects or stretched pictures come
-  over as ProPresenter's picture of them when it is open with Network on.
+  over as ProPresenter's picture of them when it is open with Network on. Edit overlay in the right-click menu opens the
+  big editor, with every overlay in a list on its left.
 - **MIDI note map:** notes on one channel select playlists and items, fire slides, clear layers and run macros, with
   the velocity as the number. The default numbers follow the layout in ProPresenter's published MIDI settings.
 - **Presentation API:** answers the documented requests of ProPresenter's published network API on a port of its own,

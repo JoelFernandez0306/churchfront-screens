@@ -13,6 +13,8 @@ struct FormatBar: View {
     @Binding var presentation: Presentation
     @Binding var selection: Set<UUID>
     var theme: Theme
+    /// Offers to use the look on every slide and to save it to the theme. Off for an overlay, which has neither.
+    var sharesLook = true
     var store = Store.shared
     /// Outline and Bar options open as a second row under the bar, not a popover.
     enum Panel { case none, outline, bar }
@@ -137,9 +139,11 @@ struct FormatBar: View {
                 Divider()
                 Button("Outline options…") { panel = .outline; if st.outline == 0 { edit { $0.outline = 3 } } }
                 Button("Bar options…") { panel = .bar; if st.lineBox == nil && picked.first?.fill == nil { edit { $0.lineBox = LineBox() } } }
-                Divider()
-                Button("Use on every slide of \(presentation.name)") { applyToPresentation() }
-                Button("Save to the theme (\(store.baseTheme(for: presentation).name))") { saveToTheme() }
+                if sharesLook {
+                    Divider()
+                    Button("Use on every slide of \(presentation.name)") { applyToPresentation() }
+                    Button("Save to the theme (\(store.baseTheme(for: presentation).name))") { saveToTheme() }
+                }
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "circle.lefthalf.filled")

@@ -654,9 +654,61 @@ enum BugfixSelfTest {
         check("editor.changesNothing", store.presentation(song.id)?.groups == song.groups)
         ui.editing = false
         check("editor.givesWindowBack", !ui.editorFillsWindow)
+        await bigOverlayEditor(check, song: song.id, pictures: pictures)
         UserDefaults.standard.set(tabWas, forKey: "editorTab")
         ui.presentationID = was.1; ui.selectedSlideID = was.2; ui.itemIndex = was.3; ui.mode = was.4; ui.editorCompact = was.5; ui.editing = was.0
         store.delete(song.id)
+    }
+
+    // An overlay opens in the same big editor, with the other overlays beside it, and Done goes back to where it was opened.
+    private static func bigOverlayEditor(_ check: (String, Bool) -> Void, song: UUID, pictures: URL) async {
+        let store = Store.shared, ui = UIState.shared
+        let props = store.show.props, collections = store.show.propCollections
+        let tabWas = UserDefaults.standard.string(forKey: "overlayEditorTab")
+        let logo = Prop(name: "Made-up logo", elements: [SlideElement(text: "Lantern Church", box: Box(x: 200, y: 760, w: 900, h: 200))])
+        let bug = Prop(name: "Corner square", elements: [SlideElement(kind: .shape, box: Box(x: 1500, y: 80, w: 300, h: 300))])
+        let set = ItemCollection(name: "Made-up set", items: [logo.id, bug.id])
+        store.editShow { $0.props = [logo, bug]; $0.propCollections = [set] }
+
+        ui.editorCompact = true; ui.editing = false
+        ui.openOverlay(logo.id, collection: set.id)
+        let opened = ui.editorFillsWindow && ui.editing && ui.editingOverlay == logo.id && ui.overlayCollection == set.id
+        ui.closeOverlay()
+        check("overlay.fillsWindow", opened && !ui.editing && ui.editingOverlay == nil && !ui.editorFillsWindow)
+        ui.presentationID = song; ui.editing = true
+        ui.openOverlay(bug.id)
+        ui.openOverlay(logo.id)         // another one, without closing the first
+        ui.closeOverlay()
+        check("overlay.backToSlideEditor", ui.editing && ui.editingOverlay == nil && ui.presentationID == song)
+
+        // Edits go to their own overlay, and nowhere once it is deleted.
+        let slide = OverlayEditorView.slide(logo)
+        slide.wrappedValue.elements[0].text = "Lantern Hill"
+        check("overlay.editsItsOwn", store.show.props.first?.elements.first?.text == "Lantern Hill" && store.show.props.last == bug)
+        var copy: UUID?
+        store.editShow { copy = OverlayTools.duplicate(logo.id, collection: set.id, in: &$0) }
+        check("overlay.duplicate", copy != nil && store.show.props.map(\.id) == [logo.id, copy, bug.id]
+              && store.show.propCollections.first?.items == [logo.id, copy, bug.id].compactMap { $0 })
+        let list = store.show.props
+        check("overlay.neighbor", OverlayEditorView.neighbor(of: logo.id, in: list) == copy && OverlayEditorView.neighbor(of: bug.id, in: list) == copy
+              && OverlayEditorView.neighbor(of: bug.id, in: [bug]) == nil)
+        if let copy { OverlayTools.delete(copy) }
+
+        ui.openOverlay(logo.id, collection: set.id)
+        let before = store.show.props
+        for tab in OverlayEditorView.Tab.allCases {
+            UserDefaults.standard.set(tab.rawValue, forKey: "overlayEditorTab")
+            await picture(OverlayEditorView().foregroundStyle(Signal.ink).font(Signal.body).tint(Signal.accent),
+                          CGSize(width: 1500, height: 900), pictures.appendingPathComponent("editor_overlay_\(tab.rawValue).png"))
+        }
+        check("overlay.changesNothing", store.show.props == before)
+        OverlayTools.delete(logo.id)
+        slide.wrappedValue.elements = []
+        check("overlay.boundByID", store.show.props == [bug])
+
+        ui.editing = false
+        UserDefaults.standard.set(tabWas, forKey: "overlayEditorTab")
+        store.editShow { $0.props = props; $0.propCollections = collections }
     }
 
     // Presentation files are named as in the app, follow renames, number duplicates, and old id names are renamed.
