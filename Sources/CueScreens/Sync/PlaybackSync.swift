@@ -70,6 +70,10 @@ final class PlaybackSync {
     /// NetAccess, and ones we found by Bonjour once the address they reached passes NetAccess too.
     @ObservationIgnored private var trusted: Set<ObjectIdentifier> = []
     @ObservationIgnored private var lastAutoIndex: Int?
+    /// The followed song's slides as last sent to Lyrics (each slide's ref in play order), so an edit to its
+    /// arrangement is sent again; and a count of clock ticks for checking that about once a second.
+    @ObservationIgnored private var sentSlides: (id: UUID, refs: [String])?
+    @ObservationIgnored private var slideCheckTicks = 0
     @ObservationIgnored private var positionAt = Date()
     @ObservationIgnored private var tick: Timer?
 
@@ -419,12 +423,35 @@ final class PlaybackSync {
     }
 
     /// The followed song's slides in play order (number, group, words), for Innovation Lyrics' trigger screen.
+    /// Each also has a ref: the slide and which time it comes round in play order. Lyrics keeps the ref with
+    /// each trigger, so a trigger stays on its slide when slides are added, removed or moved here.
     func slidesMessage() -> [String: Any]? {
         guard let title = song, let p = presentation else { return nil }
+        let refs = Self.slideRefs(p)
+        sentSlides = (p.id, refs)
         let list = p.ordered().map { ps -> [String: Any] in
-            ["slide": ps.index + 1, "group": ps.group.name, "text": ps.slide.plainText]
+            ["slide": ps.index + 1, "group": ps.group.name, "text": ps.slide.plainText, "ref": refs[ps.index]]
         }
         return ["type": "slides", "v": 1, "title": title, "presentation": p.name, "slides": list]
+    }
+
+    /// Each slide's ref in play order: its id and how many times it came before ("<id>#0" the first time).
+    static func slideRefs(_ p: Presentation) -> [String] {
+        var seen: [UUID: Int] = [:]
+        return p.ordered().map { ps in
+            let n = seen[ps.slide.id, default: 0]
+            seen[ps.slide.id] = n + 1
+            return "\(ps.slide.id.uuidString)#\(n)"
+        }
+    }
+
+    /// The followed song's arrangement or slides changed since Lyrics last had them (a chorus removed while
+    /// the song plays): send them again, so Lyrics renumbers its triggers and sends them back by ref.
+    private func resendSlidesIfChanged() {
+        guard let sent = sentSlides, let p = presentation, p.id == sent.id, !connections.isEmpty else { return }
+        guard Self.slideRefs(p) != sent.refs, let m = slidesMessage() else { return }
+        broadcast(m)
+        Live.shared.log("Playback: \(p.name) changed, its slides sent to Lyrics again")
     }
 
     private func sendSlides(on c: NWConnection) {
@@ -472,6 +499,8 @@ final class PlaybackSync {
     /// Keeps the playhead moving between messages, so timed slides land on
     /// time even when the app reports a few times a second.
     private func advanceClock() {
+        slideCheckTicks += 1
+        if slideCheckTicks >= 10 { slideCheckTicks = 0; resendSlidesIfChanged() }
         guard playing else { return }
         let now = Date()
         let dt = now.timeIntervalSince(positionAt)
@@ -739,9 +768,19 @@ final class PlaybackSync {
     func applyCues(_ list: [[String: Any]]) {
         guard var p = presentation else { return }
         var cues: [SlideCue] = []
+        // A trigger with a ref is for that slide wherever it is now; a ref to a slide that is gone (removed
+        // here) drops the trigger rather than put up whatever slide took its number. Without a ref, the number.
+        var byRef: [String: (UUID, Int)] = [:]
+        for (i, r) in Self.slideRefs(p).enumerated() { if let o = p.occurrence(at: i) { byRef[r] = o } }
         for c in list {
-            guard let n = (c["slide"] as? Int) ?? (c["slide"] as? Double).map({ Int($0) }),
-                  let t = Self.number(c["time"]), let (sid, occ) = p.occurrence(at: n - 1) else { continue }
+            guard let t = Self.number(c["time"]) else { continue }
+            let at: (UUID, Int)?
+            if let ref = c["ref"] as? String, !ref.isEmpty {
+                at = byRef[ref]
+            } else if let n = (c["slide"] as? Int) ?? (c["slide"] as? Double).map({ Int($0) }) {
+                at = p.occurrence(at: n - 1)
+            } else { at = nil }
+            guard let (sid, occ) = at else { continue }
             cues.append(SlideCue(slideID: sid, occurrence: occ, time: (t * 100).rounded() / 100))
         }
         guard !cues.isEmpty else { return }

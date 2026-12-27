@@ -82,6 +82,37 @@ enum LyricsLinkSelfTest {
         let words = sync.slidesMessage()?["slides"] as? [[String: Any]]
         check("lyrics.slideList", words?.compactMap { $0["slide"] as? Int } == [1, 2, 3] && words?.last?["group"] as? String == "Chorus")
         check("lyrics.slideListSent", String(decoding: answer.data, as: UTF8.self).contains("\"slides\""))
+        // Each slide has a ref, and a trigger with a ref follows that slide whatever number it now has. A ref to a
+        // slide that is gone drops its trigger; one without a ref still goes by number.
+        check("lyrics.slideRefs", words?.allSatisfy { ($0["ref"] as? String)?.contains("#") == true } == true)
+        if let p = store.presentation(song.id) {
+            let refs = PlaybackSync.slideRefs(p)
+            sync.applyCues([["slide": 1, "ref": refs[2], "time": 3], ["slide": 3, "ref": "gone#0", "time": 4],
+                            ["slide": 2, "time": 5]])
+            let byRef = store.presentation(song.id)?.timedOrder()
+            check("lyrics.cuesByRef", byRef?.map(\.index) == [2, 1] && byRef?.map(\.time) == [3, 5])
+        } else {
+            check("lyrics.cuesByRef", false)
+        }
+        // A two-slide chorus added at the top by mistake and then removed: each trigger, sent back by ref, lands on
+        // the same slide, and once they are gone every slide has its number and ref back.
+        if var p = store.presentation(song.id) {
+            let before = PlaybackSync.slideRefs(p)
+            let cues: [[String: Any]] = [["slide": 2, "ref": before[1], "time": 3], ["slide": 3, "ref": before[2], "time": 5]]
+            let extra = SlideGroup(name: "Chorus", color: .white, slides: [.text("extra one"), .text("extra two")])
+            p.groups.insert(extra, at: 0)
+            store.update(p)
+            sync.applyCues(cues)
+            let crowded = store.presentation(song.id)?.timedOrder().map(\.index)
+            p.groups.removeFirst()
+            store.update(p)
+            sync.applyCues(cues)
+            let after = store.presentation(song.id)
+            check("lyrics.addRemoveKeepsNumbers", crowded == [3, 4] && after?.timedOrder().map(\.index) == [1, 2]
+                  && after.map(PlaybackSync.slideRefs) == before)
+        } else {
+            check("lyrics.addRemoveKeepsNumbers", false)
+        }
         check("lyrics.noItemZero", PlaybackSync.playlistPresentation(item: 0) == nil)
         // Song numbers count songs only: a header at the top of the playlist doesn't shift them.
         let a = UUID(), b = UUID()
