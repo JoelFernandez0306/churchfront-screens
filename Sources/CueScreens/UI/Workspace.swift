@@ -26,6 +26,10 @@ struct MainView: View {
             } else if ui.editingChords, !ui.customizingShow, let id = ui.presentationID, store.presentation(id) != nil {
                 // The full chord editor: the song's slides where the service list was, its chords in the middle.
                 ChordScreen(presentationID: id).id(id)
+            } else if ui.editorFillsWindow, ui.editingOverlay != nil {
+                OverlayEditorView()
+            } else if ui.editorFillsWindow, let id = ui.presentationID, store.presentation(id) != nil {
+                EditorView(presentationID: id).id(id)
             } else if ui.mode == .program && !ui.sidebar.showsSlides {
                 // Programmer's Looks and Canvases pages, beside the same sidebar.
                 HSplitView {
@@ -84,6 +88,8 @@ struct MainView: View {
         .font(Signal.body)
         .tint(Signal.accent)
         .onChange(of: store.show.screens) { OutputWindows.shared.sync() }
+        // Coming back from the big editor makes the side columns again: put them back where they were left.
+        .onChange(of: ui.editorFillsWindow) { _, fills in if !fills { SidebarWidth.openNarrow(after: 0.05) } }
         .onAppear { SidebarWidth.openNarrow(); DesignWindow.shared.opener = openWindow }
         .sheet(isPresented: $ui.showLyricPaste) { LyricPasteSheet() }
         .sheet(isPresented: $ui.showImport) { ImportSheet() }
@@ -120,9 +126,12 @@ struct Toolbar: View {
             transport
             Spacer(minLength: 16)
             HStack(spacing: 12) {
-                paneButtons
-                Hairline(vertical: true).frame(height: 16)
-                monitorsButton.showGate(.monitors, compact: true)
+                // Nothing for these to show or hide while the big editor has the window.
+                if !ui.editorFillsWindow {
+                    paneButtons
+                    Hairline(vertical: true).frame(height: 16)
+                    monitorsButton.showGate(.monitors, compact: true)
+                }
                 screensButton.showGate(.screensButton, compact: true)
                 outputs.showGate(.outputsSwitch, compact: true)
                 Text(StageItemView.clock("h:mm:ss").string(from: live.now)).font(Brand.mono(13, .semibold))
@@ -773,9 +782,10 @@ enum SidebarWidth {
     static var sidebar: CGFloat { CGFloat(UserDefaults.standard.object(forKey: "sidebarWidth") as? Double ?? Double(opening)) }
     static var inspector: CGFloat { CGFloat(UserDefaults.standard.object(forKey: "inspectorWidth") as? Double ?? Double(inspectorDefault)) }
 
-    static func openNarrow() {
+    static func openNarrow(after delay: Double = 0.3) {
         // After the first layout and the first-launch window fit.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            guard !UIState.shared.editorFillsWindow, !UIState.shared.editingChords else { return }     // their columns are their own
             guard let w = NSApp.windows.first(where: { $0.title == "Innovation Screens" }),
                   let content = w.contentView, let split = splitView(in: content) else { return }
             let total = split.bounds.width, d = split.dividerThickness
@@ -783,13 +793,12 @@ enum SidebarWidth {
             let right = min(max(260, inspector), total - left - 420 - 2 * d)
             split.setPosition(left, ofDividerAt: 0)
             split.setPosition(total - right - d, ofDividerAt: 1)
-            if observer == nil {
-                observer = NotificationCenter.default.addObserver(forName: NSSplitView.didResizeSubviewsNotification, object: split, queue: .main) { n in
-                    guard let s = n.object as? NSSplitView, s.arrangedSubviews.count >= 3,
-                          n.userInfo?["NSSplitViewDividerIndex"] != nil else { return }   // a drag, not a window resize
-                    UserDefaults.standard.set(Double(s.arrangedSubviews[0].frame.width), forKey: "sidebarWidth")
-                    UserDefaults.standard.set(Double(s.arrangedSubviews[2].frame.width), forKey: "inspectorWidth")
-                }
+            if let old = observer { NotificationCenter.default.removeObserver(old) }     // the split view before this one
+            observer = NotificationCenter.default.addObserver(forName: NSSplitView.didResizeSubviewsNotification, object: split, queue: .main) { n in
+                guard let s = n.object as? NSSplitView, s.arrangedSubviews.count >= 3,
+                      n.userInfo?["NSSplitViewDividerIndex"] != nil else { return }   // a drag, not a window resize
+                UserDefaults.standard.set(Double(s.arrangedSubviews[0].frame.width), forKey: "sidebarWidth")
+                UserDefaults.standard.set(Double(s.arrangedSubviews[2].frame.width), forKey: "inspectorWidth")
             }
         }
     }

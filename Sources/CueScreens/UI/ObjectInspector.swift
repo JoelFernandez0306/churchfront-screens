@@ -17,12 +17,16 @@ struct CanvasToolbar: View {
     var store = Store.shared
 
     var body: some View {
-        // One row when there is room; on a laptop beside the sidebars, two rows rather than cut off.
+        // One row when there is room; on a laptop beside the sidebars, two rows, then icons alone, rather than cut off.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) { addTools; Spacer(); viewTools }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) { addTools }
                 HStack(spacing: 8) { viewTools }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) { addTools }.labelStyle(.iconOnly)
+                HStack(spacing: 8) { viewTools }.labelStyle(.iconOnly)
             }
         }
         .font(Signal.sans(12))
@@ -31,12 +35,12 @@ struct CanvasToolbar: View {
     }
 
     @ViewBuilder private var addTools: some View {
-            Button { add(SlideElement(text: "Text", box: Box(x: 460, y: 390, w: 1000, h: 300))) } label: { Label("Text", systemImage: "textformat") }
+            Button { add(SlideElement(text: "Text", box: Box(x: 460, y: 390, w: 1000, h: 300))) } label: { Label("Text", systemImage: "textformat") }.help("Add a text box")
             Menu {
                 ForEach(ShapeKind.allCases, id: \.self) { k in
                     Button { addShape(k) } label: { Label(k.title, systemImage: k.icon) }
                 }
-            } label: { Label("Shape", systemImage: "square.on.circle") }.fixedSize()
+            } label: { Label("Shape", systemImage: "square.on.circle") }.fixedSize().help("Add a shape")
             Menu {
                 Button("Choose a file…") {
                     if let path = pickFile(), let m = MediaRef.from(url: URL(fileURLWithPath: path)), m.kind != .audio { add(PlacedMedia.element(for: m)) }
@@ -47,7 +51,7 @@ struct CanvasToolbar: View {
                         ForEach(bin) { m in Button(m.name) { var c = m; c.id = UUID(); add(PlacedMedia.element(for: c)) } }
                     }
                 }
-            } label: { Label("Media", systemImage: "photo") }.fixedSize()
+            } label: { Label("Media", systemImage: "photo") }.fixedSize().help("Add a picture or video")
             Menu {
                 ForEach(store.show.screens.filter { $0.role == .audience }) { sc in
                     Button("\(sc.name) output") { addLive(.screen(sc.id)) }
@@ -71,7 +75,7 @@ struct CanvasToolbar: View {
                     Button("Across") { Arrange.distribute(&slide.elements, ids: selection, across: true) }.disabled(selection.count < 3)
                     Button("Down") { Arrange.distribute(&slide.elements, ids: selection, across: false) }.disabled(selection.count < 3)
                 }
-            } label: { Label("Align", systemImage: "align.horizontal.center") }.fixedSize().disabled(selection.isEmpty)
+            } label: { Label("Align", systemImage: "align.horizontal.center") }.fixedSize().disabled(selection.isEmpty).help("Line up or space out what is picked")
             Menu {
                 Button("Bring to front") { Arrange.order(&slide.elements, ids: selection, .front) }
                 Button("Bring forward") { Arrange.order(&slide.elements, ids: selection, .forward) }
@@ -80,7 +84,7 @@ struct CanvasToolbar: View {
                 Divider()
                 Button("Duplicate") { duplicate() }
                 Button("Select all") { selection = Set(slide.elements.map(\.id)) }
-            } label: { Label("Arrange", systemImage: "square.3.layers.3d") }.fixedSize()
+            } label: { Label("Arrange", systemImage: "square.3.layers.3d") }.fixedSize().help("Bring forward, send back or duplicate what is picked")
     }
 
     @ViewBuilder private var viewTools: some View {
@@ -195,6 +199,9 @@ struct ObjectInspector: View {
     var previewBuild: () -> Void
     /// In the slide editor: what the whole presentation is called ("song") and its build controls.
     var whole: WholeBuild? = nil
+    /// Everything on one card, or in the big editor's narrow Object tab all but the build, which has its own tab.
+    enum Part { case all, object }
+    var part: Part = .all
     var store = Store.shared
     @State private var wordSelection = NSRange(location: 0, length: 0)
 
@@ -213,14 +220,19 @@ struct ObjectInspector: View {
                 Toggle("Locked", isOn: $element.locked).toggleStyle(.checkbox)
                 Button(role: .destructive, action: onDelete) { Image(systemName: "trash") }.buttonStyle(.borderless)
             }
-            // Side by side when there is room, one above the other when not, so nothing is cut off.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 24) { mainColumn; buildColumn }
-                VStack(alignment: .leading, spacing: 14) { mainColumn; buildColumn }
+            if part == .object {
+                mainColumn
+                if element.kind == .text, element.style != nil { TextEffectsInspector(style: ownStyle) }
+            } else {
+                // Side by side when there is room, one above the other when not, so nothing is cut off.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 24) { mainColumn; buildColumn }
+                    VStack(alignment: .leading, spacing: 14) { mainColumn; buildColumn }
+                }
             }
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Brand.panel))
+        .padding(part == .all ? 14 : 0)
+        .background(RoundedRectangle(cornerRadius: 8).fill(part == .all ? Brand.panel : .clear))
     }
 
     @ViewBuilder private var mainColumn: some View {
@@ -232,7 +244,7 @@ struct ObjectInspector: View {
             }
             placeSection
         }
-        .frame(minWidth: 340, maxWidth: 420, alignment: .leading)
+        .frame(minWidth: part == .all ? 340 : nil, maxWidth: part == .all ? 420 : .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var buildColumn: some View {
@@ -268,7 +280,7 @@ struct ObjectInspector: View {
         }
         RichFormatBar(text: $element.text, spans: $element.spans, selection: wordSelection)
         RichTextEditor(text: $element.text, spans: $element.spans, selection: $wordSelection)
-            .frame(minHeight: 80, maxHeight: 160)
+            .frame(minHeight: part == .all ? 80 : 130, maxHeight: part == .all ? 160 : 260)
             .padding(4).background(RoundedRectangle(cornerRadius: 6).fill(Brand.raised))
         Text("Select words to change only them; with nothing selected the bar changes the whole box. Command-B, I and U work as you type.")
             .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
@@ -281,7 +293,7 @@ struct ObjectInspector: View {
         if element.style != nil {
             ThemeTextInspector(style: ownStyle)
         } else {
-            Text("Font and effects come from the theme. Choose Its own to change them for this box only. The build has its own card, marked Build.")
+            Text("Font and effects come from the theme. Choose Its own to change them for this box only. The build has its own \(part == .all ? "card, marked Build" : "tab").")
                 .font(Signal.bodySm).foregroundStyle(Signal.inkMuted)
             Button("Edit the \(theme.name) theme…") { DesignWindow.open(.themes(theme.id)) }.buttonStyle(.link)
         }
@@ -379,7 +391,7 @@ struct ObjectInspector: View {
             }
         } else {
             HStack {
-                BoxEditor(box: $element.box)
+                BoxEditor(box: $element.box, stacked: part == .object)
                 Toggle(isOn: $element.keepsShape) { Image(systemName: element.keepsShape ? "lock" : "lock.open") }
                     .toggleStyle(.button).help("Keep the shape: width and height change together")
             }

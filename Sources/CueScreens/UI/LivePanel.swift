@@ -88,18 +88,12 @@ struct PropsTool: View {
     var store = Store.shared
     var live = Live.shared
     @State private var collection: UUID?
-    @State private var editing: UUID?
     @State private var dropping = false
     @State private var importing = false
     /// What the last import from ProPresenter did.
     @State private var note = ""
 
-    private func add(_ media: [MediaRef]) {
-        let made = media.compactMap(OverlayTools.overlay(for:))
-        guard !made.isEmpty else { return }
-        store.editShow { OverlayTools.add(made, collection: collection, to: &$0) }
-        store.addToMediaBin(media)
-    }
+    private func edit(_ id: UUID) { UIState.shared.openOverlay(id, collection: collection) }
 
     private func importProps() {
         importing = true; note = ""
@@ -115,12 +109,8 @@ struct PropsTool: View {
 
     private var addMenu: some View {
         Menu {
-            Button("Picture or video…") { add(OverlayTools.pickFiles()) }
-            Button("Blank overlay…") {
-                let p = Prop(name: LibraryBundle.unique("Overlay", taken: Set(store.show.props.map { $0.name.lowercased() })))
-                store.editShow { OverlayTools.add([p], collection: collection, to: &$0) }
-                editing = p.id
-            }
+            Button("Picture or video…") { _ = OverlayTools.add(media: OverlayTools.pickFiles(), collection: collection) }
+            Button("Blank overlay") { edit(OverlayTools.addBlank(collection: collection)) }
             Divider()
             Button("Props from ProPresenter") { importProps() }.disabled(importing)
         } label: {
@@ -179,21 +169,7 @@ struct PropsTool: View {
                 .buttonStyle(.plain)
                 .help(on ? "Showing now. Click to take this overlay off the screens" : "Show this overlay on the screens")
                 .contextMenu {
-                    Button("Edit overlay…") { editing = p.id }
-                    Button("Duplicate") {
-                        var c = p; c.id = UUID(); c.name += " copy"
-                        store.editShow { s in
-                            let at = s.props.firstIndex { $0.id == p.id }.map { $0 + 1 } ?? s.props.count
-                            s.props.insert(c, at: at)
-                        }
-                    }
-                    Divider()
-                    CollectionMembership(path: \.propCollections, itemID: p.id)
-                    Divider()
-                    Button("Delete overlay", role: .destructive) {
-                        if live.props.contains(p.id) { live.perform(.toggleProp(p.id)) }
-                        store.editShow { $0.props.removeAll { $0.id == p.id } }
-                    }
+                    OverlayMenu(overlay: p, collection: collection, edit: edit)
                 }
                 .slideCommand(SlideCommand(title: p.name, actions: [.toggleProp(p.id)]))
             }
@@ -204,11 +180,8 @@ struct PropsTool: View {
         .frame(minHeight: 60, alignment: .top)
         .dropDestination(for: SlideCommand.self) { items, _ in
             let media = items.compactMap(\.media)
-            guard media.contains(where: { OverlayTools.overlay(for: $0) != nil }) else { return false }
-            add(media)
-            return true
+            return !OverlayTools.add(media: media, collection: collection).isEmpty
         } isTargeted: { dropping = $0 }
-        .sheet(item: Binding(get: { editing.map(IDBox.init) }, set: { editing = $0?.id })) { box in OverlayEditSheet(propID: box.id) }
         Text(store.show.props.isEmpty ? "Drag a picture or video here, or press Add, to make an overlay." : "Click one to show it, click again to take it off. Right-click one to edit it.")
             .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle).padding(.top, 4)
         if !store.show.props.isEmpty { dragHint.padding(.top, 6) }

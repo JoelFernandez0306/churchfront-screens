@@ -33,6 +33,42 @@ enum OverlayTools {
         if let i = s.propCollections.firstIndex(where: { $0.id == collection }) { s.propCollections[i].items += made.map(\.id) }
     }
 
+    /// Turns pictures and videos into overlays, one each, and keeps the files in the media bin. The new overlays' ids.
+    @MainActor static func add(media: [MediaRef], collection: UUID?) -> [UUID] {
+        let made = media.compactMap(overlay(for:))
+        guard !made.isEmpty else { return [] }
+        Store.shared.editShow { add(made, collection: collection, to: &$0) }
+        Store.shared.addToMediaBin(media)
+        return made.map(\.id)
+    }
+
+    /// An empty overlay to design. Its id.
+    @MainActor static func addBlank(collection: UUID?) -> UUID {
+        let taken = Set(Store.shared.show.props.map { $0.name.lowercased() })
+        let p = Prop(name: LibraryBundle.unique("Overlay", taken: taken))
+        Store.shared.editShow { add([p], collection: collection, to: &$0) }
+        return p.id
+    }
+
+    /// A copy right after the original, in the collection being looked at too. Its id.
+    static func duplicate(_ id: UUID, collection: UUID?, in s: inout ShowConfig) -> UUID? {
+        guard let i = s.props.firstIndex(where: { $0.id == id }) else { return nil }
+        var c = s.props[i]
+        c.id = UUID(); c.name += " copy"
+        s.props.insert(c, at: i + 1)
+        if let j = s.propCollections.firstIndex(where: { $0.id == collection }) {
+            let at = s.propCollections[j].items.firstIndex(of: id).map { $0 + 1 } ?? s.propCollections[j].items.count
+            s.propCollections[j].items.insert(c.id, at: at)
+        }
+        return c.id
+    }
+
+    /// Deletes an overlay, taking it off the screens first.
+    @MainActor static func delete(_ id: UUID) {
+        if Live.shared.props.contains(id) { Live.shared.perform(.toggleProp(id)) }
+        Store.shared.editShow { $0.props.removeAll { $0.id == id } }
+    }
+
     /// Whether a screen shows overlays in a look.
     static func setShows(_ on: Bool, screen: UUID, look: UUID, in s: inout ShowConfig) {
         guard let i = s.looks.firstIndex(where: { $0.id == look }) else { return }
@@ -56,29 +92,21 @@ enum OverlayTools {
     }
 }
 
-/// An overlay's name and canvas, opened from its tile.
-struct OverlayEditSheet: View {
-    var propID: UUID
+/// The right-click menu of an overlay, in the panel and in the big editor's list.
+struct OverlayMenu: View {
+    var overlay: Prop
+    /// The collection being looked at, which a copy joins.
+    var collection: UUID?
+    var edit: (UUID) -> Void
     var store = Store.shared
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let i = store.show.props.firstIndex(where: { $0.id == propID }) {
-                let p = store.showBinding.props[i]
-                HStack {
-                    TextField("Name", text: p.name).textFieldStyle(.roundedBorder).frame(maxWidth: 300)
-                    Spacer()
-                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-                }
-                PropCanvasEditor(prop: p)
-            } else {
-                Text("This overlay is gone.")
-                Button("Close") { dismiss() }
-            }
-        }
-        .padding(20)
-        .frame(minWidth: 820, minHeight: 620)
+        Button("Edit overlay") { edit(overlay.id) }
+        Button("Duplicate") { store.editShow { _ = OverlayTools.duplicate(overlay.id, collection: collection, in: &$0) } }
+        Divider()
+        CollectionMembership(path: \.propCollections, itemID: overlay.id)
+        Divider()
+        Button("Delete overlay", role: .destructive) { OverlayTools.delete(overlay.id) }
     }
 }
 

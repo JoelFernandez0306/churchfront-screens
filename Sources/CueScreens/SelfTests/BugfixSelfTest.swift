@@ -42,6 +42,7 @@ enum BugfixSelfTest {
             slideNames(check)
             oneSlideOnly(check)
             editorMoves(check)
+            await bigEditor(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             namedFiles(check)
             backupsAndMedia(check)
             libraryLocation(check)
@@ -600,6 +601,118 @@ enum BugfixSelfTest {
         // Holding near an edge scrolls that way, faster further out; the middle holds still.
         check("move.scrolls", EditorSlideDrag.step(300, length: 600) == 0 && EditorSlideDrag.step(10, length: 600) < 0 && EditorSlideDrag.step(595, length: 600) > 0
               && EditorSlideDrag.step(2, length: 600) < EditorSlideDrag.step(20, length: 600))
+    }
+
+    // The slide editor that fills the window, with every option in tabs on its right.
+    private static func bigEditor(_ check: (String, Bool) -> Void, pictures: URL) async {
+        let store = Store.shared, ui = UIState.shared
+        let words = SlideElement(text: "Lanterns on the hill"), box = SlideElement(kind: .shape, box: Box(x: 100, y: 100, w: 300, h: 200))
+        // Picking something opens its options, but not over a tab that is being worked in.
+        check("tabs.pickShowsObject", EditorTab.slide.afterPicking([words.id]) == .object && EditorTab.all.afterPicking([words.id]) == .object)
+        check("tabs.pickStays", EditorTab.media.afterPicking([words.id]) == .media && EditorTab.build.afterPicking([words.id]) == .build
+              && EditorTab.actions.afterPicking([words.id]) == .actions && EditorTab.slide.afterPicking([]) == .slide)
+        // The Object tab: the one picked, or the only one there is.
+        var one = Slide(elements: [words]), two = Slide(elements: [words, box])
+        check("tabs.object", EditorTabs.shown(one, [])?.id == words.id && EditorTabs.shown(two, []) == nil
+              && EditorTabs.shown(two, [box.id])?.id == box.id && EditorTabs.shown(two, [words.id, box.id]) == nil)
+        // A control still on screen after its object is deleted neither crashes nor changes another object.
+        let bound = EditorTabs.element(words, in: Binding(get: { two }, set: { two = $0 }))
+        bound.wrappedValue.text = "Rivers made of glass"
+        let typed = two.elements[0].text == "Rivers made of glass"
+        two.elements.remove(at: 0)
+        bound.wrappedValue.text = "Gone"
+        check("tabs.boundByID", typed && two.elements == [box] && bound.wrappedValue.id == words.id)
+
+        // It has the window only while slides are edited, and gives it back.
+        let was = (ui.editing, ui.presentationID, ui.selectedSlideID, ui.itemIndex, ui.mode, ui.editorCompact)
+        let tabWas = UserDefaults.standard.string(forKey: "editorTab")
+        one.notes = "Hold here"
+        var song = Presentation(name: "Made-up lantern song", groups: [
+            SlideGroup(name: "Verse 1", color: SlideGroup.defaultColor(for: "Verse"), slides: [one, two]),
+            SlideGroup(name: "Chorus", color: SlideGroup.defaultColor(for: "Chorus"), slides: [.text("Rivers made of glass\nrunning to the morning")])])
+        song.arrangements = [Arrangement(name: "Sunday", groupIDs: song.groups.map(\.id))]
+        song.arrangementID = song.arrangements[0].id
+        store.update(song)
+        ui.mode = .program; ui.editorCompact = false; ui.editing = false
+        let before = ui.editorFillsWindow
+        SlideGrid.openEditor(song.id, slide: one.id, item: nil, ui: ui)
+        let opened = ui.editorFillsWindow
+        ui.editorCompact = true
+        let small = ui.editorFillsWindow
+        ui.editorCompact = false
+        ui.openChords(song.id, slide: one.id)
+        let chords = ui.editorFillsWindow
+        ui.closeChords()
+        let back = ui.editorFillsWindow
+        check("editor.fillsWindow", !before && opened && !small && !chords && back)
+        for tab in EditorTab.allCases {
+            UserDefaults.standard.set(tab.rawValue, forKey: "editorTab")
+            ui.selectedSlideID = one.id
+            await picture(EditorView(presentationID: song.id).foregroundStyle(Signal.ink).font(Signal.body).tint(Signal.accent),
+                          CGSize(width: 1500, height: 900), pictures.appendingPathComponent("editor_big_\(tab.rawValue).png"))
+        }
+        // The smallest the window goes: nothing in the tools above the slide may be cut off.
+        UserDefaults.standard.set(EditorTab.object.rawValue, forKey: "editorTab")
+        await picture(EditorView(presentationID: song.id).foregroundStyle(Signal.ink).font(Signal.body).tint(Signal.accent),
+                      CGSize(width: 1180, height: 640), pictures.appendingPathComponent("editor_big_smallest.png"))
+        check("editor.changesNothing", store.presentation(song.id)?.groups == song.groups)
+        ui.editing = false
+        check("editor.givesWindowBack", !ui.editorFillsWindow)
+        await bigOverlayEditor(check, song: song.id, pictures: pictures)
+        UserDefaults.standard.set(tabWas, forKey: "editorTab")
+        ui.presentationID = was.1; ui.selectedSlideID = was.2; ui.itemIndex = was.3; ui.mode = was.4; ui.editorCompact = was.5; ui.editing = was.0
+        store.delete(song.id)
+    }
+
+    // An overlay opens in the same big editor, with the other overlays beside it, and Done goes back to where it was opened.
+    private static func bigOverlayEditor(_ check: (String, Bool) -> Void, song: UUID, pictures: URL) async {
+        let store = Store.shared, ui = UIState.shared
+        let props = store.show.props, collections = store.show.propCollections
+        let tabWas = UserDefaults.standard.string(forKey: "overlayEditorTab")
+        let logo = Prop(name: "Made-up logo", elements: [SlideElement(text: "Lantern Church", box: Box(x: 200, y: 760, w: 900, h: 200))])
+        let bug = Prop(name: "Corner square", elements: [SlideElement(kind: .shape, box: Box(x: 1500, y: 80, w: 300, h: 300))])
+        let set = ItemCollection(name: "Made-up set", items: [logo.id, bug.id])
+        store.editShow { $0.props = [logo, bug]; $0.propCollections = [set] }
+
+        ui.editorCompact = true; ui.editing = false
+        ui.openOverlay(logo.id, collection: set.id)
+        let opened = ui.editorFillsWindow && ui.editing && ui.editingOverlay == logo.id && ui.overlayCollection == set.id
+        ui.closeOverlay()
+        check("overlay.fillsWindow", opened && !ui.editing && ui.editingOverlay == nil && !ui.editorFillsWindow)
+        ui.presentationID = song; ui.editing = true
+        ui.openOverlay(bug.id)
+        ui.openOverlay(logo.id)         // another one, without closing the first
+        ui.closeOverlay()
+        check("overlay.backToSlideEditor", ui.editing && ui.editingOverlay == nil && ui.presentationID == song)
+
+        // Edits go to their own overlay, and nowhere once it is deleted.
+        let slide = OverlayEditorView.slide(logo)
+        slide.wrappedValue.elements[0].text = "Lantern Hill"
+        check("overlay.editsItsOwn", store.show.props.first?.elements.first?.text == "Lantern Hill" && store.show.props.last == bug)
+        var copy: UUID?
+        store.editShow { copy = OverlayTools.duplicate(logo.id, collection: set.id, in: &$0) }
+        check("overlay.duplicate", copy != nil && store.show.props.map(\.id) == [logo.id, copy, bug.id]
+              && store.show.propCollections.first?.items == [logo.id, copy, bug.id].compactMap { $0 })
+        let list = store.show.props
+        check("overlay.neighbor", OverlayEditorView.neighbor(of: logo.id, in: list) == copy && OverlayEditorView.neighbor(of: bug.id, in: list) == copy
+              && OverlayEditorView.neighbor(of: bug.id, in: [bug]) == nil)
+        if let copy { OverlayTools.delete(copy) }
+
+        ui.openOverlay(logo.id, collection: set.id)
+        let before = store.show.props
+        for tab in OverlayEditorView.Tab.allCases {
+            UserDefaults.standard.set(tab.rawValue, forKey: "overlayEditorTab")
+            await picture(OverlayEditorView().foregroundStyle(Signal.ink).font(Signal.body).tint(Signal.accent),
+                          CGSize(width: 1500, height: 900), pictures.appendingPathComponent("editor_overlay_\(tab.rawValue).png"))
+        }
+        check("overlay.changesNothing", store.show.props == before)
+        OverlayTools.delete(logo.id)
+        slide.wrappedValue.elements = []
+        check("overlay.boundByID", store.show.props == [bug])
+
+        ui.editing = false
+        UserDefaults.standard.set(tabWas, forKey: "overlayEditorTab")
+        store.editShow { $0.props = props; $0.propCollections = collections }
     }
 
     // Presentation files are named as in the app, follow renames, number duplicates, and old id names are renamed.

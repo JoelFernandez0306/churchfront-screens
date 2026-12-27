@@ -1,10 +1,17 @@
 import SwiftUI
 
 /// The slide each presentation's editor was last on, for coming back to it. Kept while the app runs.
-@MainActor enum EditorMemory { static var slide: [UUID: UUID] = [:] }
+@MainActor enum EditorMemory {
+    static var slide: [UUID: UUID] = [:]
+    /// Undo steps on their way from the big editor to the small one, or back.
+    static var undo: (presentation: UUID, done: [Presentation], undone: [Presentation])?
+}
 
+/// The slide editor. Big, it fills the window: slides on the left, the slide in the middle, every option in tabs on
+/// the right. Compact, it sits in the middle of the window between the service and the outputs.
 struct EditorView: View {
     var presentationID: UUID
+    var compact = false
     @Bindable var ui = UIState.shared
     var store = Store.shared
     @State private var groupID: UUID?
@@ -23,13 +30,9 @@ struct EditorView: View {
     @State private var redoStack: [Presentation] = []
     @State private var lastChange = Date.distantPast
     @State private var restoring = false
-    /// Bumped to scroll the Build card into view (a build badge was clicked).
-    @State private var buildScroll = 0
-    /// The header's Build for the whole presentation is open.
+    /// The Build tab's popover for the whole presentation is open.
     @State private var wholeBuildOpen = false
-    /// The full editor (arrangement builder, object inspector, slide settings) instead of the simple one.
-    @AppStorage("editorFull") private var full = false
-    @State private var notesOpen = false
+    @AppStorage("editorTab") private var tab = EditorTab.object
     @State private var hooksID = UUID()
 
     /// Which media the editor sheet is changing.
@@ -47,16 +50,10 @@ struct EditorView: View {
             Divider().overlay(Brand.line)
             if asText {
                 textMode
-            } else if !full {
+            } else if compact {
                 simpleBody
             } else {
-                ArrangementBuilder(presentation: p)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                Divider().overlay(Brand.line)
-                HSplitView {
-                    groupList.frame(minWidth: 220, idealWidth: 250, maxWidth: 320)
-                    slideDetail.frame(minWidth: 380)
-                }
+                bigBody
             }
         }
         .sheet(item: $editingMedia) { target in
@@ -65,6 +62,8 @@ struct EditorView: View {
             }
         }
         .onAppear {
+            if let kept = EditorMemory.undo, kept.presentation == presentationID { undoStack = kept.done; redoStack = kept.undone }
+            EditorMemory.undo = nil
             // Open on the slide the operator was on: the one picked in the slide grid, else the one last
             // edited here, else the first.
             let groups = p.wrappedValue.groups
@@ -77,9 +76,14 @@ struct EditorView: View {
                 slideID = groups.first?.slides.first?.id
             }
         }
-        .onChange(of: slideID) { _, id in if let id { EditorMemory.slide[presentationID] = id } }
+        .onChange(of: slideID) { _, id in
+            guard let id else { return }
+            EditorMemory.slide[presentationID] = id
+            ui.selectedSlideID = id
+        }
+        .onChange(of: selection) { _, ids in if !compact { tab = tab.afterPicking(ids) } }
         .onChange(of: store.presentation(presentationID)) { old, _ in record(old) }
-        .onChange(of: slideID) { _, _ in selection = soleBuiltBox(); previewStart = nil }
+        .onChange(of: slideID) { _, _ in selection = compact ? soleBuiltBox() : []; previewStart = nil }
         // Edit > Undo, Redo and Select All reach the editor while it is open.
         .onAppear {
             let hooks = EditorHooks.shared
@@ -136,7 +140,7 @@ struct EditorView: View {
         let followsTheme = pres.build == nil || pres.build == .theme
         return WholeBuild(name: pres.kind.title.lowercased(), build: store.theme(for: pres).text.animation,
                           fromTheme: followsTheme ? store.baseTheme(for: pres).name : nil,
-                          edit: { wholeBuildOpen = true },
+                          edit: { tab = .build; wholeBuildOpen = true },
                           useEverywhere: { a in
                               p.wrappedValue.build = a.map { .own($0) } ?? .off
                               PresentationBuildButton.everySlideFollows(p)
@@ -174,12 +178,12 @@ struct EditorView: View {
     // MARK: Header
 
     private var header: some View {
-        // One row when there is room; on a laptop, the settings fold under the name rather than cut off.
+        // One row when there is room; on a laptop, the buttons fold under the name rather than cut off.
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { headerIdentity; middle; Spacer(); headerEnd }
+            HStack(spacing: 10) { headerIdentity; Spacer(); headerEnd }
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) { headerIdentity; Spacer(); headerEnd }
-                HStack(spacing: 10) { middle; Spacer() }
+                HStack(spacing: 10) { headerIdentity; Spacer() }
+                HStack(spacing: 10) { headerEnd; Spacer() }
             }
         }
         .font(Brand.font(12))
@@ -188,7 +192,7 @@ struct EditorView: View {
 
     @ViewBuilder private var headerIdentity: some View {
         TextField("Name", text: p.name).textFieldStyle(.plain).font(Brand.font(18, .bold)).frame(minWidth: 180, maxWidth: 280)
-        if !full && !asText { summaryMenu } else { headerPickers }
+        summaryMenu
     }
 
     /// Type, theme and arrangement in one quiet menu, shown as a one-line summary.
@@ -223,62 +227,6 @@ struct EditorView: View {
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         .help("Type, theme and arrangement")
-    }
-
-    @ViewBuilder private var headerPickers: some View {
-        Picker("", selection: Binding(get: { p.wrappedValue.kind }, set: { k in
-            p.wrappedValue.kind = k
-            if k == .announcement { p.wrappedValue.loops = true }
-        })) {
-            ForEach(PresentationKind.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) }
-        }.labelsHidden().frame(width: 150)
-            .help("The type: announcements play on the Announcements layer, everything else on the Slide layer")
-        ThemePicker(presentation: p.wrappedValue) { p.wrappedValue.themeID = $0 }.frame(width: 220)
-    }
-
-    @ViewBuilder private var headerSettings: some View {
-        // The header asks only what this type uses.
-        if p.wrappedValue.kind == .announcement || p.wrappedValue.loops {
-            Toggle("Loop", isOn: p.loops).toggleStyle(.checkbox).fixedSize()
-                .help("Go back to the first slide after the last one")
-        }
-        if p.wrappedValue.kind == .announcement || p.wrappedValue.advanceEvery != nil { AdvanceMenu(presentation: p) }
-        PresentationBuildButton(presentation: p, open: $wholeBuildOpen, preview: { previewStart = Date() }).fixedSize()
-        PresentationTransitionsButton(presentation: p).fixedSize()
-    }
-
-    /// The simple editor puts adding things here; the full one its build, transitions and loop settings.
-    @ViewBuilder private var middle: some View {
-        if full || asText { headerSettings } else { EmptyView() }
-    }
-
-    @ViewBuilder private var arrangementPicker: some View {
-        if !p.wrappedValue.arrangements.isEmpty {
-            Picker("", selection: p.arrangementID) {
-                Text("Groups as written").tag(UUID?.none)
-                ForEach(p.wrappedValue.arrangements) { Text($0.name).tag(Optional($0.id)) }
-            }
-            .labelsHidden().fixedSize().help("Arrangement: the order the sections are sung. Edit it under More.")
-        }
-    }
-
-    @ViewBuilder private var insertTools: some View {
-        Rectangle().fill(Signal.line).frame(width: 1, height: 18)
-        Button { insert(SlideElement(text: "Text", box: Box(x: 460, y: 390, w: 1000, h: 300))) } label: { Label("Text", systemImage: "textformat") }
-            .help("Add a text box")
-        Menu {
-            ForEach(ShapeKind.allCases, id: \.self) { k in Button { insertShape(k) } label: { Label(k.title, systemImage: k.icon) } }
-            Button { insertShape(.rectangle, pill: true) } label: { Label("Pill", systemImage: "capsule") }
-        } label: { Label("Shape", systemImage: "square.on.circle") }.fixedSize().help("Add a shape")
-        Menu {
-            Button("Choose a file…") {
-                if let path = pickFile(), let m = MediaRef.from(url: URL(fileURLWithPath: path)), m.kind != .audio { insert(PlacedMedia.element(for: m)) }
-            }
-            let bin = store.show.media.filter { $0.kind == .image || $0.kind == .video }
-            if !bin.isEmpty {
-                Section("From the media bin") { ForEach(bin) { m in Button(m.name) { var c = m; c.id = UUID(); insert(PlacedMedia.element(for: c)) } } }
-            }
-        } label: { Label("Media", systemImage: "photo") }.fixedSize().help("Add a picture or video on the slide")
     }
 
     private func insert(_ e: SlideElement) {
@@ -317,7 +265,8 @@ struct EditorView: View {
     }
 
     @ViewBuilder private var headerEnd: some View {
-        if !full && !asText {
+        // The big editor has these above the slide.
+        if compact && !asText {
             addMenu
             HStack(spacing: 0) {
                 Button(action: undo) { Image(systemName: "arrow.uturn.backward").frame(width: 26, height: 22) }
@@ -327,8 +276,13 @@ struct EditorView: View {
             }
             .buttonStyle(.plain).foregroundStyle(Signal.inkMuted)
         }
-        Button { full.toggle() } label: { Label(full ? "Simple" : "More", systemImage: full ? "rectangle.compress.vertical" : "slider.horizontal.3") }
-            .help(full ? "Back to the simple editor" : "The full editor: arrangements, builds, transitions, objects, slide settings, actions and chords")
+        Button {
+            EditorMemory.undo = (presentationID, undoStack, redoStack)
+            ui.editorCompact.toggle()
+        } label: {
+            Label(compact ? "Big editor" : "Compact", systemImage: compact ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+        }
+        .help(compact ? "Fill the window: a bigger slide, with every option in tabs beside it" : "A smaller editor, with the service, monitors and outputs around it")
         Toggle("Edit as text", isOn: Binding(get: { asText }, set: { v in
             if v { draftText = Self.asLyrics(p.wrappedValue) }
             asText = v
@@ -437,101 +391,52 @@ struct EditorView: View {
         return "(empty)"
     }
 
-    private var groupList: some View {
+    /// Every slide as a picture under its section, with the layers of the one being edited below.
+    private var slideColumn: some View {
         VStack(spacing: 0) {
-            // Stacked rows rather than a List, whose own row dragging can't take a slide from one section to another.
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(p.groups) { $g in
-                        groupHeader($g)
-                            .modifier(EditorSectionDrop(group: g, top: true, move: moveSlide))
-                        ForEach(Array(g.slides.enumerated()), id: \.element.id) { i, s in
-                            slideRow(s, n: i + 1)
-                                .contentShape(Rectangle())
-                                .onTapGesture { groupID = g.id; slideID = s.id }
-                                .modifier(EditorSlideRow(slide: s.id, group: g, gap: 0,
-                                                         onCommands: { items in
-                                                             groupID = g.id; slideID = s.id
-                                                             _ = store.drop(items, onSlide: s.id, in: presentationID)
-                                                         }, move: moveSlide))
-                                .contextMenu {
-                                    Button("Duplicate slide") { var c = s; c.id = UUID(); g.slides.insert(c, at: i + 1) }
-                                    MoveSlideMenu(slide: s.id, groups: p.wrappedValue.groups, move: moveSlide)
-                                    Button("Delete slide", role: .destructive) { g.slides.remove(at: i) }
-                                    Divider()
-                                    SlideActionsMenu(slide: s) { body in
-                                        if let j = g.slides.firstIndex(where: { $0.id == s.id }) { body(&g.slides[j]) }
-                                    }
-                                }
-                        }
-                        Button { let s = Slide.text(""); g.slides.append(s); groupID = g.id; slideID = s.id } label: {
-                            Label("Slide", systemImage: "plus").font(Brand.font(11))
-                                .padding(.horizontal, 12).padding(.vertical, 7)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }.buttonStyle(.borderless).help("Add a slide to \(g.name)")
-                            .modifier(EditorSectionDrop(group: g, top: false, move: moveSlide))
-                    }
-                }
-                .padding(.vertical, 8)
-                .background { SlideDragScroller() }
-            }
             HStack {
-                Menu("Add group") {
+                Caps("Slides")
+                Spacer()
+                Menu("Add section") {
                     ForEach(["Verse", "Pre-Chorus", "Chorus", "Bridge", "Tag", "Intro", "Ending", "Title", "Point"], id: \.self) { name in
                         Button(name) { addGroup(name) }
                     }
-                }.fixedSize()
+                }
+                .menuStyle(.borderlessButton).fixedSize().font(Signal.sans(11))
                 .help("Add a section, such as a verse or chorus")
-                Spacer()
             }
-            .padding(10)
+            .padding(.horizontal, 12).frame(height: 36)
+            .background(Signal.surfaceHeader)
+            Hairline()
+            SlideThumbRail(presentation: p, groupID: $groupID, slideID: $slideID, theme: store.theme(for: p.wrappedValue),
+                           sectionHeader: { g in AnyView(groupHeader(g)) },
+                           onCommands: { items, slide in _ = store.drop(items, onSlide: slide, in: presentationID) })
+            if let s = slideBinding {
+                Hairline()
+                LayersPanel(slide: s, selection: $selection).frame(height: 180)
+            }
         }
-        .background(Brand.panel)
+        .background(Signal.surface)
     }
 
     private func groupHeader(_ g: Binding<SlideGroup>) -> some View {
         HStack(spacing: 6) {
             ColorPicker("", selection: Binding(get: { g.wrappedValue.color.color }, set: { g.wrappedValue.color = RGBA($0) }))
                 .labelsHidden().fixedSize()     // its own width; a fixed 24 let it cover the name
-                .help("Group colour")
-            TextField("Group", text: g.name).textFieldStyle(.plain).font(Brand.font(12, .bold))
+                .help("Section color")
+            TextField("Section", text: g.name).textFieldStyle(.plain).font(Brand.font(12, .bold))
+            Button { let s = Slide.text(""); g.wrappedValue.slides.append(s); groupID = g.wrappedValue.id; slideID = s.id } label: {
+                Image(systemName: "plus").font(.system(size: 9, weight: .bold))
+            }
+            .buttonStyle(.plain).foregroundStyle(Signal.inkSubtle).help("Add a slide to \(g.wrappedValue.name)")
             Menu {
                 Button("Move up") { moveGroup(g.wrappedValue.id, -1) }
                 Button("Move down") { moveGroup(g.wrappedValue.id, 1) }
-                Button("Delete group", role: .destructive) { p.wrappedValue.groups.removeAll { $0.id == g.wrappedValue.id } }
+                Button("Delete section", role: .destructive) { p.wrappedValue.groups.removeAll { $0.id == g.wrappedValue.id } }
             } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).fixedSize()
-                .help("Move or delete this group")
+                .help("Move or delete this section")
         }
-        .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 4)
         .contentShape(Rectangle())
-    }
-
-    private func slideRow(_ s: Slide, n: Int) -> some View {
-        HStack {
-            Text("\(n)").font(Brand.font(11, .bold)).foregroundStyle(Brand.dim).frame(width: 18)
-            Text(Self.rowTitle(s))
-                .lineLimit(1).font(Brand.font(12))
-                .foregroundStyle(s.enabled ? Brand.grey : Brand.dim)
-            Spacer(minLength: 4)
-            if hasBuild(s) {
-                Image(systemName: "sparkles").font(.system(size: 10)).foregroundStyle(Signal.accent)
-                    .help("This slide has a build")
-            }
-        }
-        .padding(.horizontal, 10).padding(.vertical, 8)
-        // The whole row picks the slide, not just its words.
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(slideID == s.id ? Brand.refresh.opacity(0.18) : Color.clear)
-        .help("Drag to move it, also into another section")
-    }
-
-    /// A slide dragged in the list, or sent from its menu. It becomes the one being edited.
-    private func moveSlide(_ id: UUID, _ to: EditorSlideDrag.Place) {
-        var pres = p.wrappedValue
-        guard pres.moveSlide(id, toSection: to.group, before: to.before) else { return }
-        p.wrappedValue = pres
-        groupID = to.group; slideID = id
     }
 
     private func addGroup(_ base: String) {
@@ -551,10 +456,21 @@ struct EditorView: View {
 
     // MARK: Slide
 
+    /// The slide being edited, found by its id each time: a delete, a move to another section or an undo can come between
+    /// a control being drawn and being used.
     private var slideBinding: Binding<Slide>? {
-        guard let gi = p.wrappedValue.groups.firstIndex(where: { $0.id == groupID }),
-              let si = p.wrappedValue.groups[gi].slides.firstIndex(where: { $0.id == slideID }) else { return nil }
-        return p.groups[gi].slides[si]
+        guard let s = p.wrappedValue.groups.first(where: { $0.id == groupID })?.slides.first(where: { $0.id == slideID }) else { return nil }
+        let presentation = p, id = s.id
+        return Binding(get: { presentation.wrappedValue.groups.lazy.flatMap(\.slides).first { $0.id == id } ?? s },
+                       set: { v in
+                           var pres = presentation.wrappedValue
+                           for g in pres.groups.indices {
+                               guard let i = pres.groups[g].slides.firstIndex(where: { $0.id == id }) else { continue }
+                               pres.groups[g].slides[i] = v
+                               presentation.wrappedValue = pres
+                               return
+                           }
+                       })
     }
 
     private func mediaBinding(_ t: MediaTarget, in s: Binding<Slide>) -> Binding<MediaRef>? {
@@ -660,116 +576,56 @@ struct EditorView: View {
         .background(RoundedRectangle(cornerRadius: 6).fill(Brand.panel))
     }
 
-    @ViewBuilder private var slideDetail: some View {
+    // MARK: Big editor
+
+    private var bigBody: some View {
+        HSplitView {
+            slideColumn
+                .frame(minWidth: 180, idealWidth: 220, maxWidth: 380)
+                .layoutPriority(0)
+            stage
+                .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
+                .layoutPriority(1)
+            EditorTabs(tab: $tab, presentation: p, slide: slideBinding, selection: $selection, wholeBuildOpen: $wholeBuildOpen,
+                       theme: store.theme(for: p.wrappedValue), whole: wholeBuild,
+                       buildTarget: slideBinding.flatMap { buildTarget($0.wrappedValue) },
+                       preview: { previewStart = Date() },
+                       editMedia: { id in editingMedia = id.map { .element($0) } ?? .slideBackground },
+                       openChords: openChords, insert: insert)
+                .frame(minWidth: 352, idealWidth: 368, maxWidth: 560)
+                .layoutPriority(0)
+        }
+    }
+
+    /// The slide, as big as the window allows, under its tools.
+    @ViewBuilder private var stage: some View {
         if let s = slideBinding {
-            ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    CanvasToolbar(slide: s, selection: $selection, snapping: $snapping, guides: $guides,
-                                  canUndo: !undoStack.isEmpty, canRedo: !redoStack.isEmpty,
-                                  undo: undo, redo: redo,
-                                  previewBuild: hasBuild(s.wrappedValue) ? { previewStart = Date() } : nil,
-                                  buildLabel: buildButtonLabel(s.wrappedValue),
-                                  showBuild: { if let id = buildTarget(s.wrappedValue) { selection = [id]; buildScroll += 1 } })
-                        .frame(maxWidth: 900)
-                    SlideCanvasEditor(slide: s, theme: store.theme(for: p.wrappedValue), selection: $selection,
-                                      previewStart: previewStart, snapping: snapping, guides: guides,
-                                      onEditMedia: { id in editingMedia = id.map { .element($0) } ?? .slideBackground })
-                        .background(Color.black)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                        .frame(maxWidth: 900)
-                    Text("Click to select, Shift-click or drag across to select more. Drag to move, handles to size (Shift keeps the shape), arrows to nudge (Shift for 10), double-click words to type on the slide. Hold Command to move without snapping.")
-                        .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle).frame(maxWidth: 900, alignment: .leading)
-                    ObjectList(slide: s, selection: $selection, themeText: store.theme(for: p.wrappedValue).text,
-                               onBuild: { id in selection = [id]; buildScroll += 1 })
-                        .frame(maxWidth: 900, alignment: .leading)
-                    if selection.count == 1, let i = s.wrappedValue.elements.firstIndex(where: { selection.contains($0.id) }) {
-                        let id = s.wrappedValue.elements[i].id
-                        ObjectInspector(element: s.elements[i], theme: store.theme(for: p.wrappedValue),
-                                        onDelete: { s.wrappedValue.elements.removeAll { $0.id == id }; selection = [] },
-                                        onEditMedia: { editingMedia = .element(id) },
-                                        previewBuild: { previewStart = Date() },
-                                        whole: wholeBuild)
-                            .frame(maxWidth: 900, alignment: .leading)
-                    } else if selection.count > 1 {
-                        Text("\(selection.count) objects selected. Use Align and Arrange above, or drag them together.")
-                            .font(Signal.bodySm).foregroundStyle(Signal.inkMuted)
+            let theme = store.theme(for: p.wrappedValue)
+            VStack(spacing: 0) {
+                CanvasToolbar(slide: s, selection: $selection, snapping: $snapping, guides: $guides,
+                              canUndo: !undoStack.isEmpty, canRedo: !redoStack.isEmpty, undo: undo, redo: redo,
+                              previewBuild: hasBuild(s.wrappedValue) ? { previewStart = Date() } : nil,
+                              buildLabel: buildButtonLabel(s.wrappedValue),
+                              showBuild: { if let id = buildTarget(s.wrappedValue) { selection = [id]; tab = .build } })
+                    .id(s.wrappedValue.id)      // Edit > Duplicate is handed this slide's when it appears
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                Hairline()
+                FormatBar(slide: s, presentation: p, selection: $selection, theme: theme)
+                Hairline()
+                SlideCanvasEditor(slide: s, theme: theme, selection: $selection, previewStart: previewStart, snapping: snapping, guides: guides,
+                                  onEditMedia: { id in editingMedia = id.map { .element($0) } ?? .slideBackground })
+                    .background(Color.black)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Signal.surfaceSunken)
+                    .contentShape(Rectangle())
+                    // Beside the slide is close enough: it lands in the middle.
+                    .dropDestination(for: SlideCommand.self) { items, _ in
+                        let ids = SlideCanvasEditor.place(items, at: CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2), in: &s.wrappedValue)
+                        if !ids.isEmpty { selection = Set(ids) }
+                        store.addToMediaBin(items.compactMap(\.media))
+                        return !items.isEmpty
                     }
-                    Caps("Slide").padding(.top, 6)
-                    Form {
-                        TextField("Label", text: s.label)
-                        HStack {
-                            Toggle("Background color", isOn: Binding(get: { s.wrappedValue.background != nil },
-                                                                     set: { s.wrappedValue.background = $0 ? .black : nil }))
-                            if let bg = s.wrappedValue.background {
-                                ColorPicker("", selection: Binding(get: { bg.color }, set: { s.wrappedValue.background = RGBA($0) })).labelsHidden()
-                            }
-                        }
-                        .help("A color behind this slide's objects, over the theme's background")
-                        Toggle("Enabled", isOn: s.enabled)
-                        HStack {
-                            Toggle("Advance after", isOn: Binding(get: { s.wrappedValue.autoAdvance != nil },
-                                                                  set: { s.wrappedValue.autoAdvance = $0 ? 8 : nil }))
-                            if s.wrappedValue.autoAdvance != nil {
-                                TextField("", value: Binding(get: { s.wrappedValue.autoAdvance ?? 8 }, set: { s.wrappedValue.autoAdvance = $0 }),
-                                          format: .number).frame(width: 60)
-                                Text("seconds")
-                            }
-                        }
-                        HStack {
-                            Text("Media behind the words")
-                            Picker("", selection: s.media) {
-                                Text("None").tag(MediaRef?.none)
-                                ForEach(store.show.media.filter { $0.kind != .audio }) { Text($0.name).tag(Optional($0)) }
-                                if let m = s.wrappedValue.media, !store.show.media.contains(m) { Text(m.name).tag(Optional(m)) }
-                            }.labelsHidden()
-                            Button("Choose…") {
-                                if let path = pickFile(), let m = MediaRef.from(url: URL(fileURLWithPath: path)), m.kind != .audio { s.wrappedValue.media = m }
-                            }
-                            if s.wrappedValue.media != nil {
-                                Button("Edit…") { editingMedia = .slideBackground }
-                            }
-                        }
-                        HStack {
-                            Text("Audio")
-                            Picker("", selection: s.audio) {
-                                Text("None").tag(MediaRef?.none)
-                                ForEach(store.show.media.filter { $0.kind == .audio }) { Text($0.name).tag(Optional($0)) }
-                                if let a = s.wrappedValue.audio, !store.show.media.contains(a) { Text(a.name).tag(Optional(a)) }
-                            }.labelsHidden()
-                            Button("Choose…") {
-                                let panel = NSOpenPanel(); panel.allowedContentTypes = [.audio]
-                                if panel.runModal() == .OK, let u = panel.url, let m = MediaRef.from(url: u) { s.wrappedValue.audio = m }
-                            }
-                            if let a = s.wrappedValue.audio {
-                                Toggle("Loop", isOn: Binding(get: { a.loop }, set: { s.wrappedValue.audio?.loop = $0 })).toggleStyle(.checkbox)
-                            }
-                        }
-                        Text("The media and audio both start when this slide goes live. Audio keeps playing through later slides until it ends, is cleared, or another slide fires audio.")
-                            .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
-                        InheritedTransitionEditor(title: "Words come in with", transition: s.transition,
-                                                  inherited: p.wrappedValue.slideTransition ?? store.show.slideTransition,
-                                                  inheritedFrom: p.wrappedValue.slideTransition == nil ? "the show's" : "this presentation's", opaque: false)
-                        if s.wrappedValue.media != nil {
-                            InheritedTransitionEditor(title: "Its media comes in with", transition: s.mediaTransition,
-                                                      inherited: p.wrappedValue.mediaTransition ?? store.show.mediaTransition,
-                                                      inheritedFrom: p.wrappedValue.mediaTransition == nil ? "the show's" : "this presentation's")
-                        }
-                        TextField("Notes for the stage", text: s.notes, axis: .vertical).lineLimit(2...6)
-                    }
-                    .formStyle(.grouped).scrollDisabled(true).frame(maxWidth: 720)
-                    if p.wrappedValue.kind == .song || s.wrappedValue.chords != nil {
-                        ChordEditor(slide: s, presentation: p.wrappedValue, openFull: openChords)
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("WHEN THIS SLIDE GOES LIVE").font(Brand.font(11, .bold)).tracking(1).foregroundStyle(Brand.dim)
-                        ActionListEditor(actions: s.actions)
-                    }
-                    .frame(maxWidth: 720)
-                }
-                .padding(14)
-            }
-            .onChange(of: buildScroll) { withAnimation { proxy.scrollTo("buildCard", anchor: .top) } }
             }
         } else {
             Text("Choose a slide").foregroundStyle(Brand.dim).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -832,9 +688,20 @@ struct ElementEditor: View {
 
 struct BoxEditor: View {
     @Binding var box: Box
+    /// Place above size, for a narrow column.
+    var stacked = false
     var body: some View {
-        HStack(spacing: 8) {
-            field("X", $box.x); field("Y", $box.y); field("W", $box.w); field("H", $box.h)
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) { field("X", $box.x); field("Y", $box.y) }
+                    HStack(spacing: 8) { field("W", $box.w); field("H", $box.h) }
+                }
+            } else {
+                HStack(spacing: 8) {
+                    field("X", $box.x); field("Y", $box.y); field("W", $box.w); field("H", $box.h)
+                }
+            }
         }
         .font(Brand.font(11))
     }
@@ -959,7 +826,7 @@ struct LyricPasteSheet: View {
     }
 }
 
-/// The build for every slide of the presentation, from the editor's header: the theme's, none, or its own.
+/// The build for every slide of the presentation, from the editor's Build tab: the theme's, none, or its own.
 /// A slide can still have its own on its Build card.
 struct PresentationBuildButton: View {
     @Binding var presentation: Presentation
@@ -1043,27 +910,6 @@ struct PresentationBuildButton: View {
                 }
             }
         }
-    }
-}
-
-/// The presentation's own transitions, from the editor's header.
-struct PresentationTransitionsButton: View {
-    @Binding var presentation: Presentation
-    var store = Store.shared
-    @State private var open = false
-
-    var body: some View {
-        Button("Transitions") { open.toggle() }
-            .popover(isPresented: $open, arrowEdge: .bottom) {
-                VStack(alignment: .leading, spacing: 14) {
-                    InheritedTransitionEditor(title: "Slides (words)", transition: $presentation.slideTransition,
-                                              inherited: store.show.slideTransition, inheritedFrom: "the show's", opaque: false)
-                    InheritedTransitionEditor(title: "Media its slides fire", transition: $presentation.mediaTransition,
-                                              inherited: store.show.mediaTransition, inheritedFrom: "the show's")
-                    Text("Each slide can also have its own, below its notes.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
-                }
-                .padding(14).frame(width: 360)
-            }
     }
 }
 

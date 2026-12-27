@@ -180,7 +180,34 @@ final class UIState {
         playlistID = (Store.shared.playlist(last) ?? Store.shared.currentPlaylist)?.id
     }
     var itemIndex: Int? { didSet { Live.shared.focusItemIndex = itemIndex } }
-    var editing = false { didSet { if !editing { editingChords = false } } }
+    var editing = false { didSet { if !editing { editingChords = false; editingOverlay = nil } } }
+    /// The slide editor stays between the service and the outputs instead of filling the window. Kept between launches.
+    var editorCompact: Bool = UserDefaults.standard.bool(forKey: "editorCompact") {
+        didSet { UserDefaults.standard.set(editorCompact, forKey: "editorCompact") }
+    }
+    /// The big slide or overlay editor has the window. The service, monitors, browser and outputs are not on screen.
+    var editorFillsWindow: Bool {
+        guard editing, !customizingShow, mode == .operate || mode == .program else { return false }
+        return editingOverlay != nil || (!editingChords && !editorCompact)
+    }
+    /// The overlay open in the big editor. `editing` is on with it, so keys go to the editor and not to the screens.
+    var editingOverlay: UUID?
+    /// The collection of overlays its list shows, nil for all of them.
+    var overlayCollection: UUID?
+    /// It was opened beside the slide editor: Done goes back there.
+    private var overlayFromEditor = false
+
+    /// Opens an overlay in the big editor, with the collection it was picked from listed beside it.
+    func openOverlay(_ id: UUID, collection: UUID? = nil) {
+        if editingOverlay == nil { overlayFromEditor = editing }
+        overlayCollection = collection
+        editingOverlay = id
+        editing = true
+    }
+
+    func closeOverlay() {
+        if overlayFromEditor { editingOverlay = nil } else { editing = false }
+    }
     /// The full chord editor is open on the presentation. `editing` is on with it, so everything that leaves
     /// a presentation alone while it is edited (keys, followers, the remote) does here too.
     private(set) var editingChords = false
