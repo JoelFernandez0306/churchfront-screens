@@ -48,6 +48,7 @@ enum BugfixSelfTest {
             backupsAndMedia(check)
             libraryLocation(check)
             songsWordsOnly(check)
+            slideShowOnAnnouncementScreens(check)
             canvasHold(check)
             vocalFollower(check)
             renameInPlace(check)
@@ -906,6 +907,39 @@ enum BugfixSelfTest {
         store.editShow { $0.looks[li].screens[screen.id] = ScreenLook(layers: [.media, .slide]) }
         check("218.off.media", store.liveLook(for: screen.id).layers.contains(.media))
         live.perform(.clear(.slide), source: "test")
+        store.editShow { $0.looks[li] = before }
+    }
+
+
+    // A screen that shows media and announcements but not slides (the stream before a service) shows every slide of a
+    // slide show that goes around, whether its picture is the slide's media or placed on the slide.
+    private static func slideShowOnAnnouncementScreens(_ check: (String, Bool) -> Void) {
+        let store = Store.shared, live = Live.shared
+        guard let screen = store.show.screens.first(where: { $0.role == .audience }),
+              let li = store.show.looks.firstIndex(where: { $0.id == store.currentLook.id }) else {
+            check("rotate.stream.setup", false); return
+        }
+        let before = store.show.looks[li]
+        store.editShow { $0.looks[li].screens[screen.id] = ScreenLook(layers: [.media, .announcements], themeID: Defaults.lowerThirdThemeID) }
+        live.perform(.clearAll, source: "test")
+        let onMedia = Slide(media: MediaRef(path: "#203040", kind: .color))
+        let placed = Slide(elements: [SlideElement(kind: .media, box: Box(x: 0, y: 0, w: 1920, h: 1080), media: MediaRef(path: "#405060", kind: .color))])
+        var p = Presentation(name: "Made-up walk-in", kind: .other, groups: [SlideGroup(name: "Group", color: .white, slides: [onMedia, placed])])
+        store.update(p)
+        live.perform(.triggerSlide(presentation: p.id, index: 1), source: "test")
+        check("rotate.stream.notASlideShow", OverlaySnapshot.take(screenID: screen.id).slide == nil)
+        p.rotate(every: 30)
+        store.update(p)
+        live.perform(.triggerSlide(presentation: p.id, index: 0), source: "test")
+        check("rotate.stream.media", MediaRouting.main(for: screen, look: store.liveLook(for: screen.id))?.path == "#203040")
+        live.perform(.triggerSlide(presentation: p.id, index: 1), source: "test")
+        let shown = OverlaySnapshot.take(screenID: screen.id).slide
+        check("rotate.stream.placedPicture", shown?.slide.id == placed.id && shown?.slide.elements.first?.media?.path == "#405060")
+        check("rotate.stream.whole", shown?.lowerThird == nil && shown?.theme.id != Defaults.lowerThirdThemeID)
+        store.editShow { $0.looks[li].screens[screen.id] = ScreenLook(layers: [.media]) }
+        check("rotate.stream.mediaOnly", OverlaySnapshot.take(screenID: screen.id).slide == nil)
+        live.perform(.clearAll, source: "test")
+        store.delete(p.id)
         store.editShow { $0.looks[li] = before }
     }
 

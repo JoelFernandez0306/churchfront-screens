@@ -531,6 +531,9 @@ extension Presentation {
         advanceEvery == nil ? 0 : groups.flatMap(\.slides).filter { $0.autoAdvance != nil }.count
     }
 
+    /// A slide show that runs by itself: it loops, and its slides move on after a time.
+    var goesAround: Bool { loops && ordered().contains { $0.slide.enabled && advanceSeconds(for: $0.slide) != nil } }
+
     /// Rotates every slide, around and around, each up for `seconds`; nil or 0 stops it. Times set slide by slide
     /// are cleared, so this one number is what every slide does. New slides follow it too.
     mutating func rotate(every seconds: Double?) {

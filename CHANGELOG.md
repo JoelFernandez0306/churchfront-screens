@@ -51,6 +51,9 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- A slide show that goes around shows every slide on a screen whose look has Announcements but not Slide, such as the
+  stream in the Pre-service look. Only slides whose picture is the slide's media changed there; one with a picture or
+  words placed on the slide left the picture before it up.
 - Clicking a slide in the compact editor's strip could quit the app when the song had just lost a section. The editor's slide
   lists, the arrangement, the words being typed on a slide and the stage layout editor now follow the item itself, not
   its place in the list.
