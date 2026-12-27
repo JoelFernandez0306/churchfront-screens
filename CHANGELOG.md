@@ -51,6 +51,9 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- A slide show that goes around shows every slide on a screen whose look has Announcements but not Slide, such as the
+  stream in the Pre-service look. Only slides whose picture is the slide's media changed there; one with a picture or
+  words placed on the slide left the picture before it up.
 - A slide trigger from Innovation Lyrics stays on its slide when the song's slides are added, removed or moved here,
   even while it plays. They went by number, so removing an extra chorus put up the slide two before the right one.
   Each slide sent to Lyrics now carries a ref (the slide and which time it comes round), Lyrics sends it back with

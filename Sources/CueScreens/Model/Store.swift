@@ -724,12 +724,21 @@ final class Store {
 extension Store {
     /// What a screen shows right now: the current look's setting for it, less the media layer
     /// while a song is live when the look says words only for songs (the Alpha Key: lyrics over the
-    /// camera for songs, full screen graphics for everything else).
+    /// camera for songs, full screen graphics for everything else), and with a slide show that goes
+    /// around on every screen that shows announcements.
     @MainActor func liveLook(for screenID: UUID) -> ScreenLook {
         var l = currentLook.look(for: screenID)
         // A camera cue has this screen: its picture, and its own bar of words.
         if let cue = CameraCues.shared.cue(on: screenID) { return cue.screenLook(over: l) }
-        if l.songsWordsOnly, Live.shared.presentation(for: Live.shared.slide)?.kind == .song { l.layers.remove(.media) }
+        let p = Live.shared.presentation(for: Live.shared.slide)
+        if l.songsWordsOnly, p?.kind == .song { l.layers.remove(.media) }
+        // A slide show that goes around is announcements, whatever type its presentation is: a screen that shows
+        // announcements but not slides (the stream before a service) shows it whole. Otherwise only pictures on the
+        // media layer changed there, and a slide with a picture or words placed on it left the last one up.
+        if !l.layers.contains(.slide), l.layers.contains(.announcements), p?.goesAround == true {
+            l.layers.insert(.slide)
+            l.themeID = nil; l.lowerThirdID = nil; l.scriptureLowerThirdID = nil
+        }
         return l
     }
 }

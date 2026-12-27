@@ -148,6 +148,8 @@ The live slide gets a small play bar: pause, time left, and a bar to drag to ano
 
 Each presentation has a **seconds** box in its header, left of its settings button. Click it, type 10, and press **Set**. Click a slide to start. The slides go around, 10 seconds each, until you click something else. **0** turns it off.
 
+A slide show also plays on screens whose look shows **Announcements** but not **Slide**, such as the stream in the Pre-service look.
+
 ![The slide show timer in a presentation's header](guide/rotate.jpg)
 
 ### By the clock
@@ -688,7 +690,8 @@ All of these are off until the operator turns them on in Setup.
   below the playlist to add a header or placeholder, then type its name; drag a new header above the items it is for.
 - **Slide show timer:** the seconds in each presentation's header, left of its settings button, make its slides change
   by themselves. Click it, type 10, and every slide stays up 10 seconds and goes around until you click something else.
-  0 turns it off. One slide can still have its own time (Edit mode, "Moves on by itself after").
+  0 turns it off. One slide can still have its own time (Edit mode, "Moves on by itself after"). It shows on every
+  screen whose look has the Slide or the Announcements layer.
 - **Scrolling a playlist:** the slides scroll freely through the whole playlist. The view follows the live slide when you
   click one or press Next. While the slides change by themselves (Innovation Lyrics, a slide show, MIDI), scroll or pick
   another item and the view stays where you put it, so there is time to find a slide and edit it. The screens keep
