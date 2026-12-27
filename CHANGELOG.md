@@ -6,6 +6,9 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 ## Unreleased
 
 ### Added
+- Any slide can be dragged anywhere in the slide editor, in its own section or into another, in the slide strip, the full
+  editor's list and the chord editor. A line shows where it lands, holding near an edge scrolls, and "Move to" in a
+  slide's right-click menu sends it to a section.
 - Slide name in a slide's right-click menu: make it a Verse, Chorus, Bridge and so on, or type a name, without opening
   Edit mode. It changes that slide, or its whole section, and never the order the slides play in.
 - A Playlists tab beside Service and Library, holding every playlist (they were a section of the Library). Drag a

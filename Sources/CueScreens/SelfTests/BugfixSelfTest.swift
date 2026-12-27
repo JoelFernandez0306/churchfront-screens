@@ -41,6 +41,7 @@ enum BugfixSelfTest {
             slideMoves(check)
             slideNames(check)
             oneSlideOnly(check)
+            editorMoves(check)
             namedFiles(check)
             backupsAndMedia(check)
             libraryLocation(check)
@@ -573,6 +574,32 @@ enum BugfixSelfTest {
         check("spot.stale", store.presentation(start.id).map { words($0, arr.id) } == before)
         live.perform(.clear(.slide), source: "test")
         store.delete(start.id)
+    }
+
+    // The editor moves any slide to any place, in its own section or another.
+    private static func editorMoves(_ check: (String, Bool) -> Void) {
+        func words(_ p: Presentation) -> [[String]] { p.groups.map { $0.slides.map { $0.elements.first?.text ?? "" } } }
+        let v = SlideGroup(name: "Verse", color: .white, slides: [slide("v1"), slide("v2")])
+        let c = SlideGroup(name: "Chorus", color: .white, slides: [slide("c1"), slide("c2")])
+        let b = SlideGroup(name: "Bridge", color: .white, slides: [slide("b1")])
+        let start = Presentation(name: "Editor Move Song", kind: .song, groups: [v, c, b])
+        var p = start
+        check("move.otherSection", p.moveSlide(c.slides[1].id, toSection: v.id, before: v.slides[1].id) && words(p) == [["v1", "c2", "v2"], ["c1"], ["b1"]])
+        check("move.takesName", p.groups[0].slides[1].label.isEmpty)
+        p = start
+        check("move.within", p.moveSlide(v.slides[1].id, toSection: v.id, before: v.slides[0].id) && words(p)[0] == ["v2", "v1"])
+        check("move.withinToEnd", p.moveSlide(v.slides[1].id, toSection: v.id, before: nil) && words(p)[0] == ["v1", "v2"])
+        // The last slide out leaves an empty section, which takes one again.
+        check("move.leavesEmpty", p.moveSlide(b.slides[0].id, toSection: c.id, before: nil) && words(p) == [["v1", "v2"], ["c1", "c2", "b1"], []])
+        check("move.intoEmpty", p.moveSlide(v.slides[0].id, toSection: b.id, before: nil) && words(p) == [["v2"], ["c1", "c2", "b1"], ["v1"]])
+        // Onto itself, where it already is, or a place that is gone: nothing.
+        p = start
+        check("move.nothing", !p.moveSlide(c.slides[0].id, toSection: c.id, before: c.slides[0].id) && !p.moveSlide(c.slides[0].id, toSection: c.id, before: c.slides[1].id)
+              && !p.moveSlide(c.slides[1].id, toSection: c.id, before: nil) && !p.moveSlide(c.slides[0].id, toSection: UUID(), before: nil)
+              && !p.moveSlide(c.slides[0].id, toSection: v.id, before: b.slides[0].id) && words(p) == words(start))
+        // Holding near an edge scrolls that way, faster further out; the middle holds still.
+        check("move.scrolls", EditorSlideDrag.step(300, length: 600) == 0 && EditorSlideDrag.step(10, length: 600) < 0 && EditorSlideDrag.step(595, length: 600) > 0
+              && EditorSlideDrag.step(2, length: 600) < EditorSlideDrag.step(20, length: 600))
     }
 
     // Presentation files are named as in the app, follow renames, number duplicates, and old id names are renamed.

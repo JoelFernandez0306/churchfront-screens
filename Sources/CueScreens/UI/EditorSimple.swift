@@ -343,6 +343,14 @@ struct SlideThumbRail: View {
         if horizontal { strip } else { column }
     }
 
+    /// A slide dragged to another place, or sent from its menu. It becomes the picked one.
+    private func move(_ id: UUID, _ to: EditorSlideDrag.Place) {
+        var pres = presentation
+        guard pres.moveSlide(id, toSection: to.group, before: to.before) else { return }
+        presentation = pres
+        groupID = to.group; slideID = id
+    }
+
     private var strip: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
@@ -356,14 +364,19 @@ struct SlideThumbRail: View {
                                     Image(systemName: "plus").font(.system(size: 9, weight: .bold))
                                 }.buttonStyle(.plain).foregroundStyle(Signal.inkSubtle).help("Add a slide to \(g.name)")
                             }
+                            .frame(minWidth: 60, minHeight: 16, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .modifier(EditorSectionDrop(group: g, top: false, move: move))
                             HStack(spacing: 6) {
                                 ForEach(Array(g.slides.enumerated()), id: \.element.id) { i, s in
                                     thumb(s, n: i + 1, on: s.id == slideID)
                                         .frame(height: 76)
                                         .id(s.id)
                                         .onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil); groupID = g.id; slideID = s.id }
+                                        .modifier(EditorSlideRow(slide: s.id, group: g, horizontal: true, move: move))
                                         .contextMenu {
                                             Button("Duplicate slide") { var c = s; c.id = UUID(); g.slides.insert(c, at: i + 1); groupID = g.id; slideID = c.id }
+                                            MoveSlideMenu(slide: s.id, groups: presentation.groups, move: move)
                                             Button("Delete slide", role: .destructive) {
                                                 // Stay on a neighbouring slide rather than blanking the editor.
                                                 if s.id == slideID { slideID = i + 1 < g.slides.count ? g.slides[i + 1].id : (i > 0 ? g.slides[i - 1].id : nil) }
@@ -377,6 +390,7 @@ struct SlideThumbRail: View {
                     }
                 }
                 .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 16)
+                .background { SlideDragScroller() }
             }
             .scrollIndicators(.automatic)
             .onAppear { if let slideID { proxy.scrollTo(slideID, anchor: .center) } }
@@ -398,12 +412,16 @@ struct SlideThumbRail: View {
                             }.buttonStyle(.plain).foregroundStyle(Signal.inkSubtle).help("Add a slide to \(g.name)")
                         }
                         .padding(.top, 6)
+                        .contentShape(Rectangle())
+                        .modifier(EditorSectionDrop(group: g, top: true, move: move))
                         ForEach(Array(g.slides.enumerated()), id: \.element.id) { i, s in
                             thumb(s, n: i + 1, on: s.id == slideID)
                                 .id(s.id)
                                 .onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil); groupID = g.id; slideID = s.id }
+                                .modifier(EditorSlideRow(slide: s.id, group: g, move: move))
                                 .contextMenu {
                                     Button("Duplicate slide") { var c = s; c.id = UUID(); g.slides.insert(c, at: i + 1); groupID = g.id; slideID = c.id }
+                                    MoveSlideMenu(slide: s.id, groups: presentation.groups, move: move)
                                     Button("Delete slide", role: .destructive) {
                                                 // Stay on a neighbouring slide rather than blanking the editor.
                                                 if s.id == slideID { slideID = i + 1 < g.slides.count ? g.slides[i + 1].id : (i > 0 ? g.slides[i - 1].id : nil) }
@@ -415,6 +433,7 @@ struct SlideThumbRail: View {
                     }
                 }
                 .padding(10)
+                .background { SlideDragScroller() }
             }
             .onAppear { if let slideID { proxy.scrollTo(slideID, anchor: .center) } }
             .onChange(of: slideID) { _, id in if let id { withAnimation { proxy.scrollTo(id) } } }
