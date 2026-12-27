@@ -357,39 +357,69 @@ struct SlideThumbRail: View {
         groupID = to.group; slideID = id
     }
 
+    // Everything below finds a slide or section by its id when it is clicked, never by its place in the list, which can
+    // have changed since the thumbnail was drawn.
+
+    private func pick(_ slide: UUID) {
+        NSApp.keyWindow?.makeFirstResponder(nil)    // what is being typed is finished first
+        guard let g = presentation.groups.first(where: { $0.slides.contains { $0.id == slide } }) else { return }
+        groupID = g.id; slideID = slide
+    }
+
+    private func addSlide(to group: UUID) {
+        guard let i = presentation.groups.firstIndex(where: { $0.id == group }) else { return }
+        let s = Slide.text("")
+        presentation.groups[i].slides.append(s)
+        groupID = group; slideID = s.id
+    }
+
+    @ViewBuilder private func menu(_ s: Slide) -> some View {
+        Button("Duplicate slide") {
+            var pres = presentation
+            guard let copy = pres.duplicateSlide(s.id) else { return }
+            presentation = pres
+            pick(copy)
+        }
+        MoveSlideMenu(slide: s.id, groups: presentation.groups, move: move)
+        Button("Delete slide", role: .destructive) {
+            // Stay on a neighbouring slide rather than blanking the editor.
+            var pres = presentation
+            let next = pres.deleteSlide(s.id)
+            presentation = pres
+            guard s.id == slideID else { return }
+            if let next { pick(next) } else { slideID = nil }
+        }
+    }
+
+    private func sectionName(_ g: SlideGroup) -> some View {
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 2).fill(g.color.color).frame(width: 8, height: 8)
+            Text(g.name).font(Signal.sans(10, .bold)).tracking(0.6).textCase(.uppercase).foregroundStyle(Signal.inkMuted).lineLimit(1)
+            if !horizontal { Spacer() }
+            Button { addSlide(to: g.id) } label: {
+                Image(systemName: "plus").font(.system(size: 9, weight: .bold))
+            }.buttonStyle(.plain).foregroundStyle(Signal.inkSubtle).help("Add a slide to \(g.name)")
+        }
+    }
+
     private var strip: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach($presentation.groups) { $g in
+                    ForEach(presentation.groups) { g in
                         VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 6) {
-                                RoundedRectangle(cornerRadius: 2).fill(g.color.color).frame(width: 8, height: 8)
-                                Text(g.name).font(Signal.sans(10, .bold)).tracking(0.6).textCase(.uppercase).foregroundStyle(Signal.inkMuted).lineLimit(1)
-                                Button { let s = Slide.text(""); g.slides.append(s); groupID = g.id; slideID = s.id } label: {
-                                    Image(systemName: "plus").font(.system(size: 9, weight: .bold))
-                                }.buttonStyle(.plain).foregroundStyle(Signal.inkSubtle).help("Add a slide to \(g.name)")
-                            }
-                            .frame(minWidth: 60, minHeight: 16, alignment: .leading)
-                            .contentShape(Rectangle())
-                            .modifier(EditorSectionDrop(group: g, top: false, move: move))
+                            sectionName(g)
+                                .frame(minWidth: 60, minHeight: 16, alignment: .leading)
+                                .contentShape(Rectangle())
+                                .modifier(EditorSectionDrop(group: g, top: false, move: move))
                             HStack(spacing: 6) {
                                 ForEach(Array(g.slides.enumerated()), id: \.element.id) { i, s in
                                     thumb(s, n: i + 1, on: s.id == slideID)
                                         .frame(height: 76)
                                         .id(s.id)
-                                        .onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil); groupID = g.id; slideID = s.id }
+                                        .onTapGesture { pick(s.id) }
                                         .modifier(EditorSlideRow(slide: s.id, group: g, horizontal: true, move: move))
-                                        .contextMenu {
-                                            Button("Duplicate slide") { var c = s; c.id = UUID(); g.slides.insert(c, at: i + 1); groupID = g.id; slideID = c.id }
-                                            MoveSlideMenu(slide: s.id, groups: presentation.groups, move: move)
-                                            Button("Delete slide", role: .destructive) {
-                                                // Stay on a neighbouring slide rather than blanking the editor.
-                                                if s.id == slideID { slideID = i + 1 < g.slides.count ? g.slides[i + 1].id : (i > 0 ? g.slides[i - 1].id : nil) }
-                                                g.slides.remove(at: i)
-                                                if slideID == nil, let ng = presentation.groups.first(where: { !$0.slides.isEmpty }) { groupID = ng.id; slideID = ng.slides[0].id }
-                                            }
-                                        }
+                                        .contextMenu { menu(s) }
                                 }
                             }
                         }
@@ -408,18 +438,9 @@ struct SlideThumbRail: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
-                    ForEach($presentation.groups) { $g in
+                    ForEach(presentation.groups) { g in
                         Group {
-                            if let sectionHeader { sectionHeader($g) } else {
-                                HStack(spacing: 6) {
-                                    RoundedRectangle(cornerRadius: 2).fill(g.color.color).frame(width: 8, height: 8)
-                                    Text(g.name).font(Signal.sans(10, .bold)).tracking(0.6).textCase(.uppercase).foregroundStyle(Signal.inkMuted).lineLimit(1)
-                                    Spacer()
-                                    Button { let s = Slide.text(""); g.slides.append(s); groupID = g.id; slideID = s.id } label: {
-                                        Image(systemName: "plus").font(.system(size: 9, weight: .bold))
-                                    }.buttonStyle(.plain).foregroundStyle(Signal.inkSubtle).help("Add a slide to \(g.name)")
-                                }
-                            }
+                            if let sectionHeader { sectionHeader($presentation.groups.byID(g)) } else { sectionName(g) }
                         }
                         .padding(.top, 6)
                         .contentShape(Rectangle())
@@ -427,21 +448,17 @@ struct SlideThumbRail: View {
                         ForEach(Array(g.slides.enumerated()), id: \.element.id) { i, s in
                             thumb(s, n: i + 1, on: s.id == slideID)
                                 .id(s.id)
-                                .onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil); groupID = g.id; slideID = s.id }
+                                .onTapGesture { pick(s.id) }
                                 .modifier(EditorSlideRow(slide: s.id, group: g, onCommands: onCommands.map { take in { take($0, s.id) } }, move: move))
                                 .contextMenu {
-                                    Button("Duplicate slide") { var c = s; c.id = UUID(); g.slides.insert(c, at: i + 1); groupID = g.id; slideID = c.id }
-                                    MoveSlideMenu(slide: s.id, groups: presentation.groups, move: move)
-                                    Button("Delete slide", role: .destructive) {
-                                                // Stay on a neighbouring slide rather than blanking the editor.
-                                                if s.id == slideID { slideID = i + 1 < g.slides.count ? g.slides[i + 1].id : (i > 0 ? g.slides[i - 1].id : nil) }
-                                                g.slides.remove(at: i)
-                                                if slideID == nil, let ng = presentation.groups.first(where: { !$0.slides.isEmpty }) { groupID = ng.id; slideID = ng.slides[0].id }
-                                            }
+                                    menu(s)
                                     if onCommands != nil {
                                         Divider()
                                         SlideActionsMenu(slide: s) { body in
-                                            if let j = g.slides.firstIndex(where: { $0.id == s.id }) { body(&g.slides[j]) }
+                                            let slide = $presentation.groups.byID(g).slides.byID(s)
+                                            var changed = slide.wrappedValue
+                                            body(&changed)
+                                            slide.wrappedValue = changed
                                         }
                                     }
                                 }

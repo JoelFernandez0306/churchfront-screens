@@ -42,6 +42,7 @@ enum BugfixSelfTest {
             slideNames(check)
             oneSlideOnly(check)
             editorMoves(check)
+            await editorStaleClick(check)
             await bigEditor(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             namedFiles(check)
             backupsAndMedia(check)
@@ -601,6 +602,71 @@ enum BugfixSelfTest {
         // Holding near an edge scrolls that way, faster further out; the middle holds still.
         check("move.scrolls", EditorSlideDrag.step(300, length: 600) == 0 && EditorSlideDrag.step(10, length: 600) < 0 && EditorSlideDrag.step(595, length: 600) > 0
               && EditorSlideDrag.step(2, length: 600) < EditorSlideDrag.step(20, length: 600))
+    }
+
+    // A click on a slide that reaches the editor's slide list after the song got shorter, before the list is redrawn. The
+    // list held each section by its place, so this quit the app.
+    private static func editorStaleClick(_ check: (String, Bool) -> Void) async {
+        let v = SlideGroup(name: "Verse", color: .white, slides: [slide("v1"), slide("v2")])
+        let c = SlideGroup(name: "Chorus", color: .white, slides: [slide("c1")])
+        final class Held { var song = Presentation(name: "Stale Click Song"); var group: UUID?; var slide: UUID? }
+        for horizontal in [true, false] {
+            let held = Held()
+            held.song.groups = [v, c]
+            let size = CGSize(width: horizontal ? 700 : 240, height: horizontal ? 128 : 600)
+            // Plain storage, so nothing tells the list to redraw: it still shows what is gone.
+            let rail = SlideThumbRail(presentation: Binding(get: { held.song }, set: { held.song = $0 }),
+                                      groupID: Binding(get: { held.group }, set: { held.group = $0 }),
+                                      slideID: Binding(get: { held.slide }, set: { held.slide = $0 }),
+                                      theme: Store.shared.defaultTheme, horizontal: horizontal)
+                .frame(width: size.width, height: size.height)
+            let w = NSWindow(contentRect: NSRect(x: 80, y: 80, width: size.width, height: size.height), styleMask: [.titled], backing: .buffered, defer: false)
+            w.isReleasedWhenClosed = false
+            w.contentView = PressableView(rootView: AnyView(rail))
+            NSApp.activate(ignoringOtherApps: true)
+            w.makeKeyAndOrderFront(nil)
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            func click(_ at: NSPoint) async {
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    if let e = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                  windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) {
+                        w.sendEvent(e)
+                    }
+                    try? await Task.sleep(nanoseconds: 60_000_000)
+                }
+                try? await Task.sleep(nanoseconds: 500_000_000)     // past the wait for a double click
+            }
+            // The chorus: after two 135 wide slides across, or below two 124 high ones. Then the verse's first.
+            let chorus = horizontal ? NSPoint(x: 14 + 135 * 2 + 6 + 14 + 60, y: 128 - 70) : NSPoint(x: 120, y: 600 - 370)
+            let verse = horizontal ? NSPoint(x: 70, y: 128 - 70) : NSPoint(x: 120, y: 600 - 90)
+            let name = horizontal ? "strip" : "list"
+            await click(chorus)
+            check("stale.\(name)Picks", held.group == c.id && held.slide == c.slides[0].id)
+            await click(verse)
+            check("stale.\(name)PicksFirst", held.group == v.id && held.slide == v.slides[0].id)
+            held.song.groups = [v]
+            await click(chorus)
+            check("stale.\(name)Gone", held.group == v.id && held.slide == v.slides[0].id)
+            w.close()
+        }
+
+        // One item of a list by its id: a longer or shorter list never gives another item, or none.
+        var groups = [v, c]
+        let chorus = Binding(get: { groups }, set: { groups = $0 }).byID(c)
+        groups.remove(at: 0)
+        chorus.wrappedValue.name = "Chorus 1"
+        let renamed = groups.map(\.name) == ["Chorus 1"]
+        groups = [v]
+        chorus.wrappedValue.name = "Gone"
+        check("stale.byID", renamed && groups == [v] && chorus.wrappedValue.id == c.id)
+
+        // Copying and deleting from the list's menu, and which slide it goes to next.
+        var p = Presentation(name: "Menu Song", groups: [v, c])
+        let copy = p.duplicateSlide(v.slides[0].id)
+        check("stale.duplicate", copy != nil && p.groups[0].slides.map(\.id) == [v.slides[0].id, copy, v.slides[1].id] && p.duplicateSlide(UUID()) == nil)
+        p.groups = [v, c]
+        let next = p.deleteSlide(v.slides[0].id), last = p.deleteSlide(v.slides[1].id), none = p.deleteSlide(c.slides[0].id)
+        check("stale.delete", next == v.slides[1].id && last == c.slides[0].id && none == nil && p.groups.map(\.slides.count) == [0, 0])
     }
 
     // The slide editor that fills the window, with every option in tabs on its right.

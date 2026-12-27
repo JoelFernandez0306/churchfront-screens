@@ -383,7 +383,7 @@ struct MasterDetail<Item: Identifiable & Hashable, Detail: View>: View {
             .frame(minWidth: 180, idealWidth: 200, maxWidth: 260)
             Group {
                 if let i = items.firstIndex(where: { $0.id == selection }) {
-                    ScrollView { detail($items[i]).padding(16).frame(maxWidth: .infinity, alignment: .leading) }
+                    ScrollView { detail($items.byID(items[i])).padding(16).frame(maxWidth: .infinity, alignment: .leading) }
                 } else {
                     Text("Choose \(title.lowercased()) on the left").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -842,7 +842,7 @@ struct PropCanvasEditor: View {
             ObjectList(slide: slide, selection: $selection).frame(maxWidth: 760, alignment: .leading)
             if selection.count == 1, let i = prop.elements.firstIndex(where: { selection.contains($0.id) }) {
                 let id = prop.elements[i].id
-                ObjectInspector(element: $prop.elements[i], theme: store.defaultTheme,
+                ObjectInspector(element: $prop.elements.byID(prop.elements[i]), theme: store.defaultTheme,
                                 onDelete: { prop.elements.removeAll { $0.id == id }; selection = [] },
                                 onEditMedia: {}, previewBuild: {})
                     .frame(maxWidth: 760, alignment: .leading)

@@ -97,8 +97,7 @@ struct EditorTabs: View {
 
     /// An object by its id rather than its place, so a delete or an undo can't leave a control on the wrong one.
     static func element(_ e: SlideElement, in slide: Binding<Slide>) -> Binding<SlideElement> {
-        Binding(get: { slide.wrappedValue.elements.first { $0.id == e.id } ?? e },
-                set: { v in if let i = slide.wrappedValue.elements.firstIndex(where: { $0.id == e.id }) { slide.wrappedValue.elements[i] = v } })
+        slide.elements.byID(e)
     }
 
     /// What the Object tab shows: the picked object, or the only one there is.

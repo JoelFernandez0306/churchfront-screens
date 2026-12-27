@@ -73,20 +73,21 @@ struct ArrangementBuilder: View {
     @ViewBuilder private var tools: some View {
         if let ai = index {
             if renaming {
-                TextField("Name", text: $presentation.arrangements[ai].name)
+                TextField("Name", text: $presentation.arrangements.byID(presentation.arrangements[ai]).name)
                     .textFieldStyle(.roundedBorder).frame(width: compact ? 110 : 180)
                     .onSubmit { renaming = false }
             }
             Button(renaming ? "Done" : "Rename") { renaming.toggle() }.buttonStyle(.link)
+            let current = presentation.arrangements[ai]
             Button("Duplicate") {
-                var a = presentation.arrangements[ai]
+                var a = current
                 a.id = UUID(); a.name += " copy"
                 presentation.arrangements.append(a)
                 presentation.arrangementID = a.id
             }
             .buttonStyle(.link)
             Button("Delete", role: .destructive) {
-                presentation.arrangements.remove(at: ai)
+                presentation.arrangements.removeAll { $0.id == current.id }
                 presentation.arrangementID = nil
             }
             .buttonStyle(.link)
