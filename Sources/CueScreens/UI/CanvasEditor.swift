@@ -252,7 +252,7 @@ struct SlideCanvasEditor: View {
                 // Typing on the slide.
                 if let id = editingText, let i = slide.elements.firstIndex(where: { $0.id == id }) {
                     let e = slide.elements[i], b = box(e), st = e.textStyle(theme.text)
-                    RichTextEditor(text: $slide.elements[i].text, spans: $slide.elements[i].spans, selection: $inlineSelection,
+                    RichTextEditor(text: $slide.elements.byID(e).text, spans: $slide.elements.byID(e).spans, selection: $inlineSelection,
                                    fontName: st.font, fontSize: max(8, st.size * s), textColor: NSColor(st.color.color),
                                    centered: st.hAlign == .center,
                                    weight: st.weight, italic: st.italic,
