@@ -115,7 +115,7 @@ enum LyricsLinkSelfTest {
         }
         // Play from the top takes the screen at once: a walk-in slide that is up comes down before the first
         // trigger (0:02), not when it fires.
-        let walkIn = Presentation(name: "Lyrics Link Walk-in", kind: .announcement, groups: [
+        let walkIn = Presentation(name: "Lyrics Link Walk-in", kind: .other, groups: [
             SlideGroup(name: "Welcome", color: .white, slides: [.text("welcome")])])
         store.update(walkIn)
         func raw(_ line: String) async {
