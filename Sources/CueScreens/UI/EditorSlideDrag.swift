@@ -89,7 +89,7 @@ struct EditorSlideRow: ViewModifier {
     var horizontal = false
     /// Half the space between slides, so the line sits in the middle.
     var gap: CGFloat = 3
-    /// Takes commands and files too (the full editor's list).
+    /// Takes commands and files too (the big editor's column).
     var onCommands: (([SlideCommand]) -> Void)? = nil
     var move: (UUID, EditorSlideDrag.Place) -> Void
     @State private var size = CGSize.zero

@@ -132,6 +132,8 @@ struct SlideCanvasEditor: View {
     @State private var guidesY: [Double] = []
     @State private var editingText: UUID?
     @State private var marquee: CGRect?
+    /// A picture, video or command is held over the slide.
+    @State private var dropping = false
     @State private var inlineSelection = NSRange(location: 0, length: 0)
     @State private var keyMonitor: Any?
     /// The monitor calls through this, refreshed on every pass, so it always acts on the slide on screen.
@@ -280,7 +282,8 @@ struct SlideCanvasEditor: View {
                 if !ids.isEmpty { selection = Set(ids) }
                 Store.shared.addToMediaBin(items.compactMap(\.media))
                 return true
-            }
+            } isTargeted: { dropping = $0 }
+            .overlay { if dropping { Rectangle().stroke(Signal.accent, lineWidth: 3).allowsHitTesting(false) } }
             .coordinateSpace(name: "slideCanvas")
             .clipped()
             .frame(width: geo.size.width, height: geo.size.height)

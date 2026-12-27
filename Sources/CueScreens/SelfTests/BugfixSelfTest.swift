@@ -42,6 +42,7 @@ enum BugfixSelfTest {
             slideNames(check)
             oneSlideOnly(check)
             editorMoves(check)
+            await bigEditor(check, pictures: URL(fileURLWithPath: out).deletingLastPathComponent())
             namedFiles(check)
             backupsAndMedia(check)
             libraryLocation(check)
@@ -600,6 +601,62 @@ enum BugfixSelfTest {
         // Holding near an edge scrolls that way, faster further out; the middle holds still.
         check("move.scrolls", EditorSlideDrag.step(300, length: 600) == 0 && EditorSlideDrag.step(10, length: 600) < 0 && EditorSlideDrag.step(595, length: 600) > 0
               && EditorSlideDrag.step(2, length: 600) < EditorSlideDrag.step(20, length: 600))
+    }
+
+    // The slide editor that fills the window, with every option in tabs on its right.
+    private static func bigEditor(_ check: (String, Bool) -> Void, pictures: URL) async {
+        let store = Store.shared, ui = UIState.shared
+        let words = SlideElement(text: "Lanterns on the hill"), box = SlideElement(kind: .shape, box: Box(x: 100, y: 100, w: 300, h: 200))
+        // Picking something opens its options, but not over a tab that is being worked in.
+        check("tabs.pickShowsObject", EditorTab.slide.afterPicking([words.id]) == .object && EditorTab.all.afterPicking([words.id]) == .object)
+        check("tabs.pickStays", EditorTab.media.afterPicking([words.id]) == .media && EditorTab.build.afterPicking([words.id]) == .build
+              && EditorTab.actions.afterPicking([words.id]) == .actions && EditorTab.slide.afterPicking([]) == .slide)
+        // The Object tab: the one picked, or the only one there is.
+        var one = Slide(elements: [words]), two = Slide(elements: [words, box])
+        check("tabs.object", EditorTabs.shown(one, [])?.id == words.id && EditorTabs.shown(two, []) == nil
+              && EditorTabs.shown(two, [box.id])?.id == box.id && EditorTabs.shown(two, [words.id, box.id]) == nil)
+        // A control still on screen after its object is deleted neither crashes nor changes another object.
+        let bound = EditorTabs.element(words, in: Binding(get: { two }, set: { two = $0 }))
+        bound.wrappedValue.text = "Rivers made of glass"
+        let typed = two.elements[0].text == "Rivers made of glass"
+        two.elements.remove(at: 0)
+        bound.wrappedValue.text = "Gone"
+        check("tabs.boundByID", typed && two.elements == [box] && bound.wrappedValue.id == words.id)
+
+        // It has the window only while slides are edited, and gives it back.
+        let was = (ui.editing, ui.presentationID, ui.selectedSlideID, ui.itemIndex, ui.mode, ui.editorCompact)
+        let tabWas = UserDefaults.standard.string(forKey: "editorTab")
+        one.notes = "Hold here"
+        var song = Presentation(name: "Made-up lantern song", groups: [
+            SlideGroup(name: "Verse 1", color: SlideGroup.defaultColor(for: "Verse"), slides: [one, two]),
+            SlideGroup(name: "Chorus", color: SlideGroup.defaultColor(for: "Chorus"), slides: [.text("Rivers made of glass\nrunning to the morning")])])
+        song.arrangements = [Arrangement(name: "Sunday", groupIDs: song.groups.map(\.id))]
+        song.arrangementID = song.arrangements[0].id
+        store.update(song)
+        ui.mode = .program; ui.editorCompact = false; ui.editing = false
+        let before = ui.editorFillsWindow
+        SlideGrid.openEditor(song.id, slide: one.id, item: nil, ui: ui)
+        let opened = ui.editorFillsWindow
+        ui.editorCompact = true
+        let small = ui.editorFillsWindow
+        ui.editorCompact = false
+        ui.openChords(song.id, slide: one.id)
+        let chords = ui.editorFillsWindow
+        ui.closeChords()
+        let back = ui.editorFillsWindow
+        check("editor.fillsWindow", !before && opened && !small && !chords && back)
+        for tab in EditorTab.allCases {
+            UserDefaults.standard.set(tab.rawValue, forKey: "editorTab")
+            ui.selectedSlideID = one.id
+            await picture(EditorView(presentationID: song.id).foregroundStyle(Signal.ink).font(Signal.body).tint(Signal.accent),
+                          CGSize(width: 1500, height: 900), pictures.appendingPathComponent("editor_big_\(tab.rawValue).png"))
+        }
+        check("editor.changesNothing", store.presentation(song.id)?.groups == song.groups)
+        ui.editing = false
+        check("editor.givesWindowBack", !ui.editorFillsWindow)
+        UserDefaults.standard.set(tabWas, forKey: "editorTab")
+        ui.presentationID = was.1; ui.selectedSlideID = was.2; ui.itemIndex = was.3; ui.mode = was.4; ui.editorCompact = was.5; ui.editing = was.0
+        store.delete(song.id)
     }
 
     // Presentation files are named as in the app, follow renames, number duplicates, and old id names are renamed.

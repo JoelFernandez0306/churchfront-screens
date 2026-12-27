@@ -235,18 +235,31 @@ Select playlists in the Playlists tab, or presentations in the Library, then rig
 
 ![Editing slides in Edit mode](guide/edit.jpg)
 
-Switch to **Edit** mode and open a presentation. Click a slide to see its words and what it does when it goes live. Double-click it, or press **Edit**, for the slide editor.
+Switch to **Edit** mode and open a presentation. Click a slide to see its words and what it does when it goes live. Right-click it and choose **Edit slide**, double-click it, or press **Edit**, for the slide editor. It works in Show mode too. The editor fills the window, with the slides on the left, the slide in the middle and every option in tabs on the right. The service, monitors and outputs come back when you press **Done**.
 
 ![The slide editor](guide/editor.jpg)
 
 - Double-click words to type on the slide.
 - Drag an object to move it. Drag one of the eight dots around it to size it: the side you pull moves and the opposite side stays put. Hold **Shift** on a corner to keep its shape, or **Command** to turn off snapping.
-- **Add** puts in a text box, a shape, or a picture or video. You can also drag a file straight onto the slide.
+- **Drag a picture or video onto the slide** from Finder, or from the **Media** tab. It lands where you drop it. Drop it beside the slide and it lands in the middle.
+- **Text**, **Shape** and **Media** above the slide add something too.
 - The bar above the slide sets font, size, color, alignment and readability (outline, bar behind the words, shadow).
-- Drag a slide in the strip below, or in the full editor's list on the left, to put it anywhere, also in another section. A line shows where it will land. Drop it on a section's name or its **+** to add it to that section. Or right-click it and choose **Move to**.
+- Drag a slide in the list on the left to put it anywhere, also in another section. A line shows where it will land. Drop it on a section's name or its **+** to add it to that section. Or right-click it and choose **Move to**.
 - **Edit as text** shows all the words as plain text. Change them and press **Apply**.
-- **More** opens the full editor, with arrangements, builds, transitions and actions.
+- Drag the edges between the three parts to make the slide bigger or smaller.
+- **Compact** switches to a smaller editor with the service, monitors and outputs around it. **Big editor** switches back. It opens the way you left it.
 - **Command Z** undoes. **Done** closes.
+
+The tabs on the right:
+
+| Tab | What it changes |
+| --- | --- |
+| **Object** | What you picked on the slide: its words, font, colors, effects, place and size |
+| **Slide** | This slide's label, timing, background, sound, transitions and stage notes |
+| **Build** | How the words arrive, for this slide or for all of them |
+| **Actions** | What happens when the slide goes live, and its chords |
+| **Media** | Your pictures and videos, to drag onto the slide |
+| **All slides** | Type, theme, arrangement, transitions and copyright |
 
 Right-click a slide in the grid to copy, paste, duplicate, disable or delete it, or to add a new one after it.
 

@@ -192,40 +192,54 @@ struct RichFormatBar: View {
     private var now: RunLook { RichText.common(spans, text: text, range: range) }
 
     var body: some View {
-        HStack(spacing: 4) {
-            toggle("bold", "B", now.bold == true) { $0.bold = now.bold == true ? nil : true }
-            toggle("italic", "I", now.italic == true) { $0.italic = now.italic == true ? nil : true }
-            toggle("underline", "U", now.underline == true) { $0.underline = now.underline == true ? nil : true }
-            toggle("strikethrough", "S", now.strike == true) { $0.strike = now.strike == true ? nil : true }
-            Divider().frame(height: 16)
-            ColorPicker("", selection: Binding(get: { now.color?.color ?? .white }, set: { c in change { $0.color = RGBA(c) } }))
-                .labelsHidden().help("Color of the selected words")
-            Menu {
-                ForEach([("Yellow", RGBA(r: 1, g: 0.85, b: 0.1, a: 0.85)), ("Blue", RGBA(r: 0.2, g: 0.5, b: 1, a: 0.85)),
-                         ("Black", RGBA(r: 0, g: 0, b: 0, a: 0.75)), ("White", RGBA(r: 1, g: 1, b: 1, a: 0.9))], id: \.0) { name, c in
-                    Button(name) { change { $0.highlight = c } }
-                }
-                Divider()
-                Button("No highlight") { change { $0.highlight = nil } }
-            } label: { Image(systemName: "highlighter") }
-            .fixedSize().help("Highlight behind the selected words")
-            Menu {
-                ForEach([0.5, 0.75, 0.9, 1.0, 1.25, 1.5, 2.0], id: \.self) { s in
-                    Button(s == 1 ? "As the box (100%)" : "\(Int(s * 100))%") { change { $0.scale = s == 1 ? nil : s } }
-                }
-            } label: { Text(now.scale.map { "\(Int($0 * 100))%" } ?? "Size") }
-            .fixedSize().help("Size of the selected words, against the box's size")
-            Menu {
-                Button("As the box") { change { $0.font = nil } }
-                Divider()
-                ForEach(fonts.prefix(80), id: \.self) { f in Button(f) { change { $0.font = f } } }
-            } label: { Text(now.font ?? "Font") }
-            .fixedSize()
-            Spacer()
-            Button("Clear") { change { $0 = RunLook() } }.buttonStyle(.link).help("Back to the box's own look")
+        // One row, or two in a narrow column.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) { styles; sizes; Spacer(); clear }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4) { styles; Spacer(); clear }
+                HStack(spacing: 4) { sizes; Spacer() }
+            }
         }
         .controlSize(.small)
         .font(Signal.sans(12))
+    }
+
+    private var clear: some View {
+        Button("Clear") { change { $0 = RunLook() } }.buttonStyle(.link).help("Back to the box's own look")
+    }
+
+    @ViewBuilder private var styles: some View {
+        toggle("bold", "B", now.bold == true) { $0.bold = now.bold == true ? nil : true }
+        toggle("italic", "I", now.italic == true) { $0.italic = now.italic == true ? nil : true }
+        toggle("underline", "U", now.underline == true) { $0.underline = now.underline == true ? nil : true }
+        toggle("strikethrough", "S", now.strike == true) { $0.strike = now.strike == true ? nil : true }
+        Divider().frame(height: 16)
+        ColorPicker("", selection: Binding(get: { now.color?.color ?? .white }, set: { c in change { $0.color = RGBA(c) } }))
+            .labelsHidden().help("Color of the selected words")
+        Menu {
+            ForEach([("Yellow", RGBA(r: 1, g: 0.85, b: 0.1, a: 0.85)), ("Blue", RGBA(r: 0.2, g: 0.5, b: 1, a: 0.85)),
+                     ("Black", RGBA(r: 0, g: 0, b: 0, a: 0.75)), ("White", RGBA(r: 1, g: 1, b: 1, a: 0.9))], id: \.0) { name, c in
+                Button(name) { change { $0.highlight = c } }
+            }
+            Divider()
+            Button("No highlight") { change { $0.highlight = nil } }
+        } label: { Image(systemName: "highlighter") }
+        .fixedSize().help("Highlight behind the selected words")
+    }
+
+    @ViewBuilder private var sizes: some View {
+        Menu {
+            ForEach([0.5, 0.75, 0.9, 1.0, 1.25, 1.5, 2.0], id: \.self) { s in
+                Button(s == 1 ? "As the box (100%)" : "\(Int(s * 100))%") { change { $0.scale = s == 1 ? nil : s } }
+            }
+        } label: { Text(now.scale.map { "\(Int($0 * 100))%" } ?? "Size") }
+        .fixedSize().help("Size of the selected words, against the box's size")
+        Menu {
+            Button("As the box") { change { $0.font = nil } }
+            Divider()
+            ForEach(fonts.prefix(80), id: \.self) { f in Button(f) { change { $0.font = f } } }
+        } label: { Text(now.font ?? "Font") }
+        .fixedSize()
     }
 
     private func toggle(_ help: String, _ label: String, _ on: Bool, _ f: @escaping (inout RunLook) -> Void) -> some View {

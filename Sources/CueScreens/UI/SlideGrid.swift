@@ -14,7 +14,7 @@ struct SlideArea: View {
 
     @ViewBuilder private var content: some View {
         if ui.editing, let id = ui.presentationID, store.presentation(id) != nil {
-            EditorView(presentationID: id).id(id)
+            EditorView(presentationID: id, compact: true).id(id)
         } else if let plid = ui.playlistID, let pl = store.playlist(plid), inPlaylist(pl) {
             // From a playlist: every item's slides in one scroll.
             PlaylistSlides(playlistID: plid).id(plid)
@@ -342,7 +342,7 @@ struct SlideGrid: View {
                         Divider()
                         SlideNameMenu(presentation: p, ps: ps) { naming = $0 }
                         Button(ps.slide.enabled ? "Disable slide" : "Enable slide") { if ui.allows(.editSlides) { SlideClipboard.toggleEnabled(at: ps.index, slide: ps.slide.id, arrangement: shownArrangement(p), in: p.id) } }
-                        Button("Edit") { edit(p, slide: ps.slide.id) }
+                        Button("Edit slide") { edit(p, slide: ps.slide.id) }
                         if p.kind == .song || ps.slide.chords != nil {
                             Button("Edit chords") { ui.openChords(p.id, slide: ps.slide.id, item: item) }
                         }

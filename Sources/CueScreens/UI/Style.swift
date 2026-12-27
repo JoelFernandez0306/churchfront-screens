@@ -181,6 +181,12 @@ final class UIState {
     }
     var itemIndex: Int? { didSet { Live.shared.focusItemIndex = itemIndex } }
     var editing = false { didSet { if !editing { editingChords = false } } }
+    /// The slide editor stays between the service and the outputs instead of filling the window. Kept between launches.
+    var editorCompact: Bool = UserDefaults.standard.bool(forKey: "editorCompact") {
+        didSet { UserDefaults.standard.set(editorCompact, forKey: "editorCompact") }
+    }
+    /// The big slide editor has the window. The service, monitors, browser and outputs are not on screen.
+    var editorFillsWindow: Bool { editing && !editingChords && !editorCompact && !customizingShow && (mode == .operate || mode == .program) }
     /// The full chord editor is open on the presentation. `editing` is on with it, so everything that leaves
     /// a presentation alone while it is edited (keys, followers, the remote) does here too.
     private(set) var editingChords = false

@@ -195,6 +195,9 @@ struct ObjectInspector: View {
     var previewBuild: () -> Void
     /// In the slide editor: what the whole presentation is called ("song") and its build controls.
     var whole: WholeBuild? = nil
+    /// Everything on one card, or in the big editor's narrow Object tab all but the build, which has its own tab.
+    enum Part { case all, object }
+    var part: Part = .all
     var store = Store.shared
     @State private var wordSelection = NSRange(location: 0, length: 0)
 
@@ -213,14 +216,19 @@ struct ObjectInspector: View {
                 Toggle("Locked", isOn: $element.locked).toggleStyle(.checkbox)
                 Button(role: .destructive, action: onDelete) { Image(systemName: "trash") }.buttonStyle(.borderless)
             }
-            // Side by side when there is room, one above the other when not, so nothing is cut off.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 24) { mainColumn; buildColumn }
-                VStack(alignment: .leading, spacing: 14) { mainColumn; buildColumn }
+            if part == .object {
+                mainColumn
+                if element.kind == .text, element.style != nil { TextEffectsInspector(style: ownStyle) }
+            } else {
+                // Side by side when there is room, one above the other when not, so nothing is cut off.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 24) { mainColumn; buildColumn }
+                    VStack(alignment: .leading, spacing: 14) { mainColumn; buildColumn }
+                }
             }
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Brand.panel))
+        .padding(part == .all ? 14 : 0)
+        .background(RoundedRectangle(cornerRadius: 8).fill(part == .all ? Brand.panel : .clear))
     }
 
     @ViewBuilder private var mainColumn: some View {
@@ -232,7 +240,7 @@ struct ObjectInspector: View {
             }
             placeSection
         }
-        .frame(minWidth: 340, maxWidth: 420, alignment: .leading)
+        .frame(minWidth: part == .all ? 340 : nil, maxWidth: part == .all ? 420 : .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var buildColumn: some View {
@@ -268,7 +276,7 @@ struct ObjectInspector: View {
         }
         RichFormatBar(text: $element.text, spans: $element.spans, selection: wordSelection)
         RichTextEditor(text: $element.text, spans: $element.spans, selection: $wordSelection)
-            .frame(minHeight: 80, maxHeight: 160)
+            .frame(minHeight: part == .all ? 80 : 130, maxHeight: part == .all ? 160 : 260)
             .padding(4).background(RoundedRectangle(cornerRadius: 6).fill(Brand.raised))
         Text("Select words to change only them; with nothing selected the bar changes the whole box. Command-B, I and U work as you type.")
             .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
@@ -281,7 +289,7 @@ struct ObjectInspector: View {
         if element.style != nil {
             ThemeTextInspector(style: ownStyle)
         } else {
-            Text("Font and effects come from the theme. Choose Its own to change them for this box only. The build has its own card, marked Build.")
+            Text("Font and effects come from the theme. Choose Its own to change them for this box only. The build has its own \(part == .all ? "card, marked Build" : "tab").")
                 .font(Signal.bodySm).foregroundStyle(Signal.inkMuted)
             Button("Edit the \(theme.name) theme…") { DesignWindow.open(.themes(theme.id)) }.buttonStyle(.link)
         }
@@ -379,7 +387,7 @@ struct ObjectInspector: View {
             }
         } else {
             HStack {
-                BoxEditor(box: $element.box)
+                BoxEditor(box: $element.box, stacked: part == .object)
                 Toggle(isOn: $element.keepsShape) { Image(systemName: element.keepsShape ? "lock" : "lock.open") }
                     .toggleStyle(.button).help("Keep the shape: width and height change together")
             }

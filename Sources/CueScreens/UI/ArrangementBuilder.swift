@@ -47,42 +47,59 @@ struct ArrangementBuilder: View {
     // MARK: Choosing and naming
 
     private var toolbar: some View {
-        HStack(spacing: 10) {
-            Caps("Arrangement")
-            Picker("", selection: $presentation.arrangementID) {
-                Text("Sections as written").tag(UUID?.none)
-                ForEach(presentation.arrangements) { Text($0.name).tag(Optional($0.id)) }
-            }
-            .labelsHidden().fixedSize()
-            if let ai = index {
-                if renaming {
-                    TextField("Name", text: $presentation.arrangements[ai].name)
-                        .textFieldStyle(.roundedBorder).frame(width: 180)
-                        .onSubmit { renaming = false }
+        Group {
+            if compact {
+                // A narrow column: which one on top, what to do with it below.
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) { Caps("Arrangement"); Spacer(); newMenu }
+                    picker
+                    HStack(spacing: 10) { tools }
                 }
-                Button(renaming ? "Done" : "Rename") { renaming.toggle() }.buttonStyle(.link)
-                Button("Duplicate") {
-                    var a = presentation.arrangements[ai]
-                    a.id = UUID(); a.name += " copy"
-                    presentation.arrangements.append(a)
-                    presentation.arrangementID = a.id
-                }
-                .buttonStyle(.link)
-                Button("Delete", role: .destructive) {
-                    presentation.arrangements.remove(at: ai)
-                    presentation.arrangementID = nil
-                }
-                .buttonStyle(.link)
+            } else {
+                HStack(spacing: 10) { Caps("Arrangement"); picker.fixedSize(); tools; Spacer(); newMenu }
             }
-            Spacer()
-            Menu("New arrangement") {
-                Button("Every section once") { make(presentation.groups.map(\.id)) }
-                Button("Empty: I'll add sections") { make([]) }
-                if let ai = index { Button("Copy of \(presentation.arrangements[ai].name)") { make(presentation.arrangements[ai].groupIDs) } }
-            }
-            .fixedSize()
         }
         .font(Signal.sans(12))
+    }
+
+    private var picker: some View {
+        Picker("", selection: $presentation.arrangementID) {
+            Text("Sections as written").tag(UUID?.none)
+            ForEach(presentation.arrangements) { Text($0.name).tag(Optional($0.id)) }
+        }
+        .labelsHidden()
+    }
+
+    @ViewBuilder private var tools: some View {
+        if let ai = index {
+            if renaming {
+                TextField("Name", text: $presentation.arrangements[ai].name)
+                    .textFieldStyle(.roundedBorder).frame(width: compact ? 110 : 180)
+                    .onSubmit { renaming = false }
+            }
+            Button(renaming ? "Done" : "Rename") { renaming.toggle() }.buttonStyle(.link)
+            Button("Duplicate") {
+                var a = presentation.arrangements[ai]
+                a.id = UUID(); a.name += " copy"
+                presentation.arrangements.append(a)
+                presentation.arrangementID = a.id
+            }
+            .buttonStyle(.link)
+            Button("Delete", role: .destructive) {
+                presentation.arrangements.remove(at: ai)
+                presentation.arrangementID = nil
+            }
+            .buttonStyle(.link)
+        }
+    }
+
+    private var newMenu: some View {
+        Menu("New arrangement") {
+            Button("Every section once") { make(presentation.groups.map(\.id)) }
+            Button("Empty: I'll add sections") { make([]) }
+            if let ai = index { Button("Copy of \(presentation.arrangements[ai].name)") { make(presentation.arrangements[ai].groupIDs) } }
+        }
+        .fixedSize()
     }
 
     private func make(_ ids: [UUID]) {

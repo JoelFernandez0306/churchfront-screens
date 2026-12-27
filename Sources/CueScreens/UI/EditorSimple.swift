@@ -1,9 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// The simple slide editor. Most editing is done by the assistant; this is for quick tweaks by hand:
-/// slide thumbnails and the slide's layers on the left, the slide large in the middle (click a text box,
-/// then click it again to type), and one formatting bar on top. The full editor is behind More.
+/// The parts both slide editors share: the formatting bar over the slide, the slide pictures and the slide's layers.
 
 // MARK: Format bar
 
@@ -338,6 +336,10 @@ struct SlideThumbRail: View {
     var horizontal = false
     /// A note on each slide that has chords, for the chord editor.
     var marksChords = false
+    /// The big editor's own section headers, to name, color, move and delete sections (column only).
+    var sectionHeader: ((Binding<SlideGroup>) -> AnyView)? = nil
+    /// Takes macros, media and files dropped on a slide, which also gets the Actions menu (column only).
+    var onCommands: (([SlideCommand], UUID) -> Void)? = nil
 
     var body: some View {
         if horizontal { strip } else { column }
@@ -403,13 +405,17 @@ struct SlideThumbRail: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     ForEach($presentation.groups) { $g in
-                        HStack(spacing: 6) {
-                            RoundedRectangle(cornerRadius: 2).fill(g.color.color).frame(width: 8, height: 8)
-                            Text(g.name).font(Signal.sans(10, .bold)).tracking(0.6).textCase(.uppercase).foregroundStyle(Signal.inkMuted).lineLimit(1)
-                            Spacer()
-                            Button { let s = Slide.text(""); g.slides.append(s); groupID = g.id; slideID = s.id } label: {
-                                Image(systemName: "plus").font(.system(size: 9, weight: .bold))
-                            }.buttonStyle(.plain).foregroundStyle(Signal.inkSubtle).help("Add a slide to \(g.name)")
+                        Group {
+                            if let sectionHeader { sectionHeader($g) } else {
+                                HStack(spacing: 6) {
+                                    RoundedRectangle(cornerRadius: 2).fill(g.color.color).frame(width: 8, height: 8)
+                                    Text(g.name).font(Signal.sans(10, .bold)).tracking(0.6).textCase(.uppercase).foregroundStyle(Signal.inkMuted).lineLimit(1)
+                                    Spacer()
+                                    Button { let s = Slide.text(""); g.slides.append(s); groupID = g.id; slideID = s.id } label: {
+                                        Image(systemName: "plus").font(.system(size: 9, weight: .bold))
+                                    }.buttonStyle(.plain).foregroundStyle(Signal.inkSubtle).help("Add a slide to \(g.name)")
+                                }
+                            }
                         }
                         .padding(.top, 6)
                         .contentShape(Rectangle())
@@ -418,7 +424,7 @@ struct SlideThumbRail: View {
                             thumb(s, n: i + 1, on: s.id == slideID)
                                 .id(s.id)
                                 .onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil); groupID = g.id; slideID = s.id }
-                                .modifier(EditorSlideRow(slide: s.id, group: g, move: move))
+                                .modifier(EditorSlideRow(slide: s.id, group: g, onCommands: onCommands.map { take in { take($0, s.id) } }, move: move))
                                 .contextMenu {
                                     Button("Duplicate slide") { var c = s; c.id = UUID(); g.slides.insert(c, at: i + 1); groupID = g.id; slideID = c.id }
                                     MoveSlideMenu(slide: s.id, groups: presentation.groups, move: move)
@@ -428,6 +434,12 @@ struct SlideThumbRail: View {
                                                 g.slides.remove(at: i)
                                                 if slideID == nil, let ng = presentation.groups.first(where: { !$0.slides.isEmpty }) { groupID = ng.id; slideID = ng.slides[0].id }
                                             }
+                                    if onCommands != nil {
+                                        Divider()
+                                        SlideActionsMenu(slide: s) { body in
+                                            if let j = g.slides.firstIndex(where: { $0.id == s.id }) { body(&g.slides[j]) }
+                                        }
+                                    }
                                 }
                         }
                     }
@@ -460,6 +472,7 @@ struct SlideThumbRail: View {
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(on ? Signal.accent : Signal.line, lineWidth: on ? 2 : 1))
         .opacity(s.enabled ? 1 : 0.45)
         .contentShape(Rectangle())
+        .help(EditorView.rowTitle(s))
     }
 }
 
