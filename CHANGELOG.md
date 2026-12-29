@@ -6,6 +6,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 ## Unreleased
 
 ### Added
+- Slides follow Innovation Lyrics' spontaneous mode: as a part is counted in, its first slide goes up and stays until
+  the part starts, then its slides follow the triggers each time it repeats. While the band holds, the last words stay.
 - A big slide editor that fills the window: the slides on the left, the slide as large as it fits in the middle, and every
   option in tabs on the right (Object, Slide, Build, Actions, Media, All slides). Pictures and videos can be dragged from
   the Media tab or Finder onto the slide, or beside it. It replaces the full editor that was behind More. Compact keeps
@@ -51,6 +53,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- Just before a loop or a NEXT jump in Innovation Lyrics, the first line of the section that would have followed no
+  longer shows for a moment. The section that really comes next is up instead.
 - A slide show that goes around shows every slide on a screen whose look has Announcements but not Slide, such as the
   stream in the Pre-service look. Only slides whose picture is the slide's media changed there; one with a picture or
   words placed on the slide left the picture before it up.
