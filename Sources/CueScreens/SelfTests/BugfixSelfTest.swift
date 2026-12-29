@@ -1434,7 +1434,7 @@ enum BugfixSelfTest {
 
 
     // The church website's plan becomes a playlist: library songs by CCLI number or title, a missing song built
-    // from the website's ChordPro chart, each song in the week's key. Made-up words only.
+    // from the website's words or ChordPro chart, each song in the week's key. Made-up words only.
     private static func churchPlan(_ check: (String, Bool) -> Void) {
         let store = Store.shared
         let keepPlaylists = store.show.playlists
@@ -1454,23 +1454,54 @@ enum BugfixSelfTest {
                 ["kind": "song", "title": "Church Test New",
                  "song": ["title": "Church Test New", "ccliNumber": "", "key": "D", "chartKey": "C",
                           "chordChart": "{start_of_verse}\n[C]Rivers made of [F]glass\n[G]Shining as we pass\n{end_of_verse}"]],
-                ["kind": "sermon", "title": "Message"],
+                ["kind": "header", "title": "Church Test Heading"],
+                ["kind": "song", "title": "Church Test Words",
+                 "song": ["title": "Church Test Words", "ccliNumber": "", "key": "E",
+                          "lyrics": "Verse 1\nPaper boats at dawn\nDrifting on\n\nOver the bay\n\n[Big Ending]\nHome by evening"]],
+                ["kind": "song", "title": "Church Test Nowhere", "song": ["title": "Church Test Nowhere", "key": "G"]],
+                ["kind": "sermon", "title": "Church Test Message"],
             ],
         ]
         let r = ChurchPlatform.apply(plan)
         let pl = store.show.playlists.first { $0.name == r.playlist }
         let ownedNow = store.presentations.first { $0.id == owned.id }
         let built = store.presentations.first { $0.name == "Church Test New" }
-        check("church.playlistMade", pl?.items.count == 3)
+        check("church.playlistMade", pl?.items.count == 6)
         check("church.matchedByCCLI", ownedNow?.playKey == "A" && pl?.items.first.map { $0.kind == .presentation(owned.id) } == true)
         check("church.chordsAdded", ownedNow?.groups.contains { $0.slides.contains { $0.chords != nil } } == true)
         check("church.builtFromChart", built?.playKey == "D" && built?.key == "C" && built?.groups.isEmpty == false)
-        check("church.otherItemHeader", pl?.items.last.map { $0.kind == .header("Message") } == true)
+        // A heading stays a heading; a song or item with no slides anywhere is a spot to fill.
+        check("church.headingIsHeader", pl?.items.contains { $0.kind == .header("Church Test Heading") } == true)
+        check("church.noSlidesPlaceholder", pl?.items.contains { $0.kind == .placeholder("Church Test Nowhere") } == true
+            && pl?.items.last.map { $0.kind == .placeholder("Church Test Message") } == true)
+        check("church.saysWhatIsMissing", r.lines.contains { $0.hasPrefix("Church Test Nowhere: no slides yet") }
+            && r.lines.contains { $0.hasSuffix("spots to fill: Church Test Message") })
+        // With no chart at all, the website's words make the slides: a name starts a section, a blank line a slide.
+        let worded = store.presentations.first { $0.name == "Church Test Words" }
+        check("church.builtFromWords", worded?.groups.map(\.name) == ["Verse 1", "Big Ending"]
+            && worded?.groups.first?.slides.map(\.plainText) == ["Paper boats at dawn\nDrifting on", "Over the bay"] && worded?.playKey == "E")
+        // The words sent to the website make the same slides again, and only songs it has no words for are sent.
+        let sent = worded.flatMap { ChurchPlatform.words(of: $0) }
+        let again = LyricParser.parse(sent?["lyrics"] as? String ?? "")
+        check("church.wordsRoundTrip", again.map(\.name) == worded?.groups.map(\.name)
+            && again.flatMap { $0.slides.map(\.plainText) } == worded?.groups.flatMap { $0.slides.map(\.plainText) })
+        let chorded = built.flatMap { ChurchPlatform.words(of: $0) }
+        check("church.chordsSentWithKey", chorded?["chartKey"] as? String == "C" && (chorded?["chordChart"] as? String)?.contains("[C]Rivers") == true)
+        let share = ChurchPlatform.songsToShare(plan).compactMap { $0["title"] as? String }
+        check("church.sharesOnlyMissing", share == ["Renamed On The Website", "Church Test New"])
+        // The version spelled the same wins over another with the same title.
+        let other = Presentation(name: "Church Test Words (Live)", kind: .song,
+                                 groups: [SlideGroup(name: "Verse 1", color: .white, slides: [slide("Other words")])])
+        store.update(other)
+        check("church.sameVersionFirst", ChurchPlatform.librarySong(title: "Church Test Words (Live)", ccli: "")?.song.id == other.id
+            && ChurchPlatform.librarySong(title: "Church Test Words", ccli: "")?.song.id == worded?.id)
+        store.delete(other.id)
         ChurchPlatform.apply(plan)
         check("church.replacesPlaylist", store.show.playlists.filter { $0.name == r.playlist }.count == 1)
 
         store.delete(owned.id)
         if let built { store.delete(built.id) }
+        if let worded { store.delete(worded.id) }
         store.editShow { $0.playlists = keepPlaylists }
     }
 

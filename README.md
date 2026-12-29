@@ -210,6 +210,10 @@ Only the worship songs come in, at the end of the playlist, in that week's keys.
 
 In **Settings, General** connect **Planning Center** or the **church website** once. Then open **Import...** (Command I), find the service and make its playlist. Songs are matched to your library by CCLI number and then by title.
 
+From the church website, a song your library doesn't have gets its slides from the words kept on the website, or from its chord chart. A song or item with no slides anywhere, such as "Offering", comes in as a placeholder: a dashed spot in the playlist, left out of the slide area. Drop a presentation on it, or right-click it to make new slides. The window lists what each song used and what is missing.
+
+**Do this once on the Mac that has your songs** (after **Import everything** from ProPresenter): in **Settings, General, Church website** press **Send song words to the website**. After that every plan brings its slides to any Mac. Words already on the website are never replaced. Making a playlist also sends the words of its songs when the website has none.
+
 ### Take a service to another Mac
 
 Select playlists in the Playlists tab, or presentations in the Library, then right-click and choose **Export**. The file includes their media. Drop it on the Library of the other Mac.
@@ -672,7 +676,7 @@ All of these are off until the operator turns them on in Setup.
 - **Follow ProPresenter:** reads ProPresenter's live slide through its published API (read only) and shows the same
   slide here, for a stream or stage output beside ProPresenter.
 - **Church website:** a church running its own planning site (the church-platform project) can pull each
-  Sunday's plan, keys and ChordPro charts with a read-only key. See Settings, General, Church website.
+  Sunday's plan, keys, words and ChordPro charts, and save the words of songs that have none there. See Settings, General, Church website.
 - **Stream layouts:** the stream can show scripture in its own panel and a sermon slide's picture in a framed box
   beside the speaker, set per screen in a look so a room theme change never moves them.
 - **Outputs:** right-click any screen's picture to edit how it looks, or add a screen like it (for two side screens
