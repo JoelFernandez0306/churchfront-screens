@@ -22,6 +22,9 @@ enum LyricsLinkSelfTest {
     {"cues":[{"slide":1,"time":2},{"slide":3,"time":6},{"slide":2,"time":10}],"length":24,"sections":[{"end":4,"name":"Intro","start":0},{"end":12,"name":"Verse 1","start":4},{"end":20,"name":"Chorus","start":12},{"end":24,"name":"Outro","start":20}],"title":"Lyrics Link Test","type":"map","v":1}
     {"position":7,"rate":1,"state":"playing","title":"Lyrics Link Test","type":"transport","v":1}
     {"title":"Lyrics Link Test","type":"request","v":1,"what":"slides"}
+    {"index":0,"name":"Verse 1","title":"Lyrics Link Test","to":4,"type":"next","v":1}
+    {"title":"Lyrics Link Test","type":"next","v":1}
+    {"at":12,"index":0,"name":"Verse 1","title":"Lyrics Link Test","to":4,"type":"next","v":1}
     """.components(separatedBy: "\n")
 
     static func run(_ check: (String, Bool) -> Void) async {
@@ -45,6 +48,10 @@ enum LyricsLinkSelfTest {
         check("lyrics.connects", c.state == .ready)
         func send(_ i: Int) async {
             c.send(content: Data((lines[i] + "\n").utf8), completion: .contentProcessed { _ in })
+            await wait(0.6)
+        }
+        func raw(_ line: String) async {
+            c.send(content: Data((line + "\n").utf8), completion: .contentProcessed { _ in })
             await wait(0.6)
         }
         func shown() -> Int? { Live.shared.slide?.presentationID == song.id ? Live.shared.slide?.index : nil }
@@ -82,6 +89,37 @@ enum LyricsLinkSelfTest {
         let words = sync.slidesMessage()?["slides"] as? [[String: Any]]
         check("lyrics.slideList", words?.compactMap { $0["slide"] as? Int } == [1, 2, 3] && words?.last?["group"] as? String == "Chorus")
         check("lyrics.slideListSent", String(decoding: answer.data, as: UTF8.self).contains("\"slides\""))
+        // Spontaneous mode. The slides are timed 1 at 0:02, 3 at 0:06, 2 at 0:10, and 3 is up at 0:07. Verse 1 (0:04) is
+        // counted in: with no words timed at its start, the slide due there (1) goes up at once and stays through the
+        // count. Taken back, the slide due now returns.
+        await raw(#"{"position":7,"rate":1,"state":"playing","title":"Lyrics Link Test","type":"transport","v":1}"#)
+        await send(12)
+        check("lyrics.nextShowsAtOnce", shown() == 0)
+        await raw(#"{"position":7.4,"rate":1,"state":"playing","title":"Lyrics Link Test","type":"transport","v":1}"#)
+        check("lyrics.nextHoldsThroughCount", shown() == 0)
+        await send(13)
+        check("lyrics.nextTakenBack", shown() == 2)
+        // While holding (paused) the last words stay; the next part's slide goes up at its count and the part starting
+        // goes on from there.
+        await raw(#"{"position":8.5,"rate":1,"state":"paused","title":"Lyrics Link Test","type":"transport","v":1}"#)
+        check("lyrics.holdKeepsWords", shown() == 2)
+        await send(12)
+        check("lyrics.nextWhileHolding", shown() == 0)
+        await send(13)
+        check("lyrics.nextTakenBackWhileHolding", shown() == 2)
+        await send(12)
+        await raw(#"{"end":12,"index":0,"name":"Verse 1","position":4,"start":4,"title":"Lyrics Link Test","type":"section","v":1}"#)
+        await raw(#"{"position":4.2,"rate":1,"state":"playing","title":"Lyrics Link Test","type":"transport","v":1}"#)
+        check("lyrics.partStarts", shown() == 0)
+        await wait(1.2)
+        check("lyrics.partGoesOn", shown() == 2)
+        // A loop of 0:04 to 0:12: just before it goes round, the verse's slide is up already.
+        await raw(#"{"position":10.5,"rate":1,"state":"playing","title":"Lyrics Link Test","type":"transport","v":1}"#)
+        check("lyrics.beforeLoop", shown() == 1)
+        await send(14)
+        await wait(0.5)
+        check("lyrics.loopShowsItsStartEarly", shown() == 0)
+        await raw(#"{"position":0,"rate":1,"state":"stopped","title":"Lyrics Link Test","type":"transport","v":1}"#)
         // Each slide has a ref, and a trigger with a ref follows that slide whatever number it now has. A ref to a
         // slide that is gone drops its trigger; one without a ref still goes by number.
         check("lyrics.slideRefs", words?.allSatisfy { ($0["ref"] as? String)?.contains("#") == true } == true)
@@ -118,10 +156,6 @@ enum LyricsLinkSelfTest {
         let walkIn = Presentation(name: "Lyrics Link Walk-in", kind: .other, groups: [
             SlideGroup(name: "Welcome", color: .white, slides: [.text("welcome")])])
         store.update(walkIn)
-        func raw(_ line: String) async {
-            c.send(content: Data((line + "\n").utf8), completion: .contentProcessed { _ in })
-            await wait(0.6)
-        }
         await raw(#"{"position":0,"rate":1,"state":"stopped","title":"Lyrics Link Test","type":"transport","v":1}"#)
         live.perform(.triggerSlide(presentation: walkIn.id, index: 0), source: "test")
         await wait(0.3)
