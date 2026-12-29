@@ -6,6 +6,9 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 ## Unreleased
 
 ### Added
+- Church website: a song the library doesn't have gets its slides from the words kept on the website. Send song words
+  to the website (Settings, General) saves this library's words there, for songs that have none, and so does making a
+  playlist. The result says what each song used and what is missing.
 - A big slide editor that fills the window: the slides on the left, the slide as large as it fits in the middle, and every
   option in tabs on the right (Object, Slide, Build, Actions, Media, All slides). Pictures and videos can be dragged from
   the Media tab or Finder onto the slide, or beside it. It replaces the full editor that was behind More. Compact keeps
@@ -51,6 +54,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   "Churchfront Screens ...", so pick them again in OBS or other receivers.
 
 ### Fixed
+- A plan from the church website no longer fills the slide area with rows of headings: an item with no slides is a
+  placeholder to drop slides on, and only the plan's own headings are headers.
 - A slide show that goes around shows every slide on a screen whose look has Announcements but not Slide, such as the
   stream in the Pre-service look. Only slides whose picture is the slide's media changed there; one with a picture or
   words placed on the slide left the picture before it up.
