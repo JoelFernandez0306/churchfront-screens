@@ -1145,7 +1145,7 @@ enum BugfixSelfTest {
         PlaybackSync.shared.receive(udpCommand, from: nil)          // the same message from this app itself does act
         check("sec.syncCommandStillWorks", Live.shared.stageMessage == "UDP test")
         Live.shared.perform(.hideStageMessage, source: "Test")
-        check("sec.udpConnectionOnly", PlaybackSync.connectionOnly == ["cue", "command"])
+        check("sec.udpConnectionOnly", PlaybackSync.connectionOnly == ["cue", "command", "next"])
         // The web remote: five wrong passwords from one address lock that address out, and nobody else.
         PasswordGuard.reset()
         for _ in 0..<PasswordGuard.limit { PasswordGuard.failed("192.168.1.30") }

@@ -554,6 +554,9 @@ final class PlaybackSync {
         var before: Int?
     }
     @ObservationIgnored private var nextPart: NextPart?
+    /// When a part whose slide was already up last started. The playhead's jump to it just after isn't a new jump:
+    /// its slide was chosen at the count and mustn't change on the downbeat.
+    @ObservationIgnored private var partStartedAt = Date.distantPast
     /// Longer than any one-bar count: a playback app that went quiet doesn't hold the slides for ever.
     private static let longestCount = 15.0
 
@@ -606,6 +609,7 @@ final class PlaybackSync {
     private func releaseNextPart() {
         guard let n = nextPart else { return }
         nextPart = nil
+        if n.held { partStartedAt = Date() }
         if n.held, let t = n.slideTime, t > n.to { earlyUntil = t } else if n.held { earlyUntil = nil }
     }
 
@@ -631,7 +635,8 @@ final class PlaybackSync {
     private var presentation: Presentation? { presentationID.flatMap { Store.shared.presentation($0) } }
 
     /// Timed slides: show the slide whose time was last passed.
-    private func follow(force: Bool = false) {
+    private func follow(force jumped: Bool = false) {
+        var force = jumped
         guard settings.followPlayback, playing || force, !recording else { return }
         // The song's presentation was deleted or replaced (an import over a song made from audio): find it again.
         if let id = presentationID, Store.shared.presentation(id) == nil, let s = song {
@@ -640,6 +645,7 @@ final class PlaybackSync {
         guard let p = presentation else { clearOtherSong(except: nil); return }
         // A playhead that jumped to where the next part starts has started it, even with no section message.
         if force, let n = nextPart, n.held, position > n.to - 0.3, position < n.to + 3 { releaseNextPart() }
+        if Date().timeIntervalSince(partStartedAt) < 1 { force = false }
         if nextPartHolds() { return }
         let cues = p.timedOrder()
         if !cues.isEmpty {
