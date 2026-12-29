@@ -282,7 +282,7 @@ final class PlaybackSync {
     // MARK: Messages
 
     /// Message types refused over UDP.
-    static let connectionOnly: Set<String> = ["cue", "command"]
+    static let connectionOnly: Set<String> = ["cue", "command", "next"]
 
     /// `overUDP` marks a datagram from the network, as opposed to a TCP connection or this app itself.
     func receive(_ data: Data, from c: NWConnection?, overUDP: Bool = false) {
@@ -320,7 +320,7 @@ final class PlaybackSync {
                 setPosition(p)
             }
             // A stopped transport often rewinds to 0:00; that is not a jump to follow.
-            if state == "stopped" { jumped = false }
+            if state == "stopped" { jumped = false; nextPart = nil }
             // A new song loaded while nothing plays shows its opening (its blank intro, or its first words), so the
             // last song's words don't sit over it (A3 F2, F3).
             openingNewSong = false
@@ -339,11 +339,15 @@ final class PlaybackSync {
             section = name
             sectionStart = Self.number(obj["start"])
             sectionEnd = Self.number(obj["end"])
+            // The part that was coming has started: the playhead has the slides again.
+            releaseNextPart()
             if let s = sectionStart, Self.number(obj["position"]) == nil { setPosition(max(position, s)) }
             if let p = Self.number(obj["position"]) { setPosition(p) }
             // "fire": the sender knows only sections (the guide track, MIDI markers), so with no playhead
             // running the section's first slide goes up even in a timed song.
             enterSection(name, index: obj["index"] as? Int, force: (obj["fire"] as? Bool ?? false) && !playing)
+        case "next":
+            comingNext(obj)
         case "map":
             applyMap(obj)
         case "cue":
@@ -386,7 +390,7 @@ final class PlaybackSync {
         artist = obj["artist"] as? String ?? (changed ? nil : artist)
         songKey = obj["key"] as? String ?? (changed ? nil : songKey)
         bpm = Self.number(obj["bpm"]) ?? (changed ? nil : bpm)
-        if changed { section = nil; sectionStart = nil; sectionEnd = nil; lastAutoIndex = nil; position = 0; sections = []; length = nil; clearedFor = nil; pendingOpen = true; earlyUntil = nil }
+        if changed { section = nil; sectionStart = nil; sectionEnd = nil; lastAutoIndex = nil; position = 0; sections = []; length = nil; clearedFor = nil; pendingOpen = true; earlyUntil = nil; nextPart = nil }
         if let l = Self.number(obj["length"]) { length = l }
         let previous = presentationID
         presentationID = named ?? match(title)
@@ -534,6 +538,94 @@ final class PlaybackSync {
         follow()
     }
 
+    // MARK: The part that is next
+
+    /// The playback app is about to leave the song's order: a part counted in on the fly, a loop going round, or a
+    /// section chosen to play next. `to` is where in the song it lands. `at` is the playhead's time for a jump that
+    /// is still ahead; without it the part is being counted in now.
+    private struct NextPart {
+        var to: Double
+        var at: Double?
+        var since = Date()
+        /// Its first slide is up and stays up until the part starts.
+        var held = false
+        /// The time of that slide, and the slide that was up before it, for a part that is taken back.
+        var slideTime: Double?
+        var before: Int?
+    }
+    @ObservationIgnored private var nextPart: NextPart?
+    /// Longer than any one-bar count: a playback app that went quiet doesn't hold the slides for ever.
+    private static let longestCount = 15.0
+
+    private func comingNext(_ obj: [String: Any]) {
+        if obj["title"] != nil { setSong(obj, quiet: true) }
+        guard settings.followPlayback, !recording else { nextPart = nil; return }
+        guard let to = Self.number(obj["to"]) else {
+            // Taken back: the slide due now returns, or the one that was up when nothing is playing.
+            guard let n = nextPart else { return }
+            nextPart = nil
+            guard n.held, let p = presentation else { return }
+            lastAutoIndex = nil
+            earlyUntil = nil
+            if playing { follow() } else if let b = n.before { fire(b, in: p) }
+            return
+        }
+        nextPart = NextPart(to: to, at: Self.number(obj["at"]))
+        if nextPart?.at == nil { showNextPart() }
+    }
+
+    /// Puts up the first slide of the part that is next, and holds it.
+    private func showNextPart() {
+        guard var n = nextPart, let p = presentation else { return }
+        n.held = true
+        n.since = Date()
+        let live = Live.shared.slide
+        n.before = live?.presentationID == p.id ? live?.index : nil
+        let cues = p.timedOrder(), o = p.ordered()
+        // The words that open the part, timed at its start or a moment after; else the slide due where it starts
+        // (a part with no words of its own keeps what the song would show there).
+        let opening = cues.first { $0.time > n.to - 0.3 && $0.time < n.to + 2 && o.indices.contains($0.index) }
+        let due = cues.last { $0.time <= n.to + max(0, min(3, settings.slideLead)) + 0.05 }
+        if let slide = opening ?? due {
+            n.slideTime = slide.time
+            nextPart = n
+            if live?.presentationID != p.id, let pl = Store.shared.currentPlaylist,
+               let i = Live.shared.itemIndex(of: p.id, in: pl.id, near: nil) {
+                // The song starts here, over a walk-in or another song: its service look comes with it.
+                Live.shared.enterSection(playlist: pl.id, item: i)
+            }
+            lastAutoIndex = nil
+            fire(slide.index, in: p)
+        } else {
+            nextPart = n
+        }
+    }
+
+    /// The part has started. Its first slide keeps its place until its own time, so the line before it in the
+    /// song doesn't flash up.
+    private func releaseNextPart() {
+        guard let n = nextPart else { return }
+        nextPart = nil
+        if n.held, let t = n.slideTime, t > n.to { earlyUntil = t } else if n.held { earlyUntil = nil }
+    }
+
+    /// True while the part that is next has the slides.
+    private func nextPartHolds() -> Bool {
+        guard let n = nextPart else { return false }
+        if n.held {
+            if Date().timeIntervalSince(n.since) < Self.longestCount { return true }
+            nextPart = nil
+            return false
+        }
+        guard let at = n.at else { return false }
+        if position > at + 1 { nextPart = nil; return false }        // it ran past: the jump was called off
+        // Slides come up a little early, so the coming part's first slide goes up now, not the line that follows
+        // `at` in the song.
+        guard ahead + 0.05 >= at else { return false }
+        showNextPart()
+        return true
+    }
+
     // MARK: Following
 
     private var presentation: Presentation? { presentationID.flatMap { Store.shared.presentation($0) } }
@@ -546,6 +638,9 @@ final class PlaybackSync {
             presentationID = match(s); lastAutoIndex = nil
         }
         guard let p = presentation else { clearOtherSong(except: nil); return }
+        // A playhead that jumped to where the next part starts has started it, even with no section message.
+        if force, let n = nextPart, n.held, position > n.to - 0.3, position < n.to + 3 { releaseNextPart() }
+        if nextPartHolds() { return }
         let cues = p.timedOrder()
         if !cues.isEmpty {
             // Just jumped (a section key in Director) to the start of a section whose words are due within 2 s:
