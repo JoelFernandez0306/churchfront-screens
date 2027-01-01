@@ -94,7 +94,7 @@ final class CueStackLink {
     /// Asks CueStack to quit the ordinary way: CueStack still asks first, and
     /// offers to save changes, so nothing is lost by a stray click.
     func quit() {
-        guard let app = runningApp ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.churchfront.cuestack").first else { return }
+        guard let app = runningApp ?? NSRunningApplication.runningApplications(withBundleIdentifier: EarlierNames.cuesBundleID).first else { return }
         app.terminate()
     }
 
@@ -224,13 +224,13 @@ final class CueStackLink {
 
     /// CueStack, preferring the copy in Applications when there is more than one.
     static var appURL: URL? {
-        let all = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: "com.churchfront.cuestack")
+        let all = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: EarlierNames.cuesBundleID)
         return all.first { $0.path.hasPrefix("/Applications/") } ?? all.first
     }
 
     /// Opens CueStack with its last show, in the background, for this panel.
     func launch() {
-        guard let url = Self.appURL else { lastError = "Churchfront Cues isn't installed on this Mac."; return }
+        guard let url = Self.appURL else { lastError = "Custom Tools Cues isn't installed on this Mac."; return }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = false
         config.arguments = ["--background"]

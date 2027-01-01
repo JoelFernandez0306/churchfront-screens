@@ -1,10 +1,10 @@
 import Foundation
 
-/// The church's copy used to be called Churchfront Screens. An update goes in where the old copy was, so that
-/// copy's file is still named "Churchfront Screens.app". The first launch renames it to "Innovation Screens.app" in
+/// The church's copy used to have another name (`EarlierNames.screens`). An update goes in where the old copy was, so that
+/// copy's file still has that name. The first launch renames it to "Innovation Screens.app" in
 /// the same folder and opens it again. The library, settings and keys aren't in the app, so nothing else moves.
 enum NewName {
-    static let oldFile = "Churchfront Screens.app"
+    static let oldFile = EarlierNames.screens + ".app"
     static let newFile = "Innovation Screens.app"
     /// Passed when the rename didn't work, so the app opens under the old name instead of trying for ever.
     static let keepFlag = "--keep-name"

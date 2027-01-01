@@ -11,12 +11,12 @@ final class ChurchUpdates {
     /// True from the moment an update starts quitting the app to swap it.
     nonisolated(unsafe) static var installing = false
 
-    /// The fork's latest release, through GitHub's public REST API (docs.github.com/rest/releases/releases).
+    /// The latest release, by the repository's number, which stays the same when the repository is renamed, through GitHub's public REST API (docs.github.com/rest/releases/releases).
     static var latestURL: URL {
         #if DEBUG
         if let s = ProcessInfo.processInfo.environment["CUESCREENS_UPDATES_URL"], let u = URL(string: s) { return u }
         #endif
-        return URL(string: "https://api.github.com/repos/JoelFernandez0306/churchfront-screens/releases/latest")!
+        return URL(string: "https://api.github.com/repositories/1499203391/releases/latest")!
     }
 
     struct Release: Equatable {
@@ -50,6 +50,13 @@ final class ChurchUpdates {
               let zipURL = URL(string: zip), zipURL.scheme == "https"
         else { return nil }
         return Release(build: String(tag.dropFirst("build-".count)), page: page, zip: zipURL)
+    }
+
+    /// A download is this app when it has this copy's bundle ID or the one a later build may move to
+    /// (`EarlierNames.newBundleID`), so a copy with this updater can take that build too.
+    static func isThisApp(_ id: String?, current: String? = Bundle.main.bundleIdentifier) -> Bool {
+        guard let id else { return false }
+        return id == current || id == EarlierNames.newBundleID
     }
 
     var updateAvailable: Bool { latest.map { Self.isNewer($0.build, than: Self.currentBuild) } ?? false }
@@ -156,7 +163,7 @@ final class ChurchUpdates {
         } catch { status = "The download failed: \(error.localizedDescription)"; return }
         guard let new = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil))?.first(where: { $0.pathExtension == "app" }),
               let info = NSDictionary(contentsOf: new.appendingPathComponent("Contents/Info.plist")),
-              info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier
+              Self.isThisApp(info["CFBundleIdentifier"] as? String)
         else { status = "The download is not a working copy of this app."; return }
         guard await Self.runOff("/usr/bin/codesign", ["--verify", "--deep", new.path]) == 0 else { status = "The download is not a working copy of this app."; return }
         guard !Self.somethingLive else { status = "Clear the screens first. Installing quits the app for a few seconds."; return }

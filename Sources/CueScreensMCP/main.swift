@@ -1,4 +1,4 @@
-// cuescreens-mcp: the Claude connector for Innovation Screens (named "churchfront-screens" in Claude).
+// cuescreens-mcp: the Claude connector for Innovation Screens (named "custom-tools-screens" in Claude).
 //
 // The Claude app starts this over stdio (MCP, newline-delimited JSON-RPC 2.0).
 // It forwards every tool call to the running CueScreens through the
@@ -8,7 +8,9 @@ import Foundation
 import AppKit
 
 let supportedVersions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
-let bundleID = "com.churchfront.cuescreens"
+/// The installed app's bundle ID, in Resources/Info.plist; Model/EarlierNames.swift says why it stays. The second is
+/// the one a later build may move to.
+let bundleIDs = ["com.churchfront.cuescreens", "org.innovationlife.screens"]
 
 func log(_ s: String) { FileHandle.standardError.write(Data("cuescreens-mcp: \(s)\n".utf8)) }
 
@@ -46,7 +48,7 @@ struct Bridge {
     static func connect() -> Bridge? {
         if let b = read(), b.ping() { return b }
         log("opening Innovation Screens")
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+        if let url = bundleIDs.lazy.compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }).first {
             let cfg = NSWorkspace.OpenConfiguration()
             cfg.activates = false
             let sem = DispatchSemaphore(value: 0)
@@ -127,7 +129,7 @@ while let line = readLine(strippingNewline: true) {
         var result: [String: Any] = [
             "protocolVersion": version,
             "capabilities": ["tools": ["listChanged": false]],
-            "serverInfo": ["name": "churchfront-screens", "version": "0.1.0"],
+            "serverInfo": ["name": "custom-tools-screens", "version": "0.1.0"],
         ]
         if let b = live(), let list = try? b.request(["op": "list"]), let ins = list["instructions"] as? String {
             result["instructions"] = ins

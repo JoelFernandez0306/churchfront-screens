@@ -37,7 +37,7 @@ struct ConnectionsSettings: View {
                 } else {
                     ClaudeKeyCard { claudeKey = true }
                 }
-                Text("Optional. When Churchfront Tracks plays a song Innovation Screens doesn't have, Innovation Screens can write its slides from the song's audio. That uses a Claude API key, billed to the church's Anthropic account.")
+                Text("Optional. When Custom Tools Tracks plays a song Innovation Screens doesn't have, Innovation Screens can write its slides from the song's audio. That uses a Claude API key, billed to the church's Anthropic account.")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("Slides from audio") }
 

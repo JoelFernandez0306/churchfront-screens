@@ -5,6 +5,7 @@ on:
     inputs:
       app: { type: choice, options: [screens, lyrics, lights], default: screens, description: Which app }
       os: { type: choice, options: [macos-15, macos-26], default: macos-15, description: Which Mac (try the other if none is free) }
+      from_branch: { type: boolean, default: false, description: "Screens only: build this branch and photograph that, instead of the released app" }
 permissions:
   contents: read
 jobs:
@@ -12,14 +13,21 @@ jobs:
     runs-on: ${{ inputs.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Build this branch's app
+        if: inputs.from_branch && inputs.app == 'screens'
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)"
+          FAST=1 zsh Tools/make_app.sh release
+          mkdir app && ditto "Release/Innovation Screens.app" "app/Innovation Screens.app"
       - name: Get the released app
+        if: ${{ !(inputs.from_branch && inputs.app == 'screens') }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir app && cd app
           case ${{ inputs.app }} in
             lights) u=https://github.com/JoelFernandez0306/booth-lights-releases/releases/latest/download/Innovation-Lighting-mac.zip;;
             lyrics) u=https://github.com/JoelFernandez0306/booth-tracks-releases/releases/latest/download/Innovation-Lyrics-mac.zip;;
-            screens) u=https://github.com/JoelFernandez0306/churchfront-screens/releases/latest/download/Innovation-Screens.zip;;
+            screens) u=https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Innovation-Screens.zip;;
           esac
           curl -sSL --retry 3 -o a.zip "$u" && ditto -x -k a.zip . && ls && xattr -cr *.app
           defaults read "$PWD/$(ls -d *.app)/Contents/Info" CFBundleShortVersionString; defaults read "$PWD/$(ls -d *.app)/Contents/Info" CFBundleVersion

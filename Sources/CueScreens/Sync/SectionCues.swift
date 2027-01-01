@@ -1,7 +1,7 @@
 import Foundation
 
 /// Section calls from inputs that know only the section, not the song or the playhead: the guide track and
-/// MIDI section markers. Each becomes a Churchfront Sync `section` message for the song that is current, so
+/// MIDI section markers. Each becomes a Custom Tools Sync `section` message for the song that is current, so
 /// the slides follow exactly as they do for a playback app that sends sections.
 ///
 /// The song is the service's (see `FollowTarget.song`): the song a connected playback app named, else the song

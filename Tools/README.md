@@ -6,8 +6,6 @@
 | `build_release.sh` | Builds, signs and notarizes a release, and packages the Claude connector. |
 | `make_mcpb.sh` | Packages the Claude connector (`cuescreens-mcp`) as an `.mcpb` bundle. |
 | `release.entitlements` | Entitlements for the signed release. |
-| `make_icons.swift` | Draws Churchfront's original app icon. The church's icon (`Resources/AppIcon.icns`, `Design/Icon`, `Design/Logo/mark-icon-1024.png`) comes from `design/app-icons` in the church-platform repo. |
-| `make_logo.swift` | Draws the Screens mark in each brand colour (`Design/Logo`). |
 | `make_motion.swift` | Renders generic, seamlessly looping motion backgrounds for testing and demos. |
 
 ## dev
@@ -17,7 +15,7 @@ Helpers for working on the app. None of them is part of a build.
 | Script | What it does |
 |---|---|
 | `bridge.py` | Calls a connector tool in the running app through its local bridge. |
-| `playback_sim.py` | A stand-in playback app that drives the app through Churchfront Sync. |
+| `playback_sim.py` | A stand-in playback app that drives the app through Custom Tools Sync. |
 | `pco_mock.py` | A stand-in Planning Center Services API for testing the import. |
 | `midi_sections_test.swift` | Headless test for MIDI section markers and MIDI clock. |
 | `lightkey_osc_test.swift` | Headless test for Lightkey cues sent over OSC. |

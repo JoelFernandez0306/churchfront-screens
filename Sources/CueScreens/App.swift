@@ -470,8 +470,6 @@ struct HelpView: View {
             }
             Text("Closed an output window? Screens, Reopen Output Windows brings it back. Closed the operator window? Window, Innovation Screens brings it back.")
                 .font(Signal.sans(12)).foregroundStyle(Signal.inkMuted).fixedSize(horizontal: false, vertical: true)
-            Link("Churchfront support: churchfront.com", destination: URL(string: "https://churchfront.com")!)
-                .font(Signal.sans(13, .semibold))
         }
         .padding(24)
         .frame(width: 560)

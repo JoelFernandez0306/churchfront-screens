@@ -2,8 +2,8 @@ import Foundation
 import AppKit
 
 /// Where the library lives. Documents/Innovation Screens unless the operator chose another folder
-/// (Settings, Library and Backups), saved as `libraryPath`. A Mac that already has Documents/Churchfront Screens
-/// or Documents/CueScreens (the folder's earlier names) keeps using it, so an existing library is never moved or
+/// (Settings, Library and Backups), saved as `libraryPath`. A Mac that already has a
+/// Documents folder under one of the app's earlier names keeps using it, so an existing library is never moved or
 /// left behind.
 /// A chosen folder that isn't there at launch (a drive unplugged, a cloud folder not synced) is asked
 /// about, never replaced by an empty library.
@@ -11,7 +11,7 @@ enum LibraryLocation {
     static let key = "libraryPath"
     static let folderName = "Innovation Screens"
     /// Oldest first: the first one found is used, as it was before the later names existed.
-    static let earlierFolderNames = ["CueScreens", "Churchfront Screens"]
+    static let earlierFolderNames = ["CueScreens", EarlierNames.screens]
 
     /// The app's own folder inside `base` (Documents, Movies): an earlier name's folder while one is there,
     /// since it holds a library or recordings already, otherwise Innovation Screens.

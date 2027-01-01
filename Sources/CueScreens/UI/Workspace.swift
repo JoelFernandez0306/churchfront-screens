@@ -744,8 +744,8 @@ struct ShowModeButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .hoverHint(ui.showMode
-              ? "Show mode: slides, messages, stage messages and clears; Churchfront Cues runs the rest. Click for Edit mode (Command-M)."
-              : "Edit mode: everything. Click for Show mode, for services run from Churchfront Cues (Command-M).")
+              ? "Show mode: slides, messages, stage messages and clears; Custom Tools Cues runs the rest. Click for Edit mode (Command-M)."
+              : "Edit mode: everything. Click for Show mode, for services run from Custom Tools Cues (Command-M).")
     }
 }
 

@@ -1,12 +1,11 @@
 # Innovation Screens
 
-[![Build](https://github.com/JoelFernandez0306/churchfront-screens/actions/workflows/build.yml/badge.svg)](https://github.com/JoelFernandez0306/churchfront-screens/actions/workflows/build.yml)
+[![Build](../../actions/workflows/build.yml/badge.svg)](../../actions/workflows/build.yml)
 
 A native Mac presentation app for churches: lyrics, scripture, sermon slides, media and announcements across every
 screen in the room, the stage and the stream. It can be set up and run by talking to it through Claude.
 
-Innovation Church's own version of [Churchfront Screens](https://github.com/Churchfront/churchfront-screens), made by
-[Churchfront](https://churchfront.com) and changed for this church under the Apache 2.0 license. It shares its icon
+Innovation Church's own app, built on open source software under the Apache 2.0 license ([NOTICE](NOTICE)). It shares its icon
 style with the church's other apps (Innovation Video, Lyrics and Lighting).
 
 ## User guide
@@ -16,9 +15,9 @@ The same guide as a PDF: [Innovation-Screens-Guide.pdf](guide/Innovation-Screens
 
 ## Download
 
-The church's build is on this fork's [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest)
-(`Innovation-Screens.zip`); see Church builds below for the first open. A copy installed as Churchfront Screens updates
-itself and takes the new name on its next launch, and its library stays in Documents/Churchfront Screens.
+The church's build is on this fork's [Releases page](../../releases/latest)
+(`Innovation-Screens.zip`); see Church builds below for the first open. A copy installed under the app's earlier
+name updates itself and takes the new name on its next launch, and its library stays in the Documents folder it has.
 It runs on Macs with Apple silicon (M1 or later), macOS 14 or later. Building from source is below.
 
 ## What it does
@@ -77,7 +76,7 @@ It runs on Macs with Apple silicon (M1 or later), macOS 14 or later. Building fr
 
 You need a Mac with Apple silicon (M1 or later) and macOS 14 or later.
 
-1. Download `Innovation-Screens.zip` from the [releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) and unzip it.
+1. Download `Innovation-Screens.zip` from the [releases page](../../releases/latest) and unzip it.
 2. Drag **Innovation Screens** into Applications and open it.
 3. The first time, macOS blocks it. Go to System Settings, Privacy and Security, and press **Open Anyway**.
 4. If macOS asks to use your Documents folder, allow it. The library is kept there.
@@ -643,7 +642,7 @@ same Mac. It never talks to other computers.
 
 - **Claude desktop:** `Tools/make_mcpb.sh` builds `Connector/CueScreens.mcpb`. Open it to install the extension.
 - **Claude Code or another MCP client:** build it with `swift build -c release --product cuescreens-mcp` and add the
-  binary as a stdio server named `churchfront-screens`.
+  binary as a stdio server named `custom-tools-screens`.
 
 Deleting, starting a stream, and anything that would make a macro or slide send to a new device or web address ask
 the operator in the app first.
@@ -717,16 +716,16 @@ All of these are off until the operator turns them on in Setup.
 - **Sizing box:** everything sized by hand has the same box with eight dots: a theme's text box, objects on a slide,
   overlays, pictures in Edit media, stage items and screens on a canvas. Pull a side or corner and the opposite one
   stays put. In Edit media a corner keeps the picture's shape, a side stretches it, and it stays on the slide.
-- **Baptism Cue:** a switch in the left column, right under Churchfront Cues, that puts a phone's NDI camera on
+- **Baptism Cue:** a switch in the left column, right under Custom Tools Cues, that puts a phone's NDI camera on
   the side screens, with the live lyrics in a bar at the bottom. Press it again for back to normal: the slides, look
   and media underneath are never changed. Right-click it to pick the camera and screens, turn the words off, or change
   how they look. It reads the phone directly and only touches the screens picked, so OBS and the live stream stay with
   the video director. Needs the NDI runtime (see Requirements). Add more camera cues from the same menu.
 - **Church builds:** the church's copy of this fork is a free download from the fork's
-  [Releases page](https://github.com/JoelFernandez0306/churchfront-screens/releases/latest) (`Innovation-Screens.zip`),
+  [Releases page](../../releases/latest) (`Innovation-Screens.zip`),
   built by CI from main. It is not notarized, so the first open needs System Settings, Privacy and Security, Open
   Anyway. Later builds install from the app menu's Check for Updates (or Settings, General, Updates), or by
-  themselves between 2 and 4 AM when nothing is on the screens. Updates keep the library (Documents/Innovation Screens, or Documents/Churchfront Screens on a Mac that already had it) and all
+  themselves between 2 and 4 AM when nothing is on the screens. Updates keep the library (Documents/Innovation Screens, or the folder it already had under the app's earlier name) and all
   settings; if macOS asks whether a new build may use the Documents folder, allow it, or the app warns that its
   looks and themes did not load.
 - **Network control:** RossTalk, TCP, UDP, OSC and HTTP commands, and a web remote for phones.
@@ -752,5 +751,5 @@ described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CH
 ## License
 
 Apache 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). ProPresenter is a registered trademark of Renewed Vision,
-LLC; Innovation Screens is not affiliated with Churchfront or Renewed Vision. Other product names
+LLC; Innovation Screens is not affiliated with Renewed Vision. Other product names
 are trademarks of their owners and are used only to describe compatibility.

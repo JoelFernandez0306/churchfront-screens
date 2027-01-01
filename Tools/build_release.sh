@@ -1,13 +1,13 @@
 #!/bin/zsh
-# A release build of Innovation Screens for other Macs: universal, signed as
-# Churchfront LLC (Developer ID, hardened runtime with
+# A release build of Innovation Screens for other Macs: universal, signed with
+# a Developer ID (hardened runtime with
 # Tools/release.entitlements, timestamp), notarized, stapled, zipped into
-# Release/. Uses the same certificate and `churchfront-notary` profile as
-# Churchfront Companion's Tools/build_release.sh.
+# Release/. Needs a paid Apple developer account: SIGN_IDENTITY is the "Developer ID Application: ..." certificate,
+# NOTARY_PROFILE the notarytool keychain profile.
 set -eu
 cd "${0:A:h}/.."
-IDENTITY="Developer ID Application: Churchfront LLC (MKNXXJNQ5L)"
-PROFILE=churchfront-notary
+IDENTITY=${SIGN_IDENTITY:?Set SIGN_IDENTITY to your Developer ID Application certificate}
+PROFILE=${NOTARY_PROFILE:?Set NOTARY_PROFILE to your notarytool keychain profile}
 W=$(mktemp -d -t cuescreensrelease)
 MCPB_IDENTITY="$IDENTITY" Tools/make_mcpb.sh
 Tools/make_app.sh release

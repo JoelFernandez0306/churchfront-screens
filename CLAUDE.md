@@ -2,7 +2,7 @@
 
 ## Clean-room rule (read before any work)
 
-Churchfront builds its own church production software. Build only from our own ideas and public information, so nothing in this app can be claimed as copied.
+We build our own church production software. Build only from our own ideas and public information, so nothing in this app can be claimed as copied.
 
 Never:
 - Open, unpack, decompile, disassemble, class-dump or read files inside another company's app bundle (strings and localization files, nibs, assets, frameworks, plists), even when the app is installed on this Mac.
