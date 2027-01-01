@@ -1,5 +1,1 @@
 blank_issues_enabled: false
-contact_links:
-  - name: Report a security problem
-    url: https://github.com/Churchfront/churchfront-screens/security/advisories/new
-    about: Please report vulnerabilities privately.

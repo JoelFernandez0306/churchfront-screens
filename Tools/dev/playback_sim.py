@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A stand-in playback app for Churchfront Sync.
+"""A stand-in playback app for Custom Tools Sync.
 
 Plays a song's sections against the clock and tells CueScreens about it
 the way a playback app would: hello, song, section, and transport four times
@@ -26,7 +26,7 @@ ap.add_argument("--host", default="127.0.0.1")
 ap.add_argument("--port", type=int, default=57134)
 ap.add_argument("--udp", action="store_true")
 _docs = os.path.expanduser("~/Documents")
-ap.add_argument("--library", default=next((os.path.join(_docs, n) for n in ("CueScreens", "Churchfront Screens", "Innovation Screens")
+ap.add_argument("--library", default=next((os.path.join(_docs, n) for n in ("CueScreens", "Innovation Screens")
                                             if os.path.isdir(os.path.join(_docs, n))), os.path.join(_docs, "Innovation Screens")))
 ap.add_argument("--no-index", action="store_true", help="don't number repeated sections")
 ap.add_argument("--map", action="store_true", help="send the whole song map first (sections, times, lyrics)")

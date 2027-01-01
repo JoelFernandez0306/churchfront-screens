@@ -969,7 +969,7 @@ struct PlanningCenterSettings: View {
     }
 }
 
-/// PraiseCharts: Churchfront's consumer key and secret, then the church signs in once in the browser.
+/// PraiseCharts: the app's consumer key and secret, then the church signs in once in the browser.
 struct PraiseChartsSettings: View {
     @State private var key = ""
     @State private var secret = ""
@@ -1024,7 +1024,8 @@ struct PraiseChartsSettings: View {
 /// Trademark notices, shown in Settings, General.
 enum Notices {
     static let text = """
-        Innovation Screens is an independent project by Churchfront. It isn't affiliated with, endorsed by or sponsored by \
+        Innovation Screens is made by Innovation Church from open source software (Apache License 2.0); \
+        the license and its notices are kept in the app. It isn't affiliated with, endorsed by or sponsored by \
         Renewed Vision. ProPresenter is a registered trademark of Renewed Vision, LLC; Innovation Screens reads its files \
         only so churches can bring their own songs over. NDI is a registered trademark of Vizrt NDI AB. Planning Center, \
         PraiseCharts, MultiTracks, SongSelect and CCLI, YouTube, Facebook, Resi and Blackmagic Design are trademarks of their owners, \

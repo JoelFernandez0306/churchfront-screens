@@ -143,16 +143,16 @@ struct ControlSettingsView: View {
     // MARK: Playback and Director
 
     private var playback: some View {
-        SettingsCard(title: "Playback apps", subtitle: "Churchfront Sync: a playback app (Innovation Lyrics or Churchfront Tracks) tells Innovation Screens the song and where it is, and the slides follow.") {
-            port("Churchfront Sync", \.syncEnabled, \.syncPort)
+        SettingsCard(title: "Playback apps", subtitle: "Custom Tools Sync: a playback app (Innovation Lyrics or Custom Tools Tracks) tells Innovation Screens the song and where it is, and the slides follow.") {
+            port("Custom Tools Sync", \.syncEnabled, \.syncPort)
             Toggle("Slides follow the tracks", isOn: bind(\.followPlayback)).toggleStyle(.switch).controlSize(.small)
-            Toggle("Services follow Churchfront Tracks' setlists", isOn: bind(\.syncServicesWithDirector)).toggleStyle(.switch).controlSize(.small)
-                .help("Each Churchfront Tracks setlist is a service here: its songs fill the service's Worship section in Churchfront Tracks' order. Everything else in the service stays yours.")
+            Toggle("Services follow Custom Tools Tracks' setlists", isOn: bind(\.syncServicesWithDirector)).toggleStyle(.switch).controlSize(.small)
+                .help("Each Custom Tools Tracks setlist is a service here: its songs fill the service's Worship section in Custom Tools Tracks' order. Everything else in the service stays yours.")
             Toggle("Make slides from a song's audio when it has none", isOn: bind(\.makeSlidesFromAudio)).toggleStyle(.switch).controlSize(.small)
             HStack(spacing: 10) {
-                Text("Churchfront Tracks address").foregroundStyle(Signal.inkMuted).frame(width: 140, alignment: .leading)
+                Text("Custom Tools Tracks address").foregroundStyle(Signal.inkMuted).frame(width: 140, alignment: .leading)
                 TextField("Found automatically", text: bind(\.directorAddress)).textFieldStyle(.roundedBorder).frame(width: 220)
-                    .help("Only when Churchfront Tracks is on a network Bonjour doesn't reach, such as another VLAN: its IP address.")
+                    .help("Only when Custom Tools Tracks is on a network Bonjour doesn't reach, such as another VLAN: its IP address.")
             }
             HStack(spacing: 10) {
                 Text("Slides come up").foregroundStyle(Signal.inkMuted).frame(width: 140, alignment: .leading)

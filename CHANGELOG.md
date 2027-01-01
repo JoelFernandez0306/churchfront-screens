@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Innovation Screens (Innovation Church's version of Churchfront Screens) are recorded here. The format follows
+All notable changes to Innovation Screens are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
@@ -38,6 +38,11 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   has never seen can be typed by name. The picture goes there once the display is on.
 
 ### Changed
+- The name of the project this app started from is gone from the app, the Claude connector and the docs. The apps it can
+  work with are now called Custom Tools Cues, Lights and Tracks, and the slide link is Custom Tools Sync; the link itself,
+  its port and its messages are the same, so Innovation Lyrics keeps working. The library folder, settings, keys, macOS
+  permissions and updates carry on as they were. `LICENSE` and `NOTICE` keep the original copyright, as the license requires.
+- The updater finds new builds by the repository's number, so renaming the repository on GitHub doesn't stop updates.
 - Play from the top in Innovation Lyrics takes the screen for its song at once: the service section's header macro runs and pre-service slides come down (or the song's blank opening slide goes up), instead of waiting for the song's first trigger.
 - Scrolling, or picking another item, while the slides change by themselves (Innovation Lyrics, MIDI, following
   ProPresenter or the singer) leaves the view there, and it is still there after editing. A Back to live button at the
@@ -50,10 +55,10 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   theme, stage and canvas boxes used to have one corner only.
 - Dragging a box is smoother: the library is saved once, when the drag ends, instead of at every step, and stage items
   and canvas screens no longer shake or move in steps. A screen that is live takes the new size when the drag ends.
-- The church's copy is now called Innovation Screens, with the icon the church's apps share. A copy installed as
-  Churchfront Screens updates as usual and renames itself on its next launch. A library in Documents/Churchfront
-  Screens stays where it is and stays in use. NDI outputs are now named "Innovation Screens ..." instead of
-  "Churchfront Screens ...", so pick them again in OBS or other receivers.
+- The church's copy is now called Innovation Screens, with the icon the church's apps share. A copy installed under
+  the earlier name updates as usual and renames itself on its next launch. Its library in Documents stays where it is
+  and stays in use. NDI outputs are now named "Innovation Screens ..." instead of
+  the earlier name, so pick them again in OBS or other receivers.
 
 ### Fixed
 - Just before a loop or a NEXT jump in Innovation Lyrics, the first line of the section that would have followed no
@@ -107,7 +112,7 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   slides follow the track through loops and jumps. A song number from Lyrics picks the same numbered item of the
   current playlist when that item is a presentation, the way a playback app's song number picks a playlist item.
   Lyrics can ask for a song's slides (number, group and words) to show on its Triggers screen.
-- A self-test that plays Innovation Lyrics' side of Churchfront Sync over a real connection to the sync port and
+- A self-test that plays Innovation Lyrics' side of Custom Tools Sync over a real connection to the sync port and
   checks that the song's slides follow its playhead, jumps and stop.
 - ProPresenter's props come over as what they are made of: videos play (trimmed and looped as in ProPresenter), and
   pictures keep their place, size and see-through background. They are read from the workspace's own props file, so
@@ -138,7 +143,7 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   words to add a chord, drag chords to move them, pick a chord once and place it many times, copy a verse's chords
   to the other verses, change key, and fix chords whose slide has new words. Done goes back. The small chord section in
   the slide editor stays, with an Open full editor button.
-- Camera cues, starting with the Baptism Cue: a switch right under Churchfront Cues puts a phone's NDI camera (or any
+- Camera cues, starting with the Baptism Cue: a switch right under Custom Tools Cues puts a phone's NDI camera (or any
   camera) on chosen screens, and pressing it again gives them back. The screens change only once a picture is
   arriving, the live words can show in a bar of their own over it, and slides, tracks and macros carry on underneath.
   Screens that may feed the stream are left out unless picked, and are marked in the editor. Right-click to edit.
@@ -229,8 +234,8 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
 
 ### Changed
 - Self-tests are compiled into debug builds only.
-- The app's folders and NDI outputs use its name: a new library goes in Documents/Churchfront Screens, recordings in
-  Movies/Churchfront Screens, and NDI outputs appear as "Churchfront Screens <name>". A Mac with an existing
+- The app's folders and NDI outputs use its name: a new library goes in the app's folder in Documents, recordings in
+  its folder in Movies, and NDI outputs appear as the app's name and the output's. A Mac with an existing
   CueScreens folder keeps using it, so no library or recording moves. NDI receivers set up for "CueScreens <name>"
   need to pick the new source name once.
 - NDI loads only the shared NDI runtime (installed from ndi.video; it comes with the free NDI SDK for Apple), not
@@ -248,21 +253,21 @@ All notable changes to Innovation Screens (Innovation Church's version of Church
   switched on by the Claude connector.
 - The web remote keeps its password for the open tab only, not in the browser for good, and an address that gets the
   password wrong five times in a minute is refused for a minute.
-- Churchfront Sync over UDP carries only playback position (song, section, transport). Cue and command messages,
+- Custom Tools Sync over UDP carries only playback position (song, section, transport). Cue and command messages,
   which act on the screens, need a TCP connection, since a UDP sender's address can be faked.
-- Apps found on the network by Bonjour (Churchfront Sync playback apps, Churchfront Tracks show feeds) are judged by
+- Apps found on the network by Bonjour (Custom Tools Sync playback apps, Custom Tools Tracks show feeds) are judged by
   the address they reach, against Setup > Network, before anything they send is acted on or they get slide text.
   Apps on this Mac always pass, whether Bonjour finds them on loopback or the Mac's own network address.
 - Changing Setup > Network closes open connections the new setting no longer allows (control ports, Sync and
-  Churchfront Tracks).
+  Custom Tools Tracks).
 - Network commands are refused when what they do would put another app's window or a camera on screen, however
   they're worded ("go to camera", a media bin item, a canvas command). Macros and text mappings set up here still can.
 - Every connector tool that reads a file back to Claude (import, chord charts, audio timing, documents) asks first
   for a path outside the usual document folders.
 - A macro or slide action Claude adds that sends RossTalk asks first, like HTTP, TCP, UDP and OSC. Every action type
   now says whether it sends off this Mac, so a new one can't be missed.
-- The Churchfront Tracks address set by hand is the operator's setting; Claude can set it only with a yes.
-- Sync, Churchfront Tracks and connector messages have a size limit, and Sync takes at most 32 connections.
+- The Custom Tools Tracks address set by hand is the operator's setting; Claude can set it only with a yes.
+- Sync, Custom Tools Tracks and connector messages have a size limit, and Sync takes at most 32 connections.
 - The web remote's password is kept in the keychain (moved from the app's preferences on first launch).
 - Release builds ignore the Planning Center test settings (`CUESCREENS_PCO_BASE`, `CUESCREENS_PCO_TOKEN`), so
   Planning Center credentials only ever go to Planning Center.

@@ -3,7 +3,7 @@
 import Foundation
 import Network
 
-/// Innovation Lyrics (the church's backing-track player) driving the slides over Churchfront Sync, end to end: a real
+/// Innovation Lyrics (the church's backing-track player) driving the slides over Custom Tools Sync, end to end: a real
 /// TCP connection to the sync port, sending the exact lines Lyrics sends. The same lines are checked against Lyrics'
 /// own message code in its tests (church-platform apps/booth-tracks, `ScreensContractTests`), so a change on either side
 /// fails one of the two.

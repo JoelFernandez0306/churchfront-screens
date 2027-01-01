@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The switches of the left column: Churchfront Cues, with the camera cues right under it. The same with the
-/// Churchfront Cues panel open or closed, so the Baptism Cue never ends up below an open panel.
+/// The switches of the left column: Custom Tools Cues, with the camera cues right under it. The same with the
+/// Custom Tools Cues panel open or closed, so the Baptism Cue never ends up below an open panel.
 struct CueSwitches: View {
     var body: some View {
         VStack(spacing: 0) {
@@ -11,7 +11,7 @@ struct CueSwitches: View {
     }
 }
 
-/// The camera cues, one row each, made like the Churchfront Cues row: press for the camera on the screens, press
+/// The camera cues, one row each, made like the Custom Tools Cues row: press for the camera on the screens, press
 /// again for back to normal. In Show and Edit mode alike. Right-click to set it up.
 struct CameraCueBar: View {
     var store = Store.shared

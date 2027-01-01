@@ -1172,17 +1172,22 @@ enum BugfixSelfTest {
         check("ndi.exactName", NDIOutputs.sourceName(of: exact) == "NDI check")
         check("ndi.prefixedName", NDIOutputs.sourceName(of: ndiScreen) == "Innovation Screens NDI check")
         check("ndi.exactNameSaved", (try? JSONDecoder().decode(ScreenConfig.self, from: JSONEncoder().encode(exact)))?.ndiExactName == true)
-        // The rename from Churchfront Screens: an older library folder stays in use, and only an old-named app moves.
+        // The rename: an older library folder stays in use, and only an old-named app moves.
         let names = FileManager.default.temporaryDirectory.appendingPathComponent("names-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: names, withIntermediateDirectories: true)
         check("names.newLibraryFolder", LibraryLocation.appFolder(in: names).lastPathComponent == "Innovation Screens")
-        try? FileManager.default.createDirectory(at: names.appendingPathComponent("Churchfront Screens"), withIntermediateDirectories: true)
-        check("names.keepsLibraryFolder", LibraryLocation.appFolder(in: names).lastPathComponent == "Churchfront Screens")
+        try? FileManager.default.createDirectory(at: names.appendingPathComponent(EarlierNames.screens), withIntermediateDirectories: true)
+        check("names.keepsLibraryFolder", LibraryLocation.appFolder(in: names).lastPathComponent == EarlierNames.screens)
         let oldApp = names.appendingPathComponent(NewName.oldFile), newApp = names.appendingPathComponent(NewName.newFile)
         check("names.renamesOldApp", NewName.target(for: oldApp, arguments: [])?.lastPathComponent == NewName.newFile)
         check("names.leavesNewApp", NewName.target(for: newApp, arguments: []) == nil)
         check("names.noRetry", NewName.target(for: oldApp, arguments: [NewName.keepFlag]) == nil)
         try? FileManager.default.createDirectory(at: newApp, withIntermediateDirectories: true)
+        // These are saved on Macs already, so a tidy-up of names must never change them.
+        check("names.savedNamesKept", EarlierNames.screens == ["Church", "front Screens"].joined() && EarlierNames.bundleID == ["com.church", "front.cuescreens"].joined())
+        check("names.updateSameID", ChurchUpdates.isThisApp(EarlierNames.bundleID, current: EarlierNames.bundleID))
+        check("names.updateNewID", ChurchUpdates.isThisApp(EarlierNames.newBundleID, current: EarlierNames.bundleID))
+        check("names.updateOtherApp", !ChurchUpdates.isThisApp("com.example.other", current: EarlierNames.bundleID) && !ChurchUpdates.isThisApp(nil, current: nil))
         check("names.neverOverwrites", NewName.target(for: oldApp, arguments: []) == nil)
         try? FileManager.default.removeItem(at: names)
         await releaseReviewGuards(check)
@@ -1245,7 +1250,7 @@ enum BugfixSelfTest {
         check("sec.directorAddressAsked", dirAsked && dirNo.isError && store.show.control.directorAddress == dir)
 
         // Release tidy-up: no company folder baked in.
-        check("names.noCompanyChartFolder", !(ChordCharts.defaultFolder?.path.contains("Dropbox-Churchfront") ?? false))
+        check("names.noCompanyChartFolder", !(ChordCharts.defaultFolder?.path.contains("Dropbox-") ?? false))
     }
 
     private static func vocalFollower(_ check: (String, Bool) -> Void) {
@@ -1863,7 +1868,7 @@ enum BugfixSelfTest {
         check("pictureBox.saved", (try? JSONEncoder().encode(box)).flatMap { try? JSONDecoder().decode(PictureBox.self, from: $0) } == box)
 
         store.editShow { $0.cameraCues = [cue] }
-        // Off and ready, its row is the size of the Churchfront Cues row; with no camera yet, a line says what to do.
+        // Off and ready, its row is the size of the Custom Tools Cues row; with no camera yet, a line says what to do.
         func height(_ v: some View) -> CGFloat { NSHostingView(rootView: v.frame(width: 300)).fittingSize.height }
         var empty = cue; empty.source = nil
         check("cue.rowLikeCues", height(CameraCueRow(cue: cue)) == height(CueStackBar()) && height(CameraCueRow(cue: empty)) > height(CueStackBar()))
